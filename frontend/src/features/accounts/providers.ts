@@ -557,10 +557,14 @@ export const MICROSOFT_WORK_PROVIDER: MailProvider = {
 
 export const PROVIDERS: MailProvider[] = [
   GMAIL_OAUTH_PROVIDER, GMAIL_PROVIDER, ICLOUD_PROVIDER, MICROSOFT_PERSONAL_PROVIDER, MICROSOFT_WORK_PROVIDER,
-  QQ_PROVIDER, NETEASE_163_PROVIDER, NETEASE_126_PROVIDER, NETEASE_YEAH_PROVIDER, MAIL_139_PROVIDER,
-  SINA_PROVIDER, FEISHU_PROVIDER, LARK_PROVIDER, ALIYUN_PROVIDER, ALIYUN_QIYE_PROVIDER,
   YAHOO_PROVIDER, YANDEX_PROVIDER,
   EXCHANGE_PROVIDER, POP3_PROVIDER, GENERIC_PROVIDER,
+]
+
+const ALL_KNOWN_PROVIDERS: readonly MailProvider[] = [
+  ...PROVIDERS,
+  QQ_PROVIDER, NETEASE_163_PROVIDER, NETEASE_126_PROVIDER, NETEASE_YEAH_PROVIDER, MAIL_139_PROVIDER,
+  SINA_PROVIDER, FEISHU_PROVIDER, LARK_PROVIDER, ALIYUN_PROVIDER, ALIYUN_QIYE_PROVIDER,
 ]
 
 const CREDENTIAL_TEXT_KEYS = {
@@ -615,6 +619,6 @@ export function filterProviders(providers: readonly MailProvider[], query: strin
  * (e.g. written by a newer version) still gets a label instead of failing.
  */
 export function providerOf(providerId: string | null): MailProvider {
-  return PROVIDERS.find((provider) => provider.id === providerId)
+  return ALL_KNOWN_PROVIDERS.find((provider) => provider.id === providerId)
     ?? { ...GENERIC_PROVIDER, id: providerId, name: providerId ?? GENERIC_PROVIDER.name }
 }

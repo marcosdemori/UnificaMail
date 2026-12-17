@@ -79,6 +79,10 @@ export async function latestRelease(): Promise<LatestRelease | null> {
   if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`
   try {
     const response = await fetch(`https://api.github.com/repos/${REPOSITORY}/releases/latest`, { headers })
+    if (response.status === 404) {
+      console.warn('[download] No published GitHub release yet; linking to the Releases page instead.')
+      return null
+    }
     if (!response.ok) throw new Error(`GitHub answered ${response.status}`)
     const latest = pickDownloads(await response.json() as GitHubRelease)
     if (Object.keys(latest.downloads).length === 0) throw new Error(`release ${latest.version} has no installers`)
