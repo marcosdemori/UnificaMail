@@ -13,7 +13,7 @@ function base64(bytes: Uint8Array): string {
 const dataUri = (mediaType: string, bytes: Uint8Array) => `data:${mediaType};base64,${base64(bytes)}`
 
 function request(bodyHtml: string, overrides: Partial<SaveSignatureRequest> = {}): SaveSignatureRequest {
-  return { id: null, name: /^(?:Assinatura|Assinar|Assinaturas)$/, bodyHtml, editorMode: 'source', stagedImages: [], ...overrides }
+  return { id: null, name: 'Assinatura', bodyHtml, editorMode: 'source', stagedImages: [], ...overrides }
 }
 
 function stagedImage(contentId: string, size: number): StagedSignatureImage {

@@ -6,14 +6,20 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      full_matrix:
+        description: 'Run macOS and Windows Rust runners + Docker build'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-# A newer push to the same PR supersedes the running checks; runs on main always finish.
+# Cancel superseded runs on both PRs and main to save GitHub Actions minutes.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
@@ -89,20 +95,22 @@ jobs:
           platform=true
           frontend=true
           rust=true
-          desktop_matrix=true
-          mobile_ios=true
+          desktop_matrix=false
+          mobile_ios=false
           mobile_ts=true
-          server_docker=true
+          server_docker=false
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.full_matrix }}" = "true" ]; then
+            desktop_matrix=true
+            mobile_ios=true
+            server_docker=true
+          fi
           finish() {
-            # Build the dynamic Rust matrix. ubuntu-24.04 always runs when rust=true
-            # so the matrix is never empty; macos-26 runs for desktop or iOS checks;
-            # Windows runners run only when desktop_matrix=true.
+            # Lean default: run Rust checks on ubuntu-24.04 (1x minutes) to avoid
+            # 10x macOS and 2x Windows runner costs on every push. Full multi-OS
+            # matrix runs on manual workflow_dispatch (full_matrix=true) and releases.
             local matrix_entries='{"os":"ubuntu-24.04","pr":"all"}'
-            if [ "$desktop_matrix" = "true" ] || [ "$mobile_ios" = "true" ]; then
-              matrix_entries+=',{"os":"macos-26","pr":"none"}'
-            fi
-            if [ "$desktop_matrix" = "true" ]; then
-              matrix_entries+=',{"os":"windows-2025","pr":"none"},{"os":"windows-11-arm","pr":"none"}'
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.full_matrix }}" = "true" ]; then
+              matrix_entries+=',{"os":"macos-26","pr":"none"},{"os":"windows-2025","pr":"none"}'
             fi
             local rust_matrix="{\"include\":[${matrix_entries}]}"
             echo "kind=$kind  website=$website  platform=$platform  frontend=$frontend  rust=$rust  desktop_matrix=$desktop_matrix  mobile_ios=$mobile_ios  mobile_ts=$mobile_ts  server_docker=$server_docker"
@@ -375,14 +383,9 @@ jobs:
           # path relative to the workspace, so a cache saved on one drive
           # restores Bun to the other and setup-bun cannot find bun.exe.
           no-cache: ${{ runner.os == 'Windows' }}
-      # Tauri checks frontendDist at compile time. Tests need the real frontend;
-      # clippy only needs the directory, which saves installing and building it.
-      - run: bun install --frozen-lockfile
-        if: steps.plan.outputs.tests != 'none'
-      - run: bun run build
-        if: steps.plan.outputs.tests != 'none'
+      # Tauri checks frontendDist at compile time; frontend job already builds
+      # and tests the real bundle, so Rust jobs only need a placeholder dist.
       - name: Placeholder frontend
-        if: steps.plan.outputs.tests == 'none' && (runner.os != 'macOS' || needs.changes.outputs.desktop_matrix == 'true')
         shell: bash
         run: mkdir -p frontend/dist && echo '<!doctype html>' > frontend/dist/index.html
       - name: Formatting

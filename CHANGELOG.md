@@ -15,4 +15,4 @@ This file records user-facing changes to UnificaMail, in English and Portuguese 
 
 ### 🚀 Feature
 
-- Initial UnificaMail release. / Versão inicial do UnificaMail.
+- Initial UnificaMail release. / Versão inicial do UnificaMail. ([#1](https://github.com/marcosdemori/UnificaMail))
