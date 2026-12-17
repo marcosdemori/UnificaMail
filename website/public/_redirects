@@ -1,0 +1,7 @@
+# Other spellings of a language, and short addresses. Published documentation
+# links must keep working, so a renamed page gets a line here. Addresses without
+# a language are handled by worker/index.ts.
+/pt-BR/privacy/ /pt-BR/docs/privacy/ 301
+/en/privacy/ /en/docs/privacy/ 301
+/pt-br/* /pt-BR/:splat 301
+/pt/* /pt-BR/:splat 301

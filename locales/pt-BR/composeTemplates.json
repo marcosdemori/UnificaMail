@@ -1,0 +1,6 @@
+{
+  "newMailTitle": "Nova mensagem",
+  "imageAlt": "[Imagem: {{alt}}]",
+  "replyIntro": "\nEm {{date}}, {{sender}} escreveu:",
+  "forwardHeader": "\n---------- Mensagem encaminhada ----------\nDe: {{sender}}\nData: {{date}}\nAssunto: {{subject}}\nPara: {{recipients}}"
+}

@@ -1,0 +1,318 @@
+{
+  "generated": "Gerado por IA",
+  "generatedAt": "Gerado por IA · às {{time}}",
+  "cancel": "Cancelar",
+  "consentTitle": "Enviar seus e-mails para {{service}}?",
+  "consentBody": "O assistente lê o assunto, o remetente e o texto dos e-mails com os quais trabalha e os envia para este serviço. O conteúdo de anexos e imagens não é enviado.",
+  "consentConfirm": "Concordar",
+  "history": {
+    "title": "Histórico",
+    "today": "Hoje",
+    "yesterday": "Ontem",
+    "earlier": "Anteriores",
+    "empty": "Nenhuma conversa anterior ainda",
+    "untitled": "Conversa sem título",
+    "delete": "Excluir conversa",
+    "deleteAsk": "Excluir?",
+    "confirm": "Excluir",
+    "clearAll": "Limpar tudo",
+    "clearAsk": "Limpar todas as conversas?",
+    "loadMore": "Carregar mais",
+    "notSaved": "As conversas não são salvas",
+    "turnOn": "Ativar",
+    "loadFailed": "Não foi possível carregar as conversas anteriores",
+    "openFailed": "Não foi possível abrir essa conversa",
+    "deleteFailed": "Não foi possível excluir."
+  },
+  "island": {
+    "title": "Assistente de IA",
+    "close": "Fechar o assistente de IA",
+    "resize": "Redimensionar o assistente de IA",
+    "empty": "Pergunte sobre este e-mail ou peça para buscar, organizar mensagens ou redigir uma resposta.",
+    "placeholderEmail": "Pergunte sobre este e-mail",
+    "placeholderEmails": "Pergunte sobre os e-mails selecionados",
+    "placeholderDraft": "Pergunte sobre este rascunho",
+    "selected_one": "{{count}} e-mail selecionado",
+    "selected_many": "{{count}} e-mails selecionados",
+    "selected_other": "{{count}} e-mails selecionados",
+    "dropView": "Deixar isso de fora",
+    "capsuleHints": {
+      "mail": {
+        "important": "Ver e-mails importantes de hoje",
+        "needReply": "Encontrar e-mails aguardando resposta",
+        "deadlines": "Verificar prazos próximos"
+      },
+      "email": {
+        "keyPoints": "Resumir os pontos principais",
+        "todo": "Encontrar tarefas ou prazos",
+        "reply": "Redigir uma resposta com IA"
+      },
+      "emails": {
+        "summarize": "Resumir os pontos principais daqui",
+        "needReply": "Encontrar e-mails que precisam de resposta",
+        "todos": "Transformar em uma lista de tarefas"
+      },
+      "draft": {
+        "review": "Revisar ou aprimorar este rascunho",
+        "typos": "Verificar lacunas ou erros de digitação",
+        "subject": "Sugerir um assunto claro"
+      }
+    }
+  },
+  "chat": {
+    "placeholder": "Pergunte sobre seus e-mails",
+    "send": "Enviar",
+    "stop": "Parar",
+    "thinking": "Pensando…",
+    "thinkingSlow": "Ainda aguardando o modelo",
+    "reasoningLive": "Pensando",
+    "reasoningSeconds_one": "{{count}} segundo",
+    "reasoningSeconds_many": "{{count}} segundos",
+    "reasoningSeconds_other": "{{count}} segundos",
+    "reasoningDone_one": "Pensou por {{count}} segundo",
+    "reasoningDone_many": "Pensou por {{count}} segundos",
+    "reasoningDone_other": "Pensou por {{count}} segundos",
+    "reasoningBrief": "Pensou por um instante",
+    "showReasoning": "Mostrar raciocínio",
+    "hideReasoning": "Ocultar raciocínio",
+    "stopped": "Interrompido",
+    "retry": "Tentar novamente",
+    "actions": "Ações da mensagem",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "edit": "Editar",
+    "editField": "Editar mensagem",
+    "editCancel": "Cancelar",
+    "redoFailed": "Não foi possível enviar. Tente novamente.",
+    "regenerate": "Pedir outra versão",
+    "continue": "Continuar escrevendo",
+    "newConversation": "Nova conversa",
+    "back": "Voltar",
+    "backToBottom": "Ir para o final",
+    "confirmWaiting": "Uma ação está aguardando sua confirmação",
+    "resume": "Voltar à conversa",
+    "resumeWorking": "O assistente está respondendo, voltar à conversa",
+    "noTools": "Este modelo não pode interagir com seus e-mails, apenas responder a perguntas.",
+    "list": "Conversa",
+    "assistantSays": "Assistente",
+    "youSay": "Você",
+    "replyDone": "O assistente respondeu",
+    "replyStopped": "Resposta interrompida",
+    "replyFailed": "Falha na resposta",
+    "openDraft": "Abrir rascunho",
+    "draftBy": "Rascunho criado por IA",
+    "noRecipients": "Nenhum destinatário ainda",
+    "undo": "Desfazer",
+    "undone": "Desfeito",
+    "undoFailed": "Não foi possível desfazer",
+    "details": "Mostrar detalhes",
+    "hideDetails": "Ocultar detalhes",
+    "openEmail": "Abrir e-mail",
+    "unknownEmail": "E-mail",
+    "openEmailNamed": "Abrir e-mail: {{subject}}",
+    "openFolderNamed": "Abrir pasta: {{name}}",
+    "folderUnread": "{{count}} não lidas",
+    "copyCode": "Copiar código",
+    "codeCopied": "Copiado",
+    "taskDone": "Concluído",
+    "taskOpen": "Pendente",
+    "moreEmails": "mais {{count}}",
+    "summaryUnread": "{{count}} não lidas",
+    "tool": {
+      "mail_search": {
+        "running": "Pesquisando e-mails…",
+        "done_one": "Pesquisou {{count}} e-mail",
+        "done_many": "Pesquisou {{count}} e-mails",
+        "done_other": "Pesquisou {{count}} e-mails"
+      },
+      "mail_conversation": {
+        "running": "Analisando a conversa…",
+        "done_one": "Encontrou {{count}} e-mail na conversa",
+        "done_many": "Encontrou {{count}} e-mails na conversa",
+        "done_other": "Encontrou {{count}} e-mails na conversa"
+      },
+      "mail_contacts": {
+        "running": "Procurando contatos…",
+        "done_one": "Encontrou {{count}} contato",
+        "done_many": "Encontrou {{count}} contatos",
+        "done_other": "Encontrou {{count}} contatos"
+      },
+      "mail_read": {
+        "running": "Lendo e-mails…",
+        "done_one": "Leu {{count}} e-mail",
+        "done_many": "Leu {{count}} e-mails",
+        "done_other": "Leu {{count}} e-mails"
+      },
+      "mail_read_attachment": {
+        "running": "Lendo o anexo…",
+        "done_one": "Leu um anexo",
+        "done_many": "Leu anexos em {{count}} e-mails",
+        "done_other": "Leu anexos em {{count}} e-mails"
+      },
+      "accounts_list": { "running": "Verificando contas…", "done": "Verificou contas" },
+      "mail_folders": { "running": "Verificando pastas…", "done": "Verificou pastas" },
+      "tags_list": { "running": "Verificando etiquetas…", "done": "Verificou etiquetas" },
+      "draft_list": { "running": "Verificando rascunhos…", "done": "Verificou rascunhos" },
+      "draft_read": { "running": "Lendo um rascunho…", "done": "Leu um rascunho" },
+      "outbox_read": { "running": "Verificando a caixa de saída…", "done": "Verificou a caixa de saída" },
+      "mail_archive": {
+        "running": "Arquivando…",
+        "done_one": "Arquivou {{count}} e-mail",
+        "done_many": "Arquivou {{count}} e-mails",
+        "done_other": "Arquivou {{count}} e-mails"
+      },
+      "mail_flags": {
+        "running": "Atualizando marcações…",
+        "done_one": "Atualizou marcações em {{count}} e-mail",
+        "done_many": "Atualizou marcações em {{count}} e-mails",
+        "done_other": "Atualizou marcações em {{count}} e-mails"
+      },
+      "mail_tags": {
+        "running": "Atualizando etiquetas…",
+        "done_one": "Atualizou etiquetas em {{count}} e-mail",
+        "done_many": "Atualizou etiquetas em {{count}} e-mails",
+        "done_other": "Atualizou etiquetas em {{count}} e-mails"
+      },
+      "accounts_refresh_sync": { "running": "Atualizando…", "done": "Atualizado" },
+      "draft_create": { "running": "Escrevendo um rascunho…", "done": "Escreveu um rascunho" },
+      "draft_reply": { "running": "Escrevendo uma resposta…", "done": "Escreveu uma resposta" },
+      "draft_update": { "running": "Editando o rascunho…", "done": "Editou o rascunho" },
+      "draft_delete": { "running": "Excluindo o rascunho…", "done": "Excluiu o rascunho" },
+      "draft_attachments": { "running": "Editando o rascunho…", "done": "Atualizou os anexos do rascunho" },
+      "outbox_send": { "running": "Enviando…", "done": "Na fila para envio" },
+      "outbox_cancel": { "running": "Cancelando o envio…", "done": "Envio cancelado" },
+      "mail_help": { "running": "Consultando como usar…", "done": "Consultou como usar" },
+      "show_in_app": { "running": "Abrindo…", "done": "Aberto" },
+      "mail_save_attachment": { "running": "Salvando o anexo…", "done": "Salvou o anexo" },
+      "other": { "running": "Trabalhando…", "done": "Concluiu uma etapa" },
+      "failed": "Esta etapa não funcionou",
+      "denied": "Esta etapa não foi executada"
+    },
+    "confirm": {
+      "cancel": "Cancelar",
+      "title": {
+        "send": "Enviar este e-mail?",
+        "retrySend": "Enviar este e-mail novamente?",
+        "cancelSend": "Cancelar o envio?",
+        "archive": "Arquivar estes e-mails?",
+        "unarchive": "Desarquivar estes e-mails?",
+        "flags": "Alterar marcações nestes e-mails?",
+        "tags": "Alterar etiquetas nestes e-mails?",
+        "refresh": "Atualizar sincronização?",
+        "draftCreate": "Criar este rascunho?",
+        "draftUpdate": "Alterar este rascunho?",
+        "draftDelete": "Excluir este rascunho?"
+      },
+      "action": {
+        "send": "Enviar",
+        "retrySend": "Enviar novamente",
+        "cancelSend": "Cancelar envio",
+        "archive": "Arquivar",
+        "unarchive": "Desarquivar",
+        "flags": "Alterar",
+        "tags": "Alterar",
+        "refresh": "Atualizar",
+        "draftCreate": "Criar",
+        "draftUpdate": "Alterar",
+        "draftDelete": "Excluir"
+      },
+      "field": {
+        "from": "De",
+        "to": "Para",
+        "cc": "Cc",
+        "bcc": "Cco",
+        "subject": "Assunto",
+        "body": "Mensagem",
+        "attachments": "Anexos",
+        "scheduledAt": "Agendado para",
+        "emails": "E-mails",
+        "draft": "Rascunho",
+        "change": "Alteração"
+      },
+      "emailCount_one": "{{count}} e-mail",
+      "emailCount_many": "{{count}} e-mails",
+      "emailCount_other": "{{count}} e-mails",
+      "andMore": "{{count}} no total",
+      "noSubject": "(Sem assunto)",
+      "change": {
+        "create": "Criar um rascunho",
+        "update": "Alterar {{fields}}",
+        "delete": "Excluir o rascunho",
+        "attachmentAdded": "Adicionar anexo {{fileName}}",
+        "attachmentRemoved": "Remover anexo {{fileName}}",
+        "read": "Marcar como lido",
+        "unread": "Marcar como não lido",
+        "star": "Adicionar estrela",
+        "unstar": "Remover estrela",
+        "addTags": "Adicionar etiquetas {{tags}}",
+        "removeTags": "Remover etiquetas {{tags}}",
+        "separator": ", "
+      },
+      "draftField": {
+        "to": "destinatários",
+        "cc": "Cc",
+        "bcc": "Cco",
+        "subject": "assunto",
+        "body": "mensagem",
+        "bodyHtml": "mensagem",
+        "bodyText": "mensagem"
+      },
+      "warning": {
+        "newRecipient": "Primeira vez escrevendo para este endereço",
+        "notInConversation": "Este destinatário não apareceu nesta conversa",
+        "hasAttachments": "Possui anexos"
+      },
+      "result": {
+        "approved": {
+          "send": "Aprovado · na fila para envio",
+          "retrySend": "Aprovado · na fila novamente",
+          "cancelSend": "Aprovado · envio cancelado",
+          "organize": "Aprovado · concluído",
+          "draft": "Aprovado · rascunho atualizado"
+        },
+        "denied": "Cancelado",
+        "expired": "Sem resposta"
+      }
+    }
+  },
+  "suggest": {
+    "label": "Perguntas sugeridas",
+    "mail": {
+      "latestFrom": "Mostrar os últimos e-mails de {{name}}",
+      "deadlines": "Verificar prazos próximos na caixa de entrada",
+      "archiveOld": "Arquivar e-mails lidos com mais de duas semanas",
+      "important": "Quais e-mails não lidos são mais importantes?",
+      "needReply": "Quais e-mails estão aguardando minha resposta?",
+      "today": "Resumir o que chegou hoje",
+      "attachments": "Encontrar e-mails desta semana com anexos",
+      "starred": "Listar e-mails com estrela que ainda não li"
+    },
+    "email": {
+      "summarize": "Resumir este e-mail",
+      "todo": "O que este e-mail precisa de mim?",
+      "reply": "Redigir uma resposta",
+      "deadline": "Existe algum prazo neste e-mail?",
+      "keyPoints": "Listar os pontos principais",
+      "explain": "Explicar este e-mail em palavras simples",
+      "moreFrom": "Mostrar outros e-mails recentes de {{name}}"
+    },
+    "emails": {
+      "summarize_one": "Resumir o e-mail selecionado",
+      "summarize_many": "Resumir os {{count}} e-mails selecionados",
+      "summarize_other": "Resumir os {{count}} e-mails selecionados",
+      "needReply": "Encontrar os que precisam da minha resposta",
+      "todos": "Extrair uma lista de tarefas daqui",
+      "common": "O que estes e-mails têm em comum?",
+      "archive": "Arquivar estes e-mails",
+      "markRead": "Marcar estes como lidos"
+    },
+    "draft": {
+      "review": "Revisar este rascunho",
+      "formal": "Deixar o tom mais formal",
+      "shorter": "Deixar mais conciso",
+      "missing": "O que está faltando neste rascunho?",
+      "subject": "Sugerir um assunto",
+      "typos": "Há algum erro de digitação ou gramática?"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="light-unificamail-title light-unificamail-description">
+  <title id="light-unificamail-title">UnificaMail</title>
+  <desc id="light-unificamail-description">An envelope with a Y-shaped fold, drawn in one dark color with the Y cut out, on a porcelain rounded square.</desc>
+  <defs>
+    <linearGradient id="light-unificamail-plate" x1="512" y1="65" x2="512" y2="959" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="65%" stop-color="#F8F9FB"/>
+      <stop offset="100%" stop-color="#ECEEF3"/>
+    </linearGradient>
+    <linearGradient id="light-unificamail-rim" x1="512" y1="65" x2="512" y2="959" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F1115" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="#0F1115" stop-opacity="0.13"/>
+    </linearGradient>
+  </defs>
+  <rect x="65" y="65" width="894" height="894" rx="207" fill="url(#light-unificamail-plate)"/>
+  <rect x="69" y="69" width="886" height="886" rx="203" fill="none" stroke="url(#light-unificamail-rim)" stroke-width="8"/>
+  <g><mask id="light-unificamail-cut-1"><rect width="1024" height="1024" fill="#fff"/><g fill="none" stroke="#000" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"><path d="M313 407L512 568"/><path d="M711 407L512 568"/><path d="M512 568V638"/></g></mask><rect x="233" y="327" width="559" height="370" rx="59" fill="#181A1F" mask="url(#light-unificamail-cut-1)"/></g>
+</svg>

@@ -1,0 +1,139 @@
+{
+  "stageLabel": "Boas-vindas ao UnificaMail",
+  "progressLabel": "Progresso da configuração inicial",
+  "steps": {
+    "welcome": "Boas-vindas",
+    "account": "Conectar e-mail",
+    "ai": "Ativar IA"
+  },
+  "language": "Mudar idioma",
+  "exitReplay": "Voltar aos e-mails",
+  "welcome": {
+    "title": "Boas-vindas ao UnificaMail",
+    "subtitle": "Uma bancada de e-mail local-first e nativa de IA. Suas mensagens e credenciais ficam neste computador para você ler com calma e pensar com clareza.",
+    "start": "Começar",
+    "networkSettings": "Precisa ajustar proxy ou aparência primeiro? Abrir Configurações",
+    "trust": {
+      "local": {
+        "title": "Armazenamento local",
+        "detail": "E-mails, índice de busca e caches ficam no seu dispositivo, sem servidor intermediário do UnificaMail"
+      },
+      "keychain": {
+        "title": "Protegido pelo cofre do sistema",
+        "detail": "Senhas de e-mail e chaves de API são armazenadas no cofre de credenciais do seu sistema"
+      },
+      "ai": {
+        "title": "Nativo de IA e opcional",
+        "detail": "Traga sua própria chave de API ou um modelo local — ative quando quiser e desative a qualquer momento"
+      }
+    }
+  },
+  "account": {
+    "title": "Conecte sua primeira caixa de correio",
+    "titleMore": "Adicionar outra caixa de correio",
+    "subtitle": "Escolha um provedor de e-mail comum ou informe os dados personalizados de IMAP / SMTP ou Exchange. Não é preciso ter conta no UnificaMail.",
+    "backToWelcome": "Voltar às boas-vindas",
+    "backToAi": "Voltar à configuração de IA",
+    "connectedTitle_one": "{{count}} caixa de correio conectada",
+    "connectedTitle_many": "{{count}} caixas de correio conectadas",
+    "connectedTitle_other": "{{count}} caixas de correio conectadas",
+    "connectedDescription": "Sua caixa de correio está pronta. Continue para configurar os recursos de IA ou adicione outra caixa enquanto está aqui.",
+    "continueToAi": "Próximo: Ativar IA",
+    "addAnotherMailbox": "Adicionar outra caixa de correio",
+    "preview": {
+      "method": {
+        "eyebrow": "Caixa de entrada unificada",
+        "title": "Todas as caixas juntas, leitura offline instantânea",
+        "description": "O UnificaMail sincroniza diretamente com seus servidores de e-mail, indexa localmente para buscas rápidas e identifica códigos de verificação automaticamente.",
+        "sampleSender1": "Design de Produto",
+        "sampleSubject1": "Notas de revisão da experiência do 4º tri e cronograma",
+        "sampleTag1": "Trabalho",
+        "sampleSender2": "Segurança",
+        "sampleSubject2": "Seu código de login é 482916, válido por 10 minutos",
+        "sampleCode": "Copiar código",
+        "authTip": "Gmail, iCloud, QQ e 163 usam uma senha de aplicativo ou código de autorização. Outlook e Microsoft 365 fazem login com segurança no navegador."
+      },
+      "connect": {
+        "eyebrow": "Guia de conexão",
+        "verified": "Conexão verificada",
+        "waiting": "As credenciais conectam diretamente ao seu servidor de e-mail",
+        "oauthTip": "O login é concluído na página oficial da Microsoft no navegador — o UnificaMail nunca vê nem armazena sua senha.",
+        "secretTip": "Use uma senha específica de aplicativo ou código de autorização de cliente nas configurações web do seu provedor em vez da senha do webmail.",
+        "ewsTip": "Descubra automaticamente ou informe o servidor Exchange auto-hospedado da sua organização, com roteamento opcional por proxy por conta.",
+        "manualTip": "Configure os servidores de entrada (IMAP) e saída (SMTP) separadamente, com roteamento opcional por proxy para esta conta."
+      },
+      "profile": {
+        "eyebrow": "Prévia ao vivo",
+        "title": "Como ela aparece na sua bancada",
+        "description": "Você pode ajustar o nome, o ícone e a cor da etiqueta a qualquer momento em Contas para identificar cada caixa de correio num piscar de olhos.",
+        "sidebarLabel": "Item da barra lateral",
+        "listLabel": "Linha na caixa unificada",
+        "sampleSender": "Lin Wei",
+        "sampleSubject": "Alinhamento de entregas e pauta da próxima semana",
+        "sampleTime": "10:24",
+        "fallbackName": "Minha caixa de correio"
+      }
+    }
+  },
+  "syncPill": {
+    "connected": "{{account}} conectada",
+    "connectedMany_one": "{{account}} ({{count}} caixa de correio) conectada",
+    "connectedMany_many": "{{account}} e {{count}} caixas de correio conectadas",
+    "connectedMany_other": "{{account}} e {{count}} caixas de correio conectadas",
+    "syncing": "Sincronizando e-mails em segundo plano…",
+    "synced": "Sincronização em segundo plano pronta",
+    "addAnother": "Adicionar outra"
+  },
+  "ai": {
+    "title": "Desbloqueie toda a bancada de IA do UnificaMail",
+    "subtitle": "Conecte sua própria API de IA ou modelo local para resumos no Agora, chat de e-mails, resumos de e-mails longos, extração de calendário e escrita com IA.",
+    "skip": "Configurar depois, ir para e-mails",
+    "finishReady": "Entrar no UnificaMail",
+    "enableAndEnter": "Ativar IA e entrar no UnificaMail",
+    "alreadyConfiguredTitle": "O assistente de IA está pronto",
+    "alreadyConfiguredDescription": "Modelo padrão: {{model}}. Você pode ir direto para seus e-mails ou conectar outro provedor.",
+    "addAnotherProvider": "Adicionar outro provedor",
+    "mcpHint": "Já usa Claude Desktop, Cursor ou outra ferramenta externa de IA?",
+    "mcpAction": "Configurar MCP local",
+    "privacy": "Chaves ficam no cofre do sistema · Direto do seu computador · Anexos e imagens nunca são enviados",
+    "showcase": {
+      "label": "Prévia dos recursos de IA",
+      "tabs": {
+        "now": "Agora e chat",
+        "summary": "Resumo e eventos",
+        "compose": "Escrever e traduzir"
+      },
+      "now": {
+        "eyebrow": "Agora · Resumo por IA",
+        "briefing": "6 novas mensagens nesta manhã — a pauta de revisão e as notas de design se destacam primeiro.",
+        "userMessage": "Arquivar os e-mails de notificação não lidos da semana passada",
+        "toolDone": "3 mensagens arquivadas localmente · Desfazer"
+      },
+      "summary": {
+        "subject": "Re: Cronograma de lançamento do 4º tri e alinhamento entre equipes",
+        "badge": "Pontos principais",
+        "point1": "APIs de backend congelam na quarta às 18h para homologação",
+        "point2": "O texto final do onboarding precisa da sua aprovação",
+        "eventTitle": "Qui 14:00 Revisão entre equipes",
+        "eventAction": "Adicionar ao calendário"
+      },
+      "compose": {
+        "eyebrow": "Escrita com IA e tradução que preserva o layout",
+        "note": "“Recusar educadamente sexta à tarde e sugerir segunda de manhã”",
+        "draft": "Oi Alex, tenho um compromisso na sexta à tarde e não conseguirei participar. Segunda às 10h funciona para você?",
+        "translateBadge": "Tradução com layout preservado · Pronta"
+      }
+    }
+  },
+  "finale": {
+    "title": "Tudo pronto",
+    "accountReady": "{{account}} conectada",
+    "accountReadyMany_one": "{{account}} ({{count}} caixa de correio) conectada",
+    "accountReadyMany_many": "{{account}} e {{count}} caixas de correio conectadas",
+    "accountReadyMany_other": "{{account}} e {{count}} caixas de correio conectadas",
+    "aiReady": "Assistente {{service}} pronto",
+    "subtitleWithAi": "Sua bancada de e-mail com IA está pronta, com os e-mails sincronizando silenciosamente em segundo plano.",
+    "subtitleMailOnly": "Sua bancada de e-mail está pronta. Conecte a IA quando quiser em Agora ou Configurações.",
+    "enterPrompt": "Clique em qualquer lugar para entrar no UnificaMail"
+  }
+}

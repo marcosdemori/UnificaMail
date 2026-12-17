@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="UnificaMail">
+  <mask id="cut">
+    <rect width="512" height="512" fill="#fff"/>
+    <g fill="none" stroke="#000" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M142 196 L256 288"/><path d="M370 196 L256 288"/><path d="M256 288 L256 328"/>
+    </g>
+  </mask>
+  <rect x="96" y="150" width="320" height="212" rx="34" fill="#0F172A" mask="url(#cut)"/>
+</svg>
