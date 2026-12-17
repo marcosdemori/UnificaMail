@@ -1,0 +1,16 @@
+services:
+  unificamail:
+    image: ${UNIFICAMAIL_IMAGE:-unificamail-server:local}
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8081"
+    environment:
+      UNIFICAMAIL_PUBLIC_ORIGIN: ${UNIFICAMAIL_PUBLIC_ORIGIN:?set the main HTTPS origin}
+      UNIFICAMAIL_BODY_ORIGIN: ${UNIFICAMAIL_BODY_ORIGIN:?set the separate body HTTPS origin}
+      UNIFICAMAIL_TRUSTED_PROXIES: ${UNIFICAMAIL_TRUSTED_PROXIES:?set the proxy peer IP as seen from the container}
+      UNIFICAMAIL_MASTER_KEY_FILE: /run/secrets/unificamail_master_key
+    volumes:
+      - ./unificamail-data:/data
+      - ./secrets/unificamail-master-key:/run/secrets/unificamail_master_key:ro
+    restart: unless-stopped

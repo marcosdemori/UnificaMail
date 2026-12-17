@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs><linearGradient id="sq-unificamail-plate" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#4F46E5"/><stop offset="100%" stop-color="#06B6D4"/></linearGradient></defs><rect width="1024" height="1024" fill="url(#sq-unificamail-plate)"/><g>
+    <rect x="233" y="327" width="559" height="370" rx="59" fill="#FFFFFF"/>
+    <g fill="none" stroke-width="52" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M313 407L512 568" stroke="#F43F5E"/>
+      <path d="M711 407L512 568" stroke="#F59E0B"/>
+      <path d="M512 568V638" stroke="#4F46E5"/>
+    </g>
+  </g></svg>

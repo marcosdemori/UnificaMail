@@ -1,0 +1,596 @@
+import { t } from '@/i18n'
+import { useTranslation } from 'react-i18next'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import {
+  Archive03Icon,
+  AtSignIcon,
+  Calendar03Icon,
+  Cancel01Icon,
+  CircleArrowUp01Icon,
+  Clock01Icon,
+  Delete02Icon,
+  File01Icon,
+  Folder01Icon,
+  InboxIcon,
+  LanguagesIcon,
+  Layers01Icon,
+  Mail01Icon,
+  News01Icon,
+  Notification03Icon,
+  PaintBoardIcon,
+  PencilEdit02Icon,
+  PinIcon,
+  RefreshIcon,
+  Search01Icon,
+  SentIcon,
+  Settings01Icon,
+  SidebarLeftIcon,
+  SparklesIcon,
+  SpamIcon,
+  StarIcon,
+  SunriseIcon,
+  Tag01Icon,
+  UnavailableIcon,
+  UserAdd01Icon,
+} from '@hugeicons/core-free-icons'
+import { useQuery } from '@tanstack/react-query'
+import type { Account, EmailListQuery, EmailSummary, Folder, MailTag, ThemeMode } from '@/generated/accounts'
+import {
+  Command,
+  CommandDialog,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
+import { useShell } from '@/features/shell/shell-context'
+import { useOptionalUpdater } from '@/features/updater/updater-context'
+import { updateVersion } from '@/features/updater/types'
+import { useSettings, useUpdateAppearance, useUpdateMailSettings } from '@/features/settings/settings-queries'
+import { useAssistantUsable } from '@/features/ai/use-assistant-usable'
+import type { SettingsTarget } from '@/features/settings/settings-dialog'
+import type { EmailTranslation } from './translation/use-email-translation'
+import type { UnificaMailClient } from '@/lib/unificamail-client'
+import { mailKeys } from '@/lib/query-client'
+import { AccountBar } from '@/features/accounts/account-mark'
+import { displayName, emailQuery, formatListTime } from './format'
+import { folderLabel, totalSnoozedCount, type Mailbox } from './mailbox'
+import { pinnedFolderLabel } from './folder-tree'
+import { cn } from '@/lib/utils'
+import { DateSearchCalendar } from './date-search-calendar'
+import { dateSearchLabel, parseDateSearch, readSavedSearchScope, resolveDateSearch, writeSavedSearchScope, type DateSearchFilter, type MailSearchQuery, type SearchScopeMode } from './date-search'
+import { parseHighlightTerms } from './search-highlight'
+import { HighlightText } from './search-highlight-text'
+
+/** The core rejects longer search text. */
+const SEARCH_MAX_CHARS = 256
+
+const RESULT_LIMIT = 8
+const SEARCH_DELAY_MS = 200
+const PRESETS: DateSearchFilter[] = [{ kind: 'today' }, { kind: 'lastDays', days: 7 }, { kind: 'thisMonth' }]
+const THEME_LABELS: Record<ThemeMode, string> = { get system() { return t('mail:systemTheme') }, get light() { return t('mail:lightTheme') }, get dark() { return t('mail:darkTheme') } }
+
+export type CommandPaletteProps = {
+  client: UnificaMailClient
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** Names what a search covers, e.g. "Work · Inbox". */
+  scope: string
+  /** The search currently applied to the message list. */
+  search: MailSearchQuery
+  now: Date
+  /** The current list's scope, without its search conditions. */
+  scopeQuery: Partial<EmailListQuery>
+  sourceIdentity: string
+  /** Names the cross-folder global scope, e.g. "All mail" or "Work group · All mail". */
+  allScope?: string
+  /** Cross-folder query without search conditions, excluding Junk and Trash. */
+  allScopeQuery?: Partial<EmailListQuery>
+  /** Cache identity for cross-folder previews across the active workspace. */
+  allSourceIdentity?: string
+  /** Start on the current view when standing inside an isolated view excluded from All mail (Junk, Trash, Blocked, Contact). */
+  preferCurrentScope?: boolean
+  /** Remembered default search scope preference. */
+  preferredScope?: SearchScopeMode
+  onPreferredScopeChange?: (mode: SearchScopeMode) => void
+  accounts: Account[]
+  folders: Folder[]
+  onApplySearch: (search: MailSearchQuery) => void
+  /** Applies the search and selects the message once the list shows it. */
+  onOpenEmail: (email: EmailSummary, search: MailSearchQuery) => void
+  onSelectMailbox: (mailbox: Mailbox) => void
+  onOpenCategory?: (category: 'notifications' | 'newsletters') => void
+  onOpenAccounts: () => void
+  onAddAccount: () => void
+  onOpenSettings: (target: SettingsTarget) => void
+  onCompose: () => void
+  /** "Ask AI": the caller opens the Now page and focuses its input. Offered only while the assistant is usable. */
+  onAskAi?: () => void
+  /** Opens the snooze picker for the currently open/selected inbox email(s). */
+  onSnoozeCurrent?: () => void
+  /** Cancels snooze on the currently open snoozed email. */
+  onUnsnoozeCurrent?: () => void
+  /** "Connect AI": offered while the assistant is enabled but no model is configured yet. */
+  onConnectAi?: () => void
+  /** Translation of the open message; null when no translatable message is on screen. */
+  translation?: EmailTranslation | null
+  /** Whether locally blocked senders exist so the Blocked view appears in jump commands. */
+  showBlocked?: boolean
+  /** Local mail tags shown as jump targets. */
+  tags?: MailTag[]
+  profileCommands?: { id: string; title: string; run: () => void; preferExactMatch?: boolean }[]
+  syncAccounts?: Account[]
+}
+
+type Entry = { id: string; title: string; keywords?: string; color?: string | null; icon: Parameters<typeof HugeiconsIcon>[0]['icon']; run: () => void; keepOpen?: boolean }
+
+const matches = (text: string, entry: Pick<Entry, 'title' | 'keywords'>) => {
+  const haystack = `${entry.title} ${entry.keywords ?? ''}`.toLowerCase()
+  return text.toLowerCase().split(/\s+/).filter(Boolean).every((word) => haystack.includes(word))
+}
+
+export function CommandPalette(props: CommandPaletteProps) {
+  const [session, setSession] = useState({ open: props.open, openKey: 0 })
+  if (props.open !== session.open) {
+    setSession({ open: props.open, openKey: session.openKey + Number(props.open) })
+  }
+  return (
+    <CommandDialog open={props.open} onOpenChange={props.onOpenChange}>
+      {/* Preserve the contents through the exit animation, then start a fresh draft on reopen. */}
+      <PaletteBody key={session.openKey} {...props} />
+    </CommandDialog>
+  )
+}
+
+function PaletteBody({
+  client, open, onOpenChange, scope, search, now, scopeQuery, sourceIdentity, allScope, allScopeQuery, allSourceIdentity, preferCurrentScope = false, preferredScope, onPreferredScopeChange, accounts, folders,
+  onApplySearch, onOpenEmail, onSelectMailbox, onOpenCategory, onOpenAccounts, onAddAccount, onOpenSettings, onCompose, onAskAi, onSnoozeCurrent, onUnsnoozeCurrent, onConnectAi, translation, showBlocked = false, tags = [], profileCommands = [], syncAccounts = accounts,
+}: CommandPaletteProps) {
+  const { i18n } = useTranslation()
+  const [text, setText] = useState('')
+  const [debounced, setDebounced] = useState('')
+  const [draft, setDraft] = useState(search)
+  const [calendarOpen, setCalendarOpen] = useState(false)
+  const [activeItem, setActiveItem] = useState('')
+  const canSwitchScope = Boolean(accounts.length > 0 && allScope && allScopeQuery && allScope !== scope)
+  const appliedScope: SearchScopeMode = search.scope === 'all' ? 'all' : 'current'
+  const [scopeMode, setScopeMode] = useState<SearchScopeMode>(() => {
+    if (!canSwitchScope) return 'current'
+    if (search.text.trim() || search.date) return appliedScope
+    if (preferCurrentScope) return 'current'
+    return preferredScope ?? readSavedSearchScope()
+  })
+  const [previewOverride, setPreviewOverride] = useState<SearchScopeMode | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const shell = useShell()
+  const updater = useOptionalUpdater()
+  const settings = useSettings(client)
+  const assistant = useAssistantUsable(client)
+  const updateAppearance = useUpdateAppearance(client)
+  const updateMailSettings = useUpdateMailSettings(client)
+  const focusedInboxEnabled = settings.data?.settings.mail.focusedInbox ?? true
+  const theme = settings.data?.settings.appearance.theme
+  const appearance = settings.data?.settings.appearance
+  const weekStartsOn = appearance?.weekStartsOn ?? 'monday'
+  const trimmed = text.trim()
+  const parsed = parseDateSearch(trimmed, now)
+  const primaryText = [draft.text, parsed ? parsed.text : trimmed].filter(Boolean).join(' ')
+  const primary: MailSearchQuery = {
+    text: primaryText,
+    date: parsed?.date ?? draft.date,
+  }
+  const mailHighlightTerms = useMemo(() => parseHighlightTerms(primaryText), [primaryText])
+  const literal = { text: [draft.text, trimmed].filter(Boolean).join(' '), date: draft.date }
+  const draftHasFilter = Boolean(draft.text.trim() || draft.date)
+  const draftChanged = draft.text !== search.text
+    || draft.date !== search.date
+    || (draftHasFilter && scopeMode !== appliedScope)
+  const label = (value: MailSearchQuery) =>
+    [value.date && dateSearchLabel(value.date, i18n.language), value.text].filter(Boolean).join(' · ')
+  const searchOptionLabel = (targetScope: string, value: MailSearchQuery) =>
+    value.date && !value.text
+      ? t('mail:searchDateInScope', { scope: targetScope, date: label(value) })
+      : t('mail:searchTermInScope', { scope: targetScope, query: label(value) })
+
+  const scopeConfig = (mode: SearchScopeMode) => mode === 'all' && canSwitchScope
+    ? { mode: 'all' as const, label: allScope!, query: allScopeQuery!, identity: allSourceIdentity ?? sourceIdentity }
+    : { mode: 'current' as const, label: scope, query: scopeQuery, identity: sourceIdentity }
+  const activeScope = scopeConfig(scopeMode)
+  const alternateScope = canSwitchScope ? scopeConfig(scopeMode === 'all' ? 'current' : 'all') : null
+  const previewScope = scopeConfig(previewOverride ?? scopeMode)
+
+  const selectScopeMode = (nextMode: SearchScopeMode) => {
+    if (!canSwitchScope) return
+    writeSavedSearchScope(nextMode)
+    onPreferredScopeChange?.(nextMode)
+    setScopeMode(nextMode)
+    setPreviewOverride(null)
+    const nextDraftChanged = draft.text !== search.text
+      || draft.date !== search.date
+      || (draftHasFilter && nextMode !== appliedScope)
+    if (!trimmed) {
+      if (nextDraftChanged) setActiveItem('search:draft')
+      else if (activeItem === 'search:draft') setActiveItem('')
+    }
+    inputRef.current?.focus()
+  }
+
+  const handleActiveItemChange = (nextValue: string) => {
+    setActiveItem(nextValue)
+    if (nextValue === 'search:other-scope' && alternateScope) {
+      setPreviewOverride(alternateScope.mode)
+    } else if (!nextValue.startsWith('mail:')) {
+      setPreviewOverride(null)
+    }
+  }
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(text.trim()), SEARCH_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [text])
+
+  const query = emailQuery({
+    ...previewScope.query,
+    archive: previewScope.query.archive ?? 'include',
+    snooze: previewScope.query.snooze ?? 'include',
+    text: primary.text || null,
+    ...resolveDateSearch(primary.date, now, weekStartsOn),
+    limit: RESULT_LIMIT,
+  })
+  const previewEnabled = open && !calendarOpen && trimmed !== '' && trimmed === debounced && primary.text.length <= SEARCH_MAX_CHARS
+  const results = useQuery({
+    queryKey: [...mailKeys.all, 'palette', previewScope.identity, previewScope.mode, query],
+    queryFn: () => client.listEmails(query),
+    enabled: previewEnabled,
+    placeholderData: (previous, prior) =>
+      prior?.queryKey[2] === previewScope.identity && prior?.queryKey[3] === previewScope.mode ? previous : undefined,
+  })
+
+  const close = () => onOpenChange(false)
+  const act = (run: () => void) => () => {
+    close()
+    run()
+  }
+  const applyDate = (date: DateSearchFilter) => {
+    close()
+    onApplySearch({ text: draft.text, date, scope: activeScope.mode })
+  }
+  const removeToken = (part: 'text' | 'date') => {
+    setDraft(part === 'date' ? { ...draft, date: null } : { ...draft, text: '' })
+    if (!trimmed) setActiveItem('search:draft')
+    inputRef.current?.focus()
+  }
+
+  if (calendarOpen) return (
+    <DateSearchCalendar date={draft.date} weekStartsOn={weekStartsOn} onBack={() => setCalendarOpen(false)} onApply={applyDate} />
+  )
+
+  const accountPosition = new Map(accounts.map((account, index) => [account.id, index]))
+  const pinnedFolders = folders
+    .filter((folder) => folder.selectable && folder.pinnedPosition != null && accountPosition.has(folder.accountId))
+    .sort((left, right) => ((left.pinnedPosition ?? 0) - (right.pinnedPosition ?? 0)) || left.id.localeCompare(right.id))
+  const orderedFolders = [...folders].sort((left, right) =>
+    (accountPosition.get(left.accountId) ?? accounts.length) - (accountPosition.get(right.accountId) ?? accounts.length))
+  const snoozedTotal = totalSnoozedCount(folders)
+  // The same views, in the same order, as the top of the sidebar.
+  const views: [string, string, Entry['icon'], Mailbox][] = [
+    ['now', t('mail:nowView'), SunriseIcon, { kind: 'now' }],
+    ['inbox', t('mail:allInboxes'), InboxIcon, { kind: 'unified', role: 'inbox' }],
+    ['unread', t('mail:allUnread'), Mail01Icon, { kind: 'unread' }],
+    ['starred', t('mail:starredView'), StarIcon, { kind: 'starred' }],
+    ...(snoozedTotal > 0 ? [['snoozed', t('mail:allSnoozed'), Clock01Icon, { kind: 'snoozed', accountId: null }] as [string, string, Entry['icon'], Mailbox]] : []),
+    ['drafts', t('mail:drafts'), File01Icon, { kind: 'drafts' }],
+    ['sent', t('mail:allSent'), SentIcon, { kind: 'unified', role: 'sent' }],
+    ['archived', t('mail:allArchived'), Archive03Icon, { kind: 'archived', accountId: null }],
+    ['junk', t('mail:allJunk'), SpamIcon, { kind: 'unified', role: 'junk' }],
+    ['trash', t('mail:allTrash'), Delete02Icon, { kind: 'unified', role: 'trash' }],
+    ...(showBlocked ? [['blocked', t('mail:blockedView'), UnavailableIcon, { kind: 'blocked' }] as [string, string, Entry['icon'], Mailbox]] : []),
+  ]
+  const jumps: Entry[] = [
+    ...views.map(([id, title, icon, mailbox]): Entry => ({
+      id: `jump:view:${id}`,
+      title,
+      keywords: id === 'now' ? undefined : `todos ${title} all${id === 'trash' ? ' deleted' : ''}`,
+      icon,
+      run: () => onSelectMailbox(mailbox),
+    })),
+    ...pinnedFolders.map((folder): Entry => {
+      const account = accounts.find((item) => item.id === folder.accountId)
+      const prefix = account && account.authentication.kind !== 'local' ? `${account.displayName} · ` : ''
+      return {
+        id: `jump:pinned:${folder.id}`,
+        title: `${t('mail:pinnedFoldersGroup')} · ${prefix}${pinnedFolderLabel(folder)}`,
+        keywords: `pinned favorite fixado favorito ${folder.pinnedAlias ?? ''} ${folder.name} ${account?.displayName ?? ''} ${account?.emailAddress ?? ''}`,
+        color: account?.color ?? null,
+        icon: PinIcon,
+        run: () => onSelectMailbox({ kind: 'folder', folder }),
+      }
+    }),
+    ...tags.map((tag): Entry => ({
+      id: `jump:tag:${tag.id}`,
+      title: `${t('mail:tagsGroup')} · ${tag.name}`,
+      keywords: tag.name,
+      color: tag.color,
+      icon: Tag01Icon,
+      run: () => onSelectMailbox({ kind: 'tag', tagId: tag.id }),
+    })),
+    ...orderedFolders.filter((folder) => folder.selectable).map((folder): Entry => {
+      const account = accounts.find((item) => item.id === folder.accountId)
+      return {
+        id: `jump:${folder.id}`,
+        title: `${account?.displayName ?? ''} · ${folderLabel(folder)}`,
+        keywords: `${folder.name} ${account?.emailAddress ?? ''}`,
+        color: account?.color ?? null,
+        icon: folder.role === 'inbox' ? InboxIcon : Folder01Icon,
+        run: () => onSelectMailbox({ kind: 'folder', folder }),
+      }
+    }),
+    ...(onOpenCategory ? [
+      {
+        id: 'jump:category:notifications',
+        title: t('mail:jumpCategoryNotifications'),
+        keywords: 'notifications inbox category notificações caixa de entrada categoria',
+        icon: Notification03Icon,
+        run: () => onOpenCategory('notifications'),
+      },
+      {
+        id: 'jump:category:newsletters',
+        title: t('mail:jumpCategoryNewsletters'),
+        keywords: 'newsletters subscriptions inbox category assinaturas boletins caixa de entrada categoria',
+        icon: News01Icon,
+        run: () => onOpenCategory('newsletters'),
+      },
+    ] : []),
+  ]
+
+  const translationCommand: Entry[] = !translation ? [] : [translation.translationVisible
+    ? { id: 'cmd:translation', title: t('mail:translationShowOriginal'), keywords: 'translate translation original traduzir tradução original', icon: LanguagesIcon, run: translation.showOriginal }
+    : translation.status?.translation
+      ? { id: 'cmd:translation', title: t('mail:translationShowTranslation'), keywords: 'translate translation traduzir tradução traduzida', icon: LanguagesIcon, run: translation.showTranslation }
+      : {
+        id: 'cmd:translation', title: t('mail:translationCommand'), keywords: 'translate translation traduzir tradução', icon: LanguagesIcon,
+        // Without a service there is nothing to run: go to where it is set up.
+        run: () => translation.configured ? translation.translate() : onOpenSettings({ section: 'translation' }),
+      }]
+  const updateCommand: Entry[] = (() => {
+    if (!updater || updater.snapshot.phase === 'checking') return []
+    const version = updateVersion(updater.snapshot)
+    const keywords = 'update upgrade check version release changelog atualizar atualização verificar versão novidades'
+    if (updater.snapshot.phase === 'ready' && updater.snapshot.canInstall) {
+      return [{
+        id: 'cmd:update',
+        title: t('updater:indicatorReady', { version: updater.snapshot.version }),
+        keywords: `${keywords} restart reiniciar`,
+        icon: CircleArrowUp01Icon,
+        run: updater.openDialog,
+      }]
+    }
+    if (version) {
+      return [{
+        id: 'cmd:update',
+        title: t('mail:viewUpdateCommand', { version }),
+        keywords,
+        icon: CircleArrowUp01Icon,
+        run: updater.openDialog,
+      }]
+    }
+    return [{
+      id: 'cmd:update',
+      title: t('updater:checkNow'),
+      keywords,
+      icon: CircleArrowUp01Icon,
+      run: () => { void updater.check() },
+    }]
+  })()
+  const commands: Entry[] = [
+    ...(accounts.length > 0 && trimmed ? [{
+      id: 'cmd:choose-date', title: t('mail:chooseSearchDate'), keywords: 'date calendar time data calendário hora filtrar',
+      icon: Calendar03Icon, keepOpen: true, run: () => setCalendarOpen(true),
+    }] : []),
+    ...(assistant.usable && onAskAi ? [{ id: 'cmd:ask-ai', title: t('mail:askAi'), keywords: 'ai ask assistant chat assistente perguntar', icon: SparklesIcon, run: onAskAi }] : []),
+    ...(!assistant.usable && (settings.data?.settings.assistant.enabled ?? true) && onConnectAi ? [{ id: 'cmd:connect-ai', title: t('mail:connectAi'), keywords: 'ai ask assistant chat connect setup assistente conectar configurar', icon: SparklesIcon, run: onConnectAi }] : []),
+    ...(onSnoozeCurrent ? [{ id: 'cmd:snooze', title: t('mail:snoozeCommand'), keywords: 'snooze remind later adiar lembrar depois', icon: Clock01Icon, run: onSnoozeCurrent }] : []),
+    ...(onUnsnoozeCurrent ? [{ id: 'cmd:unsnooze', title: t('mail:unsnooze'), keywords: 'unsnooze cancel snooze cancelar adiamento voltar para caixa de entrada', icon: Cancel01Icon, run: onUnsnoozeCurrent }] : []),
+    ...translationCommand,
+    ...(accounts.length > 0 ? [{ id: 'cmd:compose', title: t('mail:compose'), keywords: 'compose new mail novo e-mail escrever redigir', icon: PencilEdit02Icon, run: onCompose }] : []),
+    ...(accounts.length > 0 && settings.data ? [{
+      id: 'cmd:focused-inbox',
+      title: focusedInboxEnabled ? t('mail:switchToClassicInboxCommand') : t('mail:switchToFocusedInboxCommand'),
+      keywords: 'focused inbox simple classic category foco caixa de entrada simples clássico lista categoria',
+      icon: InboxIcon,
+      run: () => updateMailSettings.mutate({ focusedInbox: !focusedInboxEnabled }),
+    }] : []),
+    { id: 'cmd:settings', title: t('mail:openSettings'), keywords: 'settings preferences configurações preferências', icon: Settings01Icon, run: () => onOpenSettings({ section: 'general' }) },
+    ...updateCommand,
+    { id: 'cmd:accounts', title: t('mail:manageAccounts'), keywords: 'account conta e-mail', icon: AtSignIcon, run: onOpenAccounts },
+    { id: 'cmd:add-account', title: t('mail:addAccount'), keywords: 'account adicionar conta', icon: UserAdd01Icon, run: onAddAccount },
+    ...(['light', 'dark', 'system'] as const).filter((mode) => mode !== theme).map((mode): Entry => ({
+      id: `cmd:theme:${mode}`,
+      title: t('mail:appearanceCommand', { theme: THEME_LABELS[mode] }),
+      keywords: 'theme tema aparência escuro claro dark light',
+      icon: PaintBoardIcon,
+      run: () => appearance && updateAppearance.mutate({ ...appearance, theme: mode }),
+    })),
+    ...(accounts.length > 0 ? [{
+      id: 'cmd:sync',
+      title: t('mail:syncAllAccounts'),
+      keywords: 'sync refresh sincronizar atualizar',
+      icon: RefreshIcon,
+      run: () => syncAccounts.forEach((account) => void client.refreshSync(account.id).catch(() => undefined)),
+    }] : []),
+    ...(shell ? [{
+      id: 'cmd:nav',
+      title: shell.navOpen ? t('mail:collapseSidebar') : t('mail:expandSidebar'),
+      keywords: 'sidebar',
+      icon: SidebarLeftIcon,
+      run: shell.toggleNav,
+    }] : []),
+    ...(search.text || search.date ? [{ id: 'cmd:clear-search', title: t('mail:clearSearchTerm', { search: label(search) }), keywords: 'clear', icon: Cancel01Icon, run: () => onApplySearch({ text: '', date: null }) }] : []),
+  ]
+
+  const shownJumps = jumps.filter((entry) => matches(trimmed, entry))
+  const profileEntries = profileCommands.map((profile) => ({ ...profile, icon: Layers01Icon, keywords: 'profile perfil grupo de contas' }))
+  const exactSwitch = profileEntries.find((entry) => entry.preferExactMatch && entry.title.toLowerCase() === trimmed.toLowerCase())
+  const shownCommands = [...commands, ...profileEntries].filter((entry) => entry !== exactSwitch && matches(trimmed, entry))
+  const mails = previewEnabled ? results.data?.items ?? [] : []
+  // The search item is always offered, so this only reports that nothing else matched.
+  const nothingElse = trimmed !== '' && debounced === trimmed && !results.isFetching &&
+    !exactSwitch && mails.length === 0 && shownJumps.length === 0 && shownCommands.length === 0
+
+  const entryItem = (entry: Entry) => (
+    <CommandItem key={entry.id} value={entry.id} onSelect={entry.keepOpen ? entry.run : act(entry.run)}>
+      {entry.color && <AccountBar color={entry.color} className="h-3.5 w-[2px]" />}
+      <HugeiconsIcon icon={entry.icon} strokeWidth={2} />
+      <span className="truncate">{entry.title}</span>
+    </CommandItem>
+  )
+
+  const jumpGroup = shownJumps.length > 0 && <CommandGroup heading={t('mail:jumpTo')}>{shownJumps.map(entryItem)}</CommandGroup>
+  const commandGroup = shownCommands.length > 0 && <CommandGroup heading={t('mail:commands')}>{shownCommands.map(entryItem)}</CommandGroup>
+
+  return (
+    <Command shouldFilter={false} loop label={t('mail:commandPalette')} value={activeItem} onValueChange={handleActiveItemChange}>
+      <CommandInput
+        autoFocus ref={inputRef} maxLength={SEARCH_MAX_CHARS} value={text}
+        onValueChange={(value) => {
+          setText(value)
+          setPreviewOverride(null)
+        }}
+        placeholder={t('mail:searchOrCommand', { scope: activeScope.label })}
+        onKeyDown={(event) => {
+          if (event.key !== 'Backspace' || text || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+          if (draft.text || draft.date) {
+            event.preventDefault()
+            removeToken(draft.text ? 'text' : 'date')
+          }
+        }}
+        tokens={<>
+          {draft.date && <SearchToken text={dateSearchLabel(draft.date, i18n.language)} onEdit={() => setCalendarOpen(true)} onRemove={() => removeToken('date')} />}
+          {draft.text && <SearchToken text={draft.text} onRemove={() => removeToken('text')} />}
+        </>}
+        trailing={canSwitchScope ? (
+          <div
+            role="group"
+            aria-label={t('mail:searchScopeLabel')}
+            className="inline-flex shrink-0 items-center rounded-md bg-muted/70 p-0.5 text-xs"
+            onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') event.stopPropagation() }}
+          >
+            <button
+              type="button"
+              aria-pressed={scopeMode === 'current'}
+              title={scope}
+              onClick={() => selectScopeMode('current')}
+              className={cn(
+                'max-w-28 truncate rounded-[5px] px-2 py-0.5 transition-colors',
+                scopeMode === 'current'
+                  ? 'bg-background font-medium text-foreground shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {scope}
+            </button>
+            <button
+              type="button"
+              aria-pressed={scopeMode === 'all'}
+              title={allScope}
+              onClick={() => selectScopeMode('all')}
+              className={cn(
+                'shrink-0 rounded-[5px] px-2 py-0.5 transition-colors',
+                scopeMode === 'all'
+                  ? 'bg-background font-medium text-foreground shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {t('mail:allMail')}
+            </button>
+          </div>
+        ) : undefined}
+      />
+      <CommandList>
+        {exactSwitch && <CommandGroup>{entryItem(exactSwitch)}</CommandGroup>}
+        {!trimmed && draftChanged && <CommandGroup heading={t('mail:search')}>
+          <CommandItem value="search:draft" onSelect={act(() => onApplySearch(draftHasFilter ? { ...draft, scope: activeScope.mode } : { text: '', date: null }))}>
+            <HugeiconsIcon icon={Search01Icon} strokeWidth={2} />
+            {draftHasFilter ? t('mail:updateSearch') : t('mail:clearSearch')}
+          </CommandItem>
+        </CommandGroup>}
+        {trimmed && (
+          <CommandGroup heading={t('mail:search')}>
+            <CommandItem value="search:apply" disabled={primary.text.length > SEARCH_MAX_CHARS} onSelect={act(() => onApplySearch({ ...primary, scope: activeScope.mode }))}>
+              <HugeiconsIcon icon={primary.date ? Calendar03Icon : Search01Icon} strokeWidth={2} />
+              <span className="truncate">{searchOptionLabel(activeScope.label, primary)}</span>
+            </CommandItem>
+            {parsed && <CommandItem value="search:literal" disabled={literal.text.length > SEARCH_MAX_CHARS} onSelect={act(() => onApplySearch({ ...literal, scope: activeScope.mode }))}>
+              <HugeiconsIcon icon={Search01Icon} strokeWidth={2} />
+              <span className="truncate">{t('mail:searchTermInScope', { scope: activeScope.label, query: label(literal) })}</span>
+            </CommandItem>}
+            {alternateScope && <CommandItem value="search:other-scope" disabled={primary.text.length > SEARCH_MAX_CHARS} onSelect={act(() => onApplySearch({ ...primary, scope: alternateScope.mode }))}>
+              <HugeiconsIcon icon={primary.date ? Calendar03Icon : Search01Icon} strokeWidth={2} />
+              <span className="truncate">{searchOptionLabel(alternateScope.label, primary)}</span>
+            </CommandItem>}
+          </CommandGroup>
+        )}
+        {mails.length > 0 && (
+          <CommandGroup heading={t('mail:messagesInScope', { scope: previewScope.label })}>
+            {mails.map((email) => {
+              const emailAccount = accounts.length > 1 ? accounts.find((item) => item.id === email.accountId) : undefined
+              const emailFolder = previewScope.mode === 'all' ? folders.find((item) => item.id === email.folderId) : undefined
+              const folderBadge = previewScope.mode === 'all'
+                ? (email.archived ? t('mail:archivedFolder') : emailFolder ? folderLabel(emailFolder) : null)
+                : null
+              return (
+                <CommandItem key={email.id} value={`mail:${email.id}`} disabled={results.isPlaceholderData} onSelect={act(() => onOpenEmail(email, { ...primary, scope: previewScope.mode }))}>
+                  {emailAccount?.color && <AccountBar color={emailAccount.color} title={emailAccount.displayName} className="h-3.5 w-[2px]" />}
+                  <HugeiconsIcon icon={Mail01Icon} strokeWidth={2} />
+                  <span className="w-24 shrink-0 truncate font-medium">
+                    <HighlightText text={displayName(email.from)} terms={mailHighlightTerms} />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                    {email.subject ? <HighlightText text={email.subject} terms={mailHighlightTerms} /> : t('mail:noSubject')}
+                  </span>
+                  {folderBadge && (
+                    <span className="max-w-24 shrink-0 truncate rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                      {folderBadge}
+                    </span>
+                  )}
+                  <span className="shrink-0 text-muted-foreground">{formatListTime(email.receivedAt)}</span>
+                </CommandItem>
+              )
+            })}
+          </CommandGroup>
+        )}
+        {/* With nothing typed the short command list comes first; the folder list can be long. */}
+        {trimmed
+          ? <>{jumpGroup}{commandGroup}</>
+          : <>{commandGroup}{accounts.length > 0 && <CommandGroup heading={t('mail:timeSuggestions')}>
+            {PRESETS.map((date) => <CommandItem key={date.kind} value={`time:${date.kind}`} onSelect={() => applyDate(date)}>
+              <HugeiconsIcon icon={Calendar03Icon} strokeWidth={2} />
+              {dateSearchLabel(date, i18n.language)}
+            </CommandItem>)}
+            <CommandItem value="time:choose" onSelect={() => setCalendarOpen(true)}>
+              <HugeiconsIcon icon={Calendar03Icon} strokeWidth={2} />
+              {t('mail:chooseSearchDate')}
+            </CommandItem>
+          </CommandGroup>}{jumpGroup}</>}
+        {nothingElse && <p role="status" className="px-3 pb-3 text-center text-xs text-muted-foreground">{t('mail:noMatches')}</p>}
+      </CommandList>
+    </Command>
+  )
+}
+
+function SearchToken({ text, onRemove, onEdit }: { text: string; onRemove: () => void; onEdit?: () => void }) {
+  return (
+    <span
+      className="inline-flex min-w-0 max-w-[28%] items-center gap-1 rounded-full bg-muted px-2 py-1 text-xs"
+      onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') event.stopPropagation() }}
+    >
+      {onEdit
+        ? <button type="button" className="truncate hover:underline" aria-label={t('mail:editSearchDate', { date: text })} onClick={onEdit}>{text}</button>
+        : <span className="truncate">{text}</span>}
+      <button type="button" className="shrink-0 text-muted-foreground hover:text-foreground" aria-label={t('mail:removeSearchToken', { token: text })} onClick={onRemove}>
+        <HugeiconsIcon icon={Cancel01Icon} className="size-3" />
+      </button>
+    </span>
+  )
+}

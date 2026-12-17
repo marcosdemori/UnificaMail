@@ -1,0 +1,8 @@
+{
+  "open": "Open UnificaMail",
+  "compose": "New Message",
+  "sync": "Sync Now",
+  "settings": "Settings…",
+  "quit": "Quit UnificaMail",
+  "unread": "UnificaMail · {count} unread"
+}
