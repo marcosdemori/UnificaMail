@@ -1154,7 +1154,7 @@ mod tests {
 
         let mut rewritten_sent = record(
             77,
-            Some("server-rewritten@qq.test"),
+            Some("server-rewritten@example.test"),
             "me@example.test",
             true,
         );

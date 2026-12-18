@@ -2,20 +2,26 @@ import { act, render, screen } from '@/test/render'
 import { i18n } from '@/i18n'
 import { describe, expect, it } from 'vitest'
 import { ProviderBadge, ProviderIcon } from './provider-badge'
-import { ALIYUN_PROVIDER, ALIYUN_QIYE_PROVIDER, FEISHU_PROVIDER, filterProviders, GENERIC_PROVIDER, GMAIL_PROVIDER, ICLOUD_PROVIDER, LARK_PROVIDER, MAIL_139_PROVIDER, MICROSOFT_PERSONAL_PROVIDER, MICROSOFT_WORK_PROVIDER, NETEASE_126_PROVIDER, NETEASE_163_PROVIDER, NETEASE_YEAH_PROVIDER, POP3_PROVIDER, PROVIDERS, providerOf, QQ_PROVIDER, SINA_PROVIDER, YAHOO_PROVIDER, YANDEX_PROVIDER } from './providers'
+import { GMAIL_OAUTH_PROVIDER, filterProviders, GENERIC_PROVIDER, GMAIL_PROVIDER, ICLOUD_PROVIDER, MICROSOFT_PERSONAL_PROVIDER, MICROSOFT_WORK_PROVIDER, POP3_PROVIDER, PROVIDERS, providerOf, YAHOO_PROVIDER, YANDEX_PROVIDER } from './providers'
 
 describe('mail providers', () => {
-  it('puts Gmail first, iCloud second and manual setup last in the default provider list', () => {
-    expect(PROVIDERS[0]).toBe(GMAIL_PROVIDER)
-    expect(PROVIDERS[1]).toBe(ICLOUD_PROVIDER)
+  it('puts Gmail first, iCloud third and manual setup last in the default provider list', () => {
+    expect(PROVIDERS[0]).toBe(GMAIL_OAUTH_PROVIDER)
+    expect(PROVIDERS[1]).toBe(GMAIL_PROVIDER)
+    expect(PROVIDERS[2]).toBe(ICLOUD_PROVIDER)
     expect(PROVIDERS.at(-1)).toBe(GENERIC_PROVIDER)
   })
 
   it('lists each new provider once ahead of the manual paths without moving existing presets', () => {
     expect(PROVIDERS.map((provider) => provider.id)).toEqual([
-      'gmail', 'icloud', 'microsoft-personal', 'microsoft-work', 'qq', 'netease163', 'netease126', 'neteaseYeah', '139',
-      'sina', 'feishu', 'lark', 'aliyun', 'aliyun-qiye', 'yahoo', 'yandex', 'exchange-self-hosted', 'pop3', null,
+      'gmail-oauth', 'gmail', 'icloud', 'microsoft-personal', 'microsoft-work', 'yahoo', 'yandex', 'exchange-self-hosted', 'pop3', null,
     ])
+  })
+
+  it.each(['qq', 'netease163', 'netease126', 'neteaseYeah', '139', 'sina', 'feishu', 'lark', 'aliyun', 'aliyun-qiye'])('labels the removed provider id %s with the generic fallback', (id) => {
+    expect(PROVIDERS.map((provider) => provider.id)).not.toContain(id)
+    expect(providerOf(id)).toMatchObject({ id, name: id })
+    expect(providerOf(id).preset).toBeUndefined()
   })
 
   it('offers POP3 as its own receive-first entry next to the manual paths', () => {
@@ -28,11 +34,6 @@ describe('mail providers', () => {
   })
 
   it.each([
-    ['SINA.COM', SINA_PROVIDER], ['sina.cn', SINA_PROVIDER], ['新浪免费邮', SINA_PROVIDER],
-    ['飞书邮箱', FEISHU_PROVIDER], ['Feishu', FEISHU_PROVIDER], ['feishu.cn', FEISHU_PROVIDER],
-    ['lark', LARK_PROVIDER], ['LARKSUITE.COM', LARK_PROVIDER], ['飞书国际版', LARK_PROVIDER],
-    ['mail.aliyun.com', ALIYUN_PROVIDER],
-    ['qiye.aliyun.com', ALIYUN_QIYE_PROVIDER], ['mxhichina.com', ALIYUN_QIYE_PROVIDER], ['Alibaba Mail (Empresarial)', ALIYUN_QIYE_PROVIDER],
     ['yahoo.com', YAHOO_PROVIDER], ['ymail.com', YAHOO_PROVIDER], ['rocketmail', YAHOO_PROVIDER], ['Yahoo Mail', YAHOO_PROVIDER],
     ['yandex.com', YANDEX_PROVIDER], ['yandex.ru', YANDEX_PROVIDER], ['ya.ru', YANDEX_PROVIDER], ['Yandex 360', YANDEX_PROVIDER],
   ])('finds the preset for %s and resolves its persistent ID', (query, provider) => {
@@ -40,12 +41,7 @@ describe('mail providers', () => {
     expect(providerOf(provider.id)).toBe(provider)
   })
 
-  it('resolves the two regional provider IDs independently', () => {
-    expect(providerOf('feishu')).toBe(FEISHU_PROVIDER)
-    expect(providerOf('lark')).toBe(LARK_PROVIDER)
-  })
-
-  it.each([SINA_PROVIDER, FEISHU_PROVIDER, LARK_PROVIDER, ALIYUN_PROVIDER, ALIYUN_QIYE_PROVIDER, YAHOO_PROVIDER, YANDEX_PROVIDER])('renders a provider name and decorative icon for $id', (provider) => {
+  it.each([YAHOO_PROVIDER, YANDEX_PROVIDER])('renders a provider name and decorative icon for $id', (provider) => {
     const { container } = render(<><ProviderIcon provider={provider} /><ProviderBadge providerId={provider.id} /></>)
     expect(screen.getByText(provider.name)).toBeInTheDocument()
     // This assertion also works after a bundled mark replaces the generic icon.
@@ -53,11 +49,6 @@ describe('mail providers', () => {
   })
 
   it.each([
-    [SINA_PROVIDER, /sina-mail\.png$/],
-    [FEISHU_PROVIDER, /\/feishu\.png$/],
-    [LARK_PROVIDER, /\/lark\.png$/],
-    [ALIYUN_PROVIDER, /\/alimail\.png$/],
-    [ALIYUN_QIYE_PROVIDER, /\/alimail\.png$/],
     [YAHOO_PROVIDER, /\/yahoo-mail\.png$/],
     [YANDEX_PROVIDER, /\/yandex-mail\.png$/],
   ] as const)('uses the local $0.id mark without cropping in the picker and badge', (provider, filename) => {
@@ -75,25 +66,11 @@ describe('mail providers', () => {
     const previous = i18n.language
     try {
       await act(async () => { await i18n.changeLanguage('en') })
-      expect(filterProviders(PROVIDERS, 'China-hosted work mail')).toEqual([FEISHU_PROVIDER])
-      expect(FEISHU_PROVIDER.name).toBe('Feishu Mail (China)')
-      expect(LARK_PROVIDER.name).toBe('Lark Mail (International)')
-      expect(filterProviders(PROVIDERS, 'Lark')).toEqual([LARK_PROVIDER])
-      expect(SINA_PROVIDER.name).toBe('Sina Free Mail')
-      expect(ALIYUN_PROVIDER.name).toBe('Alibaba Cloud Mail')
-      expect(ALIYUN_QIYE_PROVIDER.name).toBe('Alibaba Mail (Enterprise)')
       expect(YAHOO_PROVIDER.name).toBe('Yahoo Mail')
       expect(YANDEX_PROVIDER.name).toBe('Yandex Mail')
       await act(async () => { await i18n.changeLanguage('pt-BR') })
-      expect(filterProviders(PROVIDERS, 'hospedado na China')).toEqual([FEISHU_PROVIDER])
-      expect(FEISHU_PROVIDER.name).toBe('Feishu Mail (China)')
-      expect(LARK_PROVIDER.name).toBe('Lark Mail (Internacional)')
-      expect(SINA_PROVIDER.name).toBe('Sina Free Mail')
-      expect(ALIYUN_PROVIDER.name).toBe('Alibaba Cloud Mail')
-      expect(ALIYUN_QIYE_PROVIDER.name).toBe('Alibaba Mail (Empresarial)')
       expect(YAHOO_PROVIDER.name).toBe('Yahoo Mail')
       expect(YANDEX_PROVIDER.name).toBe('Yandex Mail')
-      expect(filterProviders(PROVIDERS, '阿里邮箱')).toEqual([ALIYUN_PROVIDER, ALIYUN_QIYE_PROVIDER])
     } finally {
       await act(async () => { await i18n.changeLanguage(previous) })
     }
@@ -112,7 +89,7 @@ describe('mail providers', () => {
   })
 
   it('lists the two Microsoft entries right after Gmail and iCloud with their official logos', () => {
-    expect(PROVIDERS.slice(2, 4)).toEqual([MICROSOFT_PERSONAL_PROVIDER, MICROSOFT_WORK_PROVIDER])
+    expect(PROVIDERS.slice(3, 5)).toEqual([MICROSOFT_PERSONAL_PROVIDER, MICROSOFT_WORK_PROVIDER])
     expect([MICROSOFT_PERSONAL_PROVIDER.id, MICROSOFT_WORK_PROVIDER.id]).toEqual(['microsoft-personal', 'microsoft-work'])
     for (const provider of [MICROSOFT_PERSONAL_PROVIDER, MICROSOFT_WORK_PROVIDER]) {
       expect(provider.logo).toBeTruthy()
@@ -143,39 +120,6 @@ describe('mail providers', () => {
     expect(providerOf('future-mail')).toMatchObject({ id: 'future-mail', name: 'future-mail' })
   })
 
-  it.each(['qq', 'QQ.COM', 'foxmail', 'FOXMAIL.COM', '腾讯邮箱'])('finds the shared QQ/Foxmail entry when searching for %s', (query) => {
-    expect(filterProviders(PROVIDERS, query)).toEqual([QQ_PROVIDER])
-    expect(providerOf('qq')).toBe(QQ_PROVIDER)
-  })
-
-  it.each([
-    ['163', NETEASE_163_PROVIDER], ['163.COM', NETEASE_163_PROVIDER],
-    ['126', NETEASE_126_PROVIDER], ['126.COM', NETEASE_126_PROVIDER],
-    ['yeah', NETEASE_YEAH_PROVIDER], ['YEAH.NET', NETEASE_YEAH_PROVIDER],
-  ])('finds the distinct NetEase mailbox for %s', (query, provider) => {
-    expect(filterProviders(PROVIDERS, query)).toEqual([provider])
-    expect(providerOf(provider.id)).toBe(provider)
-    render(<ProviderBadge providerId={provider.id} />)
-    expect(screen.getByText(provider.name)).toBeInTheDocument()
-  })
-
-  it('finds all NetEase mailboxes by their shared name without including QQ or manual setup', () => {
-    expect(filterProviders(PROVIDERS, '网易')).toEqual([NETEASE_163_PROVIDER, NETEASE_126_PROVIDER, NETEASE_YEAH_PROVIDER])
-  })
-
-  it.each(['139', '139.COM', '中国移动', '移动邮箱', 'China Mobile', 'CMCC'])('finds the personal 139 entry for %s', (query) => {
-    expect(filterProviders(PROVIDERS, query)).toEqual([MAIL_139_PROVIDER])
-    expect(providerOf('139')).toBe(MAIL_139_PROVIDER)
-  })
-
-  it('shows the Sina launcher icon with rounded corners in the picker and badge only', () => {
-    const { container } = render(<><ProviderIcon provider={SINA_PROVIDER} /><ProviderBadge providerId="sina" /><ProviderIcon provider={MAIL_139_PROVIDER} /></>)
-    const [icon, badge, other] = [...container.querySelectorAll('img')]
-    expect(icon).toHaveClass('rounded-[22.5%]')
-    expect(badge).toHaveClass('rounded-[22.5%]')
-    expect(other).not.toHaveClass('rounded-[22.5%]')
-  })
-
   it('rounds the Yandex launcher icon while keeping Yahoo transparent rounded corners untouched', () => {
     const { container } = render(<><ProviderIcon provider={YANDEX_PROVIDER} /><ProviderBadge providerId="yandex" /><ProviderIcon provider={YAHOO_PROVIDER} /><ProviderBadge providerId="yahoo" /></>)
     const [yandexIcon, yandexBadge, yahooIcon, yahooBadge] = [...container.querySelectorAll('img')]
@@ -183,22 +127,6 @@ describe('mail providers', () => {
     expect(yandexBadge).toHaveClass('rounded-[22.5%]')
     expect(yahooIcon).not.toHaveClass('rounded-[22.5%]')
     expect(yahooBadge).not.toHaveClass('rounded-[22.5%]')
-  })
-
-  it('uses reviewed TLS endpoints and a bundled 139 mark', () => {
-    expect(MAIL_139_PROVIDER.preset).toEqual({
-      domains: ['139.com'],
-      imap: { host: 'imap.139.com', port: 993, tls: 'implicit' },
-      smtp: { host: 'smtp.139.com', port: 465, tls: 'implicit' },
-    })
-    const { container } = render(<><ProviderIcon provider={MAIL_139_PROVIDER} /><ProviderBadge providerId="139" /></>)
-    const images = container.querySelectorAll('img')
-    expect(images).toHaveLength(2)
-    for (const image of images) {
-      expect(image).toHaveAttribute('src', MAIL_139_PROVIDER.logo)
-      expect(image.getAttribute('src')).not.toMatch(/^https?:/)
-    }
-    expect(screen.getByText('139 Mail')).toBeInTheDocument()
   })
 
   it.each(['iCloud', 'ICLOUD.COM', 'ME.COM', 'MAC.COM', 'Apple', 'iCloud Mail'])('finds the iCloud entry for %s', (query) => {
@@ -225,7 +153,8 @@ describe('mail providers', () => {
   })
 
   it.each(['Gmail', 'GMAIL.COM', 'googlemail.com', 'Google', 'Google Workspace', 'Workspace', 'Google Mail'])('finds the Gmail entry for %s', (query) => {
-    expect(filterProviders(PROVIDERS, query)).toEqual([GMAIL_PROVIDER])
+    expect(filterProviders(PROVIDERS, query)).toEqual(expect.arrayContaining([GMAIL_PROVIDER]))
+    expect(filterProviders(PROVIDERS, query).every((provider) => provider === GMAIL_PROVIDER || provider === GMAIL_OAUTH_PROVIDER)).toBe(true)
     expect(providerOf('gmail')).toBe(GMAIL_PROVIDER)
   })
 
@@ -235,8 +164,6 @@ describe('mail providers', () => {
       imap: { host: 'imap.gmail.com', port: 993, tls: 'implicit' },
       smtp: { host: 'smtp.gmail.com', port: 465, tls: 'implicit' },
     })
-    expect(FEISHU_PROVIDER.preset?.fixedEndpoint).toBe(true)
-    expect(LARK_PROVIDER.preset?.fixedEndpoint).toBe(true)
     expect(GMAIL_PROVIDER.preset?.fixedEndpoint).toBeUndefined()
     expect(GMAIL_PROVIDER.setup?.credentialKind).toBe('appPassword')
     const { container } = render(<><ProviderIcon provider={GMAIL_PROVIDER} /><ProviderBadge providerId="gmail" /></>)
@@ -248,15 +175,6 @@ describe('mail providers', () => {
       expect(image.getAttribute('src')).not.toMatch(/^https?:/)
     }
     expect(screen.getByText('Gmail')).toBeInTheDocument()
-  })
-
-  it('gives 163, 126 and yeah.net distinct bundled logos in the provider list', () => {
-    const providers = [NETEASE_163_PROVIDER, NETEASE_126_PROVIDER, NETEASE_YEAH_PROVIDER]
-    const { container } = render(<>{providers.map((provider) => <ProviderIcon key={provider.id} provider={provider} />)}</>)
-    const sources = [...container.querySelectorAll('img')].map((image) => image.getAttribute('src'))
-    expect(sources).toHaveLength(3)
-    expect(sources.every((source) => source && !/^https?:/.test(source))).toBe(true)
-    expect(new Set(sources).size).toBe(3)
   })
 
   it('uses a bundled logo when the provider supplies one', () => {

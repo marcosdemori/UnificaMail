@@ -56,7 +56,9 @@ describe('mail rail', () => {
     const rail = await renderRail()
     openMenu(rail.getByRole('button', { name: /^Trabalho/ }))
     const menu = await screen.findByRole('menu')
-    for (const name of [/^Caixa de entrada/, /^Arquivados/, /^Enviados/, /^UnificaMail/, /^Leste/]) expect(within(menu).getByRole('menuitem', { name })).toBeInTheDocument()
+    for (const name of [/^Caixa de entrada/, /^Enviados/, /^UnificaMail/, /^Leste/]) expect(within(menu).getByRole('menuitem', { name })).toBeInTheDocument()
+    // The mock's server archive folder is also called Arquivados, like the account's local archived row.
+    expect(within(menu).getAllByRole('menuitem', { name: /^Arquivados/ })).toHaveLength(2)
     await userEvent.click(within(menu).getByRole('menuitem', { name: /^UnificaMail/ }))
     expect(await screen.findByRole('heading', { name: 'UnificaMail' })).toBeInTheDocument()
     expect(rail.getByRole('button', { name: /^Trabalho/ })).toHaveAttribute('data-active')
@@ -82,7 +84,7 @@ describe('mail rail', () => {
     for (const name of ['Rascunhos', 'Enviados', 'Lixeira', 'Spam']) {
       const item = within(menu).getByRole('menuitem', { name })
       expect(within(item).queryByText(/^\d+$/)).not.toBeInTheDocument()
-      expect(within(item).queryByLabelText(/Não lidas/)).not.toBeInTheDocument()
+      expect(within(item).queryByLabelText(/Há mensagens não lidas/)).not.toBeInTheDocument()
     }
   })
 
@@ -99,18 +101,18 @@ describe('mail rail', () => {
     })
 
     const rail = await renderRail(client)
-    const workButton = rail.getByRole('button', { name: 'Trabalho · 6 não lidas' })
+    const workButton = rail.getByRole('button', { name: 'Trabalho · 6 não lida(s)' })
     expect(workButton.querySelector('.bg-primary')).toBeInTheDocument()
 
     openMenu(workButton)
     const menu = await screen.findByRole('menu')
     expect(within(within(menu).getByRole('menuitem', { name: /^Caixa de entrada/ })).getByText('2')).toBeInTheDocument()
-    expect(within(within(menu).getByRole('menuitem', { name: /^Arquivados/ })).getByText('3')).toBeInTheDocument()
+    expect(within(within(menu).getAllByRole('menuitem', { name: /^Arquivados/ }).at(-1)!).getByText('3')).toBeInTheDocument()
     expect(within(within(menu).getByRole('menuitem', { name: /^UnificaMail/ })).getByText('1')).toBeInTheDocument()
 
     const junkItem = within(menu).getByRole('menuitem', { name: /^Spam/ })
     expect(within(junkItem).queryByText(/^\d+$/)).not.toBeInTheDocument()
-    expect(within(junkItem).getByLabelText(/Não lidas/)).toBeInTheDocument()
+    expect(within(junkItem).getByLabelText(/Há mensagens não lidas/)).toBeInTheDocument()
 
     for (const name of ['Rascunhos', 'Enviados', 'Lixeira']) {
       expect(within(within(menu).getByRole('menuitem', { name })).queryByText(/^\d+$/)).not.toBeInTheDocument()

@@ -2,15 +2,15 @@ import { render, screen } from '@/test/render'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { ProviderAuthHelp } from './provider-auth-help'
-import { ICLOUD_PROVIDER, MAIL_139_PROVIDER, NETEASE_126_PROVIDER, NETEASE_163_PROVIDER, NETEASE_YEAH_PROVIDER } from './providers'
+import { ICLOUD_PROVIDER, YAHOO_PROVIDER, YANDEX_PROVIDER } from './providers'
 import { testClient } from './test-fixtures'
 
 describe('provider authorization help', () => {
-  it.each([NETEASE_163_PROVIDER, NETEASE_126_PROVIDER, NETEASE_YEAH_PROVIDER, MAIL_139_PROVIDER])('reports and recovers from opening $id help without exposing a transport error', async (provider) => {
+  it.each([YAHOO_PROVIDER, YANDEX_PROVIDER])('reports and recovers from opening $id help without exposing a transport error', async (provider) => {
     const client = testClient()
     client.openProviderHelp.mockRejectedValueOnce(new Error('PRIVATE_SYNTHETIC_SERVER_RESPONSE'))
     render(<ProviderAuthHelp client={client} providerId={provider.id} />)
-    const help = screen.getByRole('button', { name: 'Como obter um código de autorização' })
+    const help = screen.getByRole('button', { name: 'Como gerar uma senha específica de app' })
     await userEvent.click(help)
     expect(await screen.findByRole('alert')).not.toBeEmptyDOMElement()
     expect(screen.queryByText('PRIVATE_SYNTHETIC_SERVER_RESPONSE')).not.toBeInTheDocument()
@@ -29,7 +29,6 @@ describe('provider authorization help', () => {
     client.openProviderHelp.mockRejectedValueOnce(new Error('PRIVATE_SYNTHETIC_SERVER_RESPONSE'))
     render(<ProviderAuthHelp client={client} providerId="icloud" />)
     expect(screen.getByText(ICLOUD_PROVIDER.setup!.authenticationHelp)).toHaveTextContent('revoga todas as senhas específicas de app')
-    expect(screen.queryByRole('button', { name: 'Como obter um código de autorização' })).not.toBeInTheDocument()
     const help = screen.getByRole('button', { name: 'Como gerar uma senha específica de app' })
     await userEvent.click(help)
     expect(await screen.findByRole('alert')).not.toHaveTextContent('PRIVATE_SYNTHETIC_SERVER_RESPONSE')

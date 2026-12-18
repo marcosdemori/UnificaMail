@@ -1,8 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { changeDraft, changeDraftServer, draftServer, draftToConnection, draftToRoute, initialDraft } from './account-draft'
 import { exampleAccount } from './test-fixtures'
-import { ALIYUN_PROVIDER, ALIYUN_QIYE_PROVIDER, FEISHU_PROVIDER, GMAIL_PROVIDER, ICLOUD_PROVIDER, LARK_PROVIDER, MAIL_139_PROVIDER, NETEASE_126_PROVIDER, NETEASE_163_PROVIDER, NETEASE_YEAH_PROVIDER, QQ_PROVIDER, SINA_PROVIDER, YAHOO_PROVIDER, YANDEX_PROVIDER, type MailProvider } from './providers'
+import { GMAIL_PROVIDER, ICLOUD_PROVIDER, YAHOO_PROVIDER, YANDEX_PROVIDER, type MailProvider } from './providers'
 import { UnificaMailClientError } from '@/lib/unificamail-client'
+
+/** Synthetic presets that exercise the generic per-domain and pinned-endpoint mechanisms. */
+const preset = (domain: string) => ({
+  imap: { host: `imap.${domain}`, port: 993, tls: 'implicit' as const },
+  smtp: { host: `smtp.${domain}`, port: 465, tls: 'implicit' as const },
+})
+const REGIONAL_PROVIDER: MailProvider = {
+  ...YAHOO_PROVIDER,
+  id: 'regional-test',
+  preset: {
+    domains: ['one.example', 'two.example'], ...preset('one.example'),
+    serversByDomain: { 'one.example': preset('one.example'), 'two.example': preset('two.example') },
+  },
+}
+const FIXED_A_PROVIDER: MailProvider = { ...YAHOO_PROVIDER, id: 'fixed-a-test', preset: { domains: 'organization', fixedEndpoint: true, ...preset('fixed-a.example') } }
+const FIXED_B_PROVIDER: MailProvider = { ...YAHOO_PROVIDER, id: 'fixed-b-test', preset: { domains: 'organization', fixedEndpoint: true, ...preset('fixed-b.example') } }
 
 describe('login username defaults', () => {
   it.each([
@@ -58,12 +74,6 @@ describe('new provider address and server boundaries', () => {
   }
 
   it.each([
-    { provider: SINA_PROVIDER, address: 'Mailbox@SINA.COM', imap: 'imap.sina.com', smtp: 'smtp.sina.com' },
-    { provider: SINA_PROVIDER, address: 'Mailbox@SINA.CN', imap: 'imap.sina.cn', smtp: 'smtp.sina.cn' },
-    { provider: FEISHU_PROVIDER, address: 'Team.Member+Ops@Mail.Example.COM', imap: 'imap.feishu.cn', smtp: 'smtp.feishu.cn' },
-    { provider: LARK_PROVIDER, address: 'Team.Member+Ops@Mail.Example.COM', imap: 'imap.larksuite.com', smtp: 'smtp.larksuite.com' },
-    { provider: ALIYUN_PROVIDER, address: 'Mailbox@ALIYUN.COM', imap: 'imap.aliyun.com', smtp: 'smtp.aliyun.com' },
-    { provider: ALIYUN_QIYE_PROVIDER, address: 'Team.Member+Ops@Mail.Example.COM', imap: 'imap.qiye.aliyun.com', smtp: 'smtp.qiye.aliyun.com' },
     { provider: YAHOO_PROVIDER, address: 'Mailbox@YAHOO.COM', imap: 'imap.mail.yahoo.com', smtp: 'smtp.mail.yahoo.com' },
     { provider: YAHOO_PROVIDER, address: 'user@YMAIL.COM', imap: 'imap.mail.yahoo.com', smtp: 'smtp.mail.yahoo.com' },
     { provider: YAHOO_PROVIDER, address: 'user@rocketmail.com', imap: 'imap.mail.yahoo.com', smtp: 'smtp.mail.yahoo.com' },
@@ -82,29 +92,6 @@ describe('new provider address and server boundaries', () => {
       imap: { host: imap, port: 993, tls: 'implicit', username: address },
       smtp: { host: smtp, port: 465, tls: 'implicit', username: address },
       authentication: { kind: 'password', mode: 'shared', password: { action: 'replace', value: credential } },
-    })
-  })
-
-  it.each(['vip.sina.com', 'vip.sina.cn', 'sina.com.example.com', 'evil-sina.cn', 'sina.cn.', 'example.com'])('rejects the out-of-scope Sina domain %s', (domain) => {
-    expect(() => draftToConnection(presetDraft(SINA_PROVIDER, `me@${domain}`), null, SINA_PROVIDER)).toThrow(
-      expect.objectContaining({ failure: expect.objectContaining({ code: 'validation', field: 'emailAddress' }) }),
-    )
-  })
-
-  it.each(['sub.aliyun.com', 'aliyun.com.example.com', 'evil-aliyun.com', 'aliyun.com.', 'example.com'])('rejects the out-of-scope Aliyun domain %s', (domain) => {
-    expect(() => draftToConnection(presetDraft(ALIYUN_PROVIDER, `me@${domain}`), null, ALIYUN_PROVIDER)).toThrow(
-      expect.objectContaining({ failure: expect.objectContaining({ code: 'validation', field: 'emailAddress' }) }),
-    )
-  })
-
-  it('allows overriding regional hosts on Alibaba Mail (Enterprise)', () => {
-    let draft = presetDraft(ALIYUN_QIYE_PROVIDER, 'member@company.example')
-    draft = changeDraftServer(draft, 'imap', 'host', 'imaphk.qiye.aliyun.com')
-    draft = changeDraftServer(draft, 'smtp', 'host', 'smtphk.qiye.aliyun.com')
-    expect(draftToConnection(draft, null, ALIYUN_QIYE_PROVIDER)).toMatchObject({
-      providerId: 'aliyun-qiye',
-      imap: { host: 'imaphk.qiye.aliyun.com', port: 993, tls: 'implicit', username: 'member@company.example' },
-      smtp: { host: 'smtphk.qiye.aliyun.com', port: 465, tls: 'implicit', username: 'member@company.example' },
     })
   })
 
@@ -137,7 +124,7 @@ describe('new provider address and server boundaries', () => {
     })
   })
 
-  describe.each([FEISHU_PROVIDER, LARK_PROVIDER, ALIYUN_QIYE_PROVIDER, YANDEX_PROVIDER])('$id organization addresses', (provider) => {
+  describe.each([YANDEX_PROVIDER, FIXED_A_PROVIDER])('$id organization addresses', (provider) => {
     it.each(['me@-company.com', 'me@company-.com', 'me@company..com', 'me@company.com/path', 'me@company.com:443', 'me@example.test@company.com', 'me\u0085@company.com', `me@${'a'.repeat(64)}.com`])('rejects a malformed address: %s', (address) => {
       expect(() => draftToConnection(presetDraft(provider, address), null, provider)).toThrow(
         expect.objectContaining({ failure: expect.objectContaining({ code: 'validation', field: 'emailAddress' }) }),
@@ -151,25 +138,25 @@ describe('new provider address and server boundaries', () => {
     })
   })
 
-  it('keeps explicit Sina edits per field even when an override equals the primary default', () => {
-    let draft = presetDraft(SINA_PROVIDER, 'me@sina.cn')
-    draft = changeDraftServer(draft, 'imap', 'host', 'imap.sina.com')
+  it('keeps explicit per-domain edits per field even when an override equals the primary default', () => {
+    let draft = presetDraft(REGIONAL_PROVIDER, 'me@two.example')
+    draft = changeDraftServer(draft, 'imap', 'host', 'imap.one.example')
     draft = changeDraftServer(draft, 'smtp', 'port', '587')
     draft = changeDraftServer(draft, 'smtp', 'tls', 'startTls')
     draft = changeDraftServer(draft, 'smtp', 'username', 'SendUser')
-    for (const [address, smtpHost] of [['me@SINA.COM', 'smtp.sina.com'], ['me@SINA.CN', 'smtp.sina.cn']]) {
+    for (const [address, smtpHost] of [['me@ONE.EXAMPLE', 'smtp.one.example'], ['me@TWO.EXAMPLE', 'smtp.two.example']]) {
       draft = changeDraft(draft, 'emailAddress', address)
-      expect(draftServer(draft, 'smtp', SINA_PROVIDER)).toMatchObject({ host: smtpHost, port: '587', tls: 'startTls' })
-      expect(draftToConnection(draft, null, SINA_PROVIDER)).toMatchObject({
-        imap: { host: 'imap.sina.com', port: 993, tls: 'implicit', username: address },
+      expect(draftServer(draft, 'smtp', REGIONAL_PROVIDER)).toMatchObject({ host: smtpHost, port: '587', tls: 'startTls' })
+      expect(draftToConnection(draft, null, REGIONAL_PROVIDER)).toMatchObject({
+        imap: { host: 'imap.one.example', port: 993, tls: 'implicit', username: address },
         smtp: { host: smtpHost, port: 587, tls: 'startTls', username: 'SendUser' },
       })
     }
   })
 
   it.each([
-    { provider: FEISHU_PROVIDER, domain: 'feishu.cn', other: 'larksuite.com' },
-    { provider: LARK_PROVIDER, domain: 'larksuite.com', other: 'feishu.cn' },
+    { provider: FIXED_A_PROVIDER, domain: 'fixed-a.example', other: 'fixed-b.example' },
+    { provider: FIXED_B_PROVIDER, domain: 'fixed-b.example', other: 'fixed-a.example' },
   ])('pins new $provider.id accounts even when the draft contains the other region’s servers', ({ provider, domain, other }) => {
     const draft = presetDraft(provider, 'me@team.example.com')
     draft.imap = { ...draft.imap, host: `imap.${other}`, port: '143', tls: 'startTls' }
@@ -186,9 +173,9 @@ describe('new provider address and server boundaries', () => {
   })
 
   it.each([
-    { provider: SINA_PROVIDER, savedDomain: 'example.com' },
-    { provider: FEISHU_PROVIDER, savedDomain: 'larksuite.com' },
-    { provider: LARK_PROVIDER, savedDomain: 'feishu.cn' },
+    { provider: REGIONAL_PROVIDER, savedDomain: 'example.com' },
+    { provider: FIXED_A_PROVIDER, savedDomain: 'fixed-b.example' },
+    { provider: FIXED_B_PROVIDER, savedDomain: 'fixed-a.example' },
   ])('preserves saved $provider.id endpoints at $savedDomain and credentials when editing the address', ({ provider, savedDomain }) => {
     const account = exampleAccount({
       providerId: provider.id, emailAddress: 'member@team.example.com',
@@ -199,65 +186,6 @@ describe('new provider address and server boundaries', () => {
     expect(draftToConnection(draft, account, provider)).toMatchObject({
       providerId: provider.id, emailAddress: 'edited@elsewhere.example', imap: account.imap, smtp: account.smtp,
       authentication: { kind: 'password', mode: 'shared', password: { action: 'keep' } },
-    })
-  })
-})
-
-describe('QQ provider domain boundary', () => {
-  it.each(['qq.com.evil', 'evilqq.com', 'sub.vip.qq.com', 'vip.qq.com.evil', 'evilvip.qq.com', 'sub.qq.com'])('rejects %s rather than treating a suffix or subdomain as a supported mailbox', (domain) => {
-    const draft = initialDraft(null, QQ_PROVIDER)
-    draft.emailAddress = `synthetic@${domain}`
-    draft.sharedPassword.value = 'synthetic-secret'
-    try {
-      draftToConnection(draft, null, QQ_PROVIDER)
-      expect.fail('Unsupported QQ domain was accepted')
-    } catch (cause) {
-      expect(cause).toBeInstanceOf(UnificaMailClientError)
-      expect((cause as UnificaMailClientError).failure).toMatchObject({ code: 'validation', field: 'emailAddress' })
-    }
-  })
-})
-
-describe.each([
-  { provider: NETEASE_163_PROVIDER, domain: '163.com' },
-  { provider: NETEASE_126_PROVIDER, domain: '126.com' },
-  { provider: NETEASE_YEAH_PROVIDER, domain: 'yeah.net' },
-])('NetEase provider domain boundary: $domain', ({ provider, domain }) => {
-  it.each([...['163.com', '126.com', 'yeah.net'].filter((other) => other !== domain), `sub.${domain}`, `${domain}.evil`, `evil${domain}`, 'qq.com', 'vip.163.com', 'vip.126.com'])('rejects %s before submitting a credential', (unsupportedDomain) => {
-    const draft = initialDraft(null, provider)
-    draft.emailAddress = `synthetic@${unsupportedDomain}`
-    draft.sharedPassword.value = 'synthetic-authorization-code'
-    try {
-      draftToConnection(draft, null, provider)
-      expect.fail('Unsupported NetEase domain was accepted')
-    } catch (cause) {
-      expect(cause).toBeInstanceOf(UnificaMailClientError)
-      expect((cause as UnificaMailClientError).failure).toMatchObject({ code: 'validation', field: 'emailAddress' })
-    }
-  })
-})
-
-describe('139 provider identity and domain boundary', () => {
-  it.each(['sub.139.com', '139.com.evil', 'evil139.com', '10086.cn', 'example.com'])('rejects %s before submitting a credential', (domain) => {
-    const draft = initialDraft(null, MAIL_139_PROVIDER)
-    draft.emailAddress = `synthetic@${domain}`
-    draft.sharedPassword.value = 'synthetic-code'
-    expect(() => draftToConnection(draft, null, MAIL_139_PROVIDER)).toThrow(UnificaMailClientError)
-  })
-
-  it('defaults to the complete address and preserves a code without a fixed length rule', () => {
-    const draft = initialDraft(null, MAIL_139_PROVIDER)
-    draft.emailAddress = 'Synthetic@139.COM'
-    draft.sharedPassword.value = 'test-code'
-    expect(draftToConnection(draft, null, MAIL_139_PROVIDER)).toMatchObject({
-      providerId: '139', emailAddress: 'Synthetic@139.COM',
-      imap: { username: 'Synthetic@139.COM' }, smtp: { username: 'Synthetic@139.COM' },
-      authentication: { kind: 'password', mode: 'shared', password: { action: 'replace', value: 'test-code' } },
-    })
-    draft.imap.username = 'synthetic-phone-login'
-    draft.smtp.username = 'different-synthetic-login'
-    expect(draftToConnection(draft, null, MAIL_139_PROVIDER)).toMatchObject({
-      emailAddress: 'Synthetic@139.COM', imap: { username: 'synthetic-phone-login' }, smtp: { username: 'different-synthetic-login' },
     })
   })
 })

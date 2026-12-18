@@ -950,7 +950,7 @@ mod tests {
             allowed_private_hosts: Arc::from([]),
             allow_custom_proxies: false,
         };
-        for name in ["imap.sina.com", "smtp.example.org", "IMAP.Example.COM."] {
+        for name in ["imap.example.net", "smtp.example.org", "IMAP.Example.COM."] {
             for addr in ["198.18.0.61", "198.19.255.254", "2001:2::1"] {
                 assert!(
                     policy.allows_address(name, addr.parse().unwrap()),

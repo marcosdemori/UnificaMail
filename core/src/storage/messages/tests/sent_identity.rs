@@ -3,23 +3,23 @@
 use super::*;
 use crate::send::types::{ResolveUnknownRequest, ServerReplyInfo, UnknownResolution};
 
-fn qq_account(f: &Fixture) {
+fn original_id_account(f: &Fixture) {
     // Selection uses the actual endpoint, including manually configured accounts.
     f.db.execute(
-        "UPDATE mail_connections SET host = 'imap.qq.com' WHERE account_id = ?1 AND protocol = 'imap'",
+        "UPDATE mail_connections SET host = 'imap.original-id.example.test' WHERE account_id = ?1 AND protocol = 'imap'",
         [&f.account.id],
     )
     .unwrap();
 }
 
-fn qq_policy() -> &'static str {
-    crate::providers::for_imap_host("imap.qq.com").policy_key()
+fn original_id_policy() -> &'static str {
+    crate::providers::for_imap_host("imap.original-id.example.test").policy_key()
 }
 
 fn rewritten(uid: u32, original: &str) -> MessageRecord {
     let raw = format!(
         "From: me@example.test\r\nTo: a@example.test\r\nSubject: Same subject\r\n\
-         Message-ID: <server-{uid}@qq.com>\r\nX-OQ-MSGID: <{original}>\r\n\r\n"
+         Message-ID: <server-{uid}@example.test>\r\nX-Test-Original-Msgid: <{original}>\r\n\r\n"
     );
     crate::sync::headers::parse_header(
         &crate::imap::RemoteHeader {
@@ -30,7 +30,7 @@ fn rewritten(uid: u32, original: &str) -> MessageRecord {
             header: raw.into_bytes(),
         },
         chrono::Utc::now(),
-        crate::providers::for_imap_host("imap.qq.com"),
+        crate::providers::for_imap_host("imap.original-id.example.test"),
     )
 }
 
@@ -76,7 +76,7 @@ fn pending(f: &Fixture, target: &SyncTarget) -> Vec<u32> {
             &target.account_id,
             &target.mailbox_source_id,
             &target.folder_id,
-            qq_policy(),
+            original_id_policy(),
         )
         .unwrap()
 }
@@ -169,7 +169,7 @@ fn appenduid_matches_rewritten_header_only_in_the_recorded_uid_generation() {
 #[test]
 fn provider_original_id_replaces_the_local_copy_and_removes_its_search_entry() {
     let mut f = setup();
-    qq_account(&f);
+    original_id_account(&f);
     let local = copy(&f, 1);
     put_sent(&mut f, &[rewritten(1, "local-1@unificamail.test")]);
 
@@ -202,7 +202,7 @@ fn server_copy_arriving_before_smtp_acceptance_is_reconciled_on_acceptance() {
     for provider_alias in [false, true] {
         let mut f = setup();
         if provider_alias {
-            qq_account(&f);
+            original_id_account(&f);
         }
         awaiting(&f, 1, "sending");
         let remote = if provider_alias {
@@ -221,7 +221,7 @@ fn server_copy_arriving_before_smtp_acceptance_is_reconciled_on_acceptance() {
 #[test]
 fn unknown_keeps_its_snapshot_until_the_user_marks_it_sent_then_reconciles() {
     let mut f = setup();
-    qq_account(&f);
+    original_id_account(&f);
     awaiting(&f, 1, "unknown");
     put_sent(&mut f, &[rewritten(1, "local-1@unificamail.test")]);
     assert!(!matched(&f, 1));
@@ -251,7 +251,7 @@ fn unknown_keeps_its_snapshot_until_the_user_marks_it_sent_then_reconciles() {
 #[test]
 fn native_message_id_takes_precedence_over_a_conflicting_provider_alias() {
     let mut f = setup();
-    qq_account(&f);
+    original_id_account(&f);
     copy(&f, 1);
     copy(&f, 2);
     let mut remote = rewritten(1, "local-2@unificamail.test");
@@ -267,7 +267,7 @@ fn aliases_require_the_current_provider_policy_and_the_frozen_sender() {
     for bad in ["unknown-endpoint", "old-policy", "wrong-sender"] {
         let mut f = setup();
         if bad != "unknown-endpoint" {
-            qq_account(&f);
+            original_id_account(&f);
         }
         copy(&f, 1);
         let mut remote = rewritten(1, "local-1@unificamail.test");
@@ -294,7 +294,7 @@ fn late_acceptance_does_not_match_an_invisible_or_unrelated_server_copy() {
         "other-account",
     ] {
         let mut f = setup();
-        qq_account(&f);
+        original_id_account(&f);
         awaiting(&f, 1, "sending");
         let remote = rewritten(1, "local-1@unificamail.test");
         if hidden == "inbox" {
@@ -351,9 +351,9 @@ fn late_acceptance_does_not_match_an_invisible_or_unrelated_server_copy() {
 #[test]
 fn identity_backfill_preserves_flags_body_and_existing_message_identity() {
     let mut f = setup();
-    qq_account(&f);
+    original_id_account(&f);
     let local = copy(&f, 1);
-    let mut old = sent_copy("server-1@qq.com", 1);
+    let mut old = sent_copy("server-1@example.test", 1);
     old.from_address = "me@example.test".into();
     put_sent(&mut f, &[old]);
     let target = target_for(&f, "Sent", 10);
@@ -371,7 +371,7 @@ fn identity_backfill_preserves_flags_body_and_existing_message_identity() {
     let mut remote = rewritten(1, "local-1@unificamail.test");
     remote.subject = "Must not replace cached metadata".into();
     f.service
-        .store_sent_identity_batch(&target, &[remote], &[1], qq_policy())
+        .store_sent_identity_batch(&target, &[remote], &[1], original_id_policy())
         .unwrap()
         .unwrap();
     assert!(matched(&f, 1));
@@ -401,15 +401,15 @@ fn identity_backfill_preserves_flags_body_and_existing_message_identity() {
 #[test]
 fn identity_backfill_tombstones_a_requested_uid_absent_from_a_successful_fetch() {
     let mut f = setup();
-    qq_account(&f);
+    original_id_account(&f);
     copy(&f, 1);
-    put_sent(&mut f, &[sent_copy("server-1@qq.com", 1)]);
+    put_sent(&mut f, &[sent_copy("server-1@example.test", 1)]);
     let target = target_for(&f, "Sent", 10);
     f.db.execute("UPDATE messages SET sent_identity_policy = ''", [])
         .unwrap();
     assert_eq!(pending(&f, &target), [1]);
     f.service
-        .store_sent_identity_batch(&target, &[], &[1], qq_policy())
+        .store_sent_identity_batch(&target, &[], &[1], original_id_policy())
         .unwrap()
         .unwrap();
     assert!(pending(&f, &target).is_empty());
@@ -422,9 +422,9 @@ fn identity_backfill_tombstones_a_requested_uid_absent_from_a_successful_fetch()
 #[test]
 fn identity_backfill_is_bounded_and_its_progress_survives_reopening() {
     let mut f = setup();
-    qq_account(&f);
+    original_id_account(&f);
     let records: Vec<_> = (1..=201)
-        .map(|uid| sent_copy(&format!("unmatched-{uid}@qq.com"), uid))
+        .map(|uid| sent_copy(&format!("unmatched-{uid}@example.test"), uid))
         .collect();
     put_sent(&mut f, &records);
     let target = target_for(&f, "Sent", 10);
@@ -437,7 +437,7 @@ fn identity_backfill_is_bounded_and_its_progress_survives_reopening() {
         .map(|uid| rewritten(*uid, &format!("not-sent-{uid}@example.test")))
         .collect();
     f.service
-        .store_sent_identity_batch(&target, &refreshed, &first, qq_policy())
+        .store_sent_identity_batch(&target, &refreshed, &first, original_id_policy())
         .unwrap()
         .unwrap();
     let remaining = pending(&f, &target);
@@ -452,7 +452,7 @@ fn identity_backfill_is_bounded_and_its_progress_survives_reopening() {
                 &target.account_id,
                 &target.mailbox_source_id,
                 &target.folder_id,
-                qq_policy(),
+                original_id_policy(),
             )
             .unwrap(),
         remaining
@@ -462,9 +462,9 @@ fn identity_backfill_is_bounded_and_its_progress_survives_reopening() {
 #[test]
 fn a_late_identity_fetch_cannot_update_a_replaced_uid_generation() {
     let mut f = setup();
-    qq_account(&f);
+    original_id_account(&f);
     copy(&f, 1);
-    put_sent(&mut f, &[sent_copy("server-1@qq.com", 1)]);
+    put_sent(&mut f, &[sent_copy("server-1@example.test", 1)]);
     let old = target_for(&f, "Sent", 10);
     let current = SyncTarget {
         uid_validity: 11,
@@ -472,7 +472,7 @@ fn a_late_identity_fetch_cannot_update_a_replaced_uid_generation() {
     };
     f.service.ensure_generation(&current, "2026-10-01").unwrap();
     f.service
-        .store_message_batch(&current, &[sent_copy("replacement@qq.com", 1)], 1)
+        .store_message_batch(&current, &[sent_copy("replacement@example.test", 1)], 1)
         .unwrap();
     assert!(
         f.service
@@ -480,7 +480,7 @@ fn a_late_identity_fetch_cannot_update_a_replaced_uid_generation() {
                 &old,
                 &[rewritten(1, "local-1@unificamail.test")],
                 &[1],
-                qq_policy()
+                original_id_policy()
             )
             .unwrap()
             .is_none()
@@ -525,9 +525,9 @@ fn reopening_reconciles_accepted_copies_against_headers_cached_by_older_builds()
 #[test]
 fn undoing_a_deletion_reconciles_identity_that_finished_refreshing_while_hidden() {
     let mut f = setup();
-    qq_account(&f);
+    original_id_account(&f);
     copy(&f, 1);
-    let mut old = sent_copy("server-1@qq.com", 1);
+    let mut old = sent_copy("server-1@example.test", 1);
     old.from_address = "me@example.test".into();
     put_sent(&mut f, &[old]);
     let target = target_for(&f, "Sent", 10);
@@ -547,7 +547,7 @@ fn undoing_a_deletion_reconciles_identity_that_finished_refreshing_while_hidden(
             &target,
             &[rewritten(1, "local-1@unificamail.test")],
             &[1],
-            qq_policy(),
+            original_id_policy(),
         )
         .unwrap()
         .unwrap();
@@ -572,7 +572,7 @@ fn undoing_a_deletion_reconciles_identity_that_finished_refreshing_while_hidden(
 #[test]
 fn a_folder_newly_recognized_as_sent_reconciles_its_already_current_headers() {
     let mut f = setup();
-    qq_account(&f);
+    original_id_account(&f);
     copy(&f, 1);
     let folders = |role| [folder("INBOX", FolderRole::Inbox), folder("Sent", role)];
     f.service
@@ -609,7 +609,7 @@ fn a_folder_newly_recognized_as_sent_reconciles_its_already_current_headers() {
 #[test]
 fn a_sent_folder_round_does_not_reconcile_another_folders_cached_copy() {
     let mut f = setup();
-    qq_account(&f);
+    original_id_account(&f);
     f.service
         .store_folders(
             &f.account.id,
@@ -639,7 +639,7 @@ fn a_sent_folder_round_does_not_reconcile_another_folders_cached_copy() {
             &target,
             &[rewritten(1, "unrelated@example.test")],
             &[1],
-            qq_policy(),
+            original_id_policy(),
         )
         .unwrap();
     assert!(!matched(&f, 1));

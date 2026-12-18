@@ -1,15 +1,6 @@
 import { t } from '@/i18n'
 import type { IconSvgElement } from '@hugeicons/react'
 import { Mail01Icon } from '@hugeicons/core-free-icons'
-import qqmailLogo from '@/assets/providers/qqmail.png'
-import netease163Logo from '@/assets/providers/netease-163.png'
-import netease126Logo from '@/assets/providers/netease-126.png'
-import neteaseYeahLogo from '@/assets/providers/netease-yeah.png'
-import mail139Logo from '@/assets/providers/mail-139.png'
-import sinaMailLogo from '@/assets/providers/sina-mail.png'
-import feishuLogo from '@/assets/providers/feishu.png'
-import larkLogo from '@/assets/providers/lark.png'
-import alimailLogo from '@/assets/providers/alimail.png'
 import yahooMailLogo from '@/assets/providers/yahoo-mail.png'
 import yandexMailLogo from '@/assets/providers/yandex-mail.png'
 import icloudMailLogo from '@/assets/providers/icloud-mail.png'
@@ -38,7 +29,7 @@ export type ProviderPreset = PresetServers & (
 
 /** Guidance for a preset that signs in with a provider-issued client secret. */
 export type ProviderSetup = {
-  credentialKind: 'authorizationCode' | 'appPassword'
+  credentialKind: 'appPassword'
   title: string
   description: string
   emailHint: string
@@ -134,99 +125,6 @@ export const POP3_PROVIDER: MailProvider = {
   connectionKind: 'pop3',
 }
 
-const QQ_DOMAINS = ['qq.com', 'vip.qq.com', 'foxmail.com'] as const
-
-export const QQ_PROVIDER: MailProvider = {
-  id: 'qq',
-  get name() { return t('accounts:qqProviderName') },
-  domain: QQ_DOMAINS.join(' / '),
-  get description() { return t('accounts:qqProviderDescription') },
-  searchAliases: ['qq', 'foxmail', 'QQ Mail'],
-  logo: qqmailLogo,
-  icon: Mail01Icon,
-  preset: {
-    domains: QQ_DOMAINS,
-    imap: { host: 'imap.qq.com', port: 993, tls: 'implicit' },
-    smtp: { host: 'smtp.qq.com', port: 465, tls: 'implicit' },
-  },
-  get setup(): ProviderSetup {
-    return {
-      credentialKind: 'authorizationCode',
-      title: t('accounts:qqSetupTitle'),
-      description: t('accounts:qqSetupDescription'),
-      emailHint: t('accounts:qqEmailHint'),
-      emailPlaceholder: 'you@qq.com',
-      emailRequired: t('accounts:qqEmailRequired'),
-      credentialHint: t('accounts:qqAuthorizationCodeHint'),
-      rangeHint: t('accounts:qqRangeHint'),
-      authenticationHelp: t('accounts:qqAuthenticationHelp'),
-    }
-  },
-}
-
-function neteaseProvider(id: string, domain: '163.com' | '126.com' | 'yeah.net', logo: string): MailProvider {
-  const brand = domain === 'yeah.net' ? 'yeah.net' : domain.split('.')[0]
-  return {
-    id,
-    get name() { return t('accounts:neteaseProviderName', { brand }) },
-    domain,
-    get description() { return t('accounts:neteaseProviderDescription', { domain }) },
-    searchAliases: ['NetEase', brand],
-    logo,
-    icon: Mail01Icon,
-    preset: {
-      domains: [domain],
-      imap: { host: `imap.${domain}`, port: 993, tls: 'implicit' },
-      smtp: { host: `smtp.${domain}`, port: 465, tls: 'implicit' },
-    },
-    get setup(): ProviderSetup {
-      return {
-        credentialKind: 'authorizationCode',
-        title: t('accounts:neteaseSetupTitle', { brand }),
-        description: t('accounts:neteaseSetupDescription'),
-        emailHint: t('accounts:neteaseEmailHint', { domain }),
-        emailPlaceholder: `you@${domain}`,
-        emailRequired: t('accounts:providerEmailRequired', { domains: `@${domain}` }),
-        credentialHint: t('accounts:neteaseAuthorizationCodeHint'),
-        rangeHint: t('accounts:neteaseRangeHint'),
-        authenticationHelp: t('accounts:neteaseAuthenticationHelp'),
-        providerPolicyHelp: t('accounts:neteaseProviderPolicyHelp'),
-      }
-    },
-  }
-}
-
-export const NETEASE_163_PROVIDER = neteaseProvider('netease163', '163.com', netease163Logo)
-export const NETEASE_126_PROVIDER = neteaseProvider('netease126', '126.com', netease126Logo)
-export const NETEASE_YEAH_PROVIDER = neteaseProvider('neteaseYeah', 'yeah.net', neteaseYeahLogo)
-
-export const MAIL_139_PROVIDER: MailProvider = {
-  id: '139',
-  get name() { return t('accounts:mail139ProviderName') },
-  domain: '139.com',
-  get description() { return t('accounts:mail139ProviderDescription') },
-  searchAliases: ['139', '139 Mail', 'China Mobile', 'CMCC'],
-  logo: mail139Logo,
-  icon: Mail01Icon,
-  preset: {
-    domains: ['139.com'],
-    imap: { host: 'imap.139.com', port: 993, tls: 'implicit' },
-    smtp: { host: 'smtp.139.com', port: 465, tls: 'implicit' },
-  },
-  get setup(): ProviderSetup {
-    return {
-      credentialKind: 'authorizationCode',
-      title: t('accounts:mail139SetupTitle'),
-      description: t('accounts:mail139SetupDescription'),
-      emailHint: t('accounts:mail139EmailHint'),
-      emailPlaceholder: 'you@139.com',
-      emailRequired: t('accounts:providerEmailRequired', { domains: '@139.com' }),
-      credentialHint: t('accounts:mail139AuthorizationCodeHint'),
-      authenticationHelp: t('accounts:mail139AuthenticationHelp'),
-    }
-  },
-}
-
 const ICLOUD_DOMAINS = ['icloud.com', 'me.com', 'mac.com'] as const
 
 export const ICLOUD_PROVIDER: MailProvider = {
@@ -302,147 +200,10 @@ export const GMAIL_PROVIDER: MailProvider = {
   },
 }
 
-const SINA_COM_SERVERS: PresetServers = {
-  imap: { host: 'imap.sina.com', port: 993, tls: 'implicit' },
-  smtp: { host: 'smtp.sina.com', port: 465, tls: 'implicit' },
-}
-const SINA_SERVERS_BY_DOMAIN = {
-  'sina.com': SINA_COM_SERVERS,
-  'sina.cn': {
-    imap: { host: 'imap.sina.cn', port: 993, tls: 'implicit' },
-    smtp: { host: 'smtp.sina.cn', port: 465, tls: 'implicit' },
-  },
-} satisfies Record<string, PresetServers>
-const SINA_DOMAINS = Object.keys(SINA_SERVERS_BY_DOMAIN)
-
 /** Display-only rounding for official launcher icons; other logos keep their own shape. */
 export function logoShapeClass(provider: Pick<MailProvider, 'logoShape'>): string | undefined {
   // Close to the corner radius iOS and Android apply to launcher icons.
   return provider.logoShape === 'launcher' ? 'rounded-[22.5%]' : undefined
-}
-
-export const SINA_PROVIDER: MailProvider = {
-  id: 'sina',
-  get name() { return t('accounts:sinaProviderName') },
-  domain: SINA_DOMAINS.join(' / '),
-  get description() { return t('accounts:sinaProviderDescription') },
-  searchAliases: ['Sina', 'Sina Mail'],
-  logo: sinaMailLogo,
-  logoShape: 'launcher',
-  icon: Mail01Icon,
-  preset: { domains: SINA_DOMAINS, ...SINA_COM_SERVERS, serversByDomain: SINA_SERVERS_BY_DOMAIN },
-  get setup(): ProviderSetup {
-    return {
-      credentialKind: 'authorizationCode',
-      title: t('accounts:sinaSetupTitle'),
-      description: t('accounts:sinaSetupDescription'),
-      emailHint: t('accounts:sinaEmailHint'),
-      emailPlaceholder: 'you@sina.com',
-      emailRequired: t('accounts:sinaEmailRequired'),
-      credentialHint: t('accounts:sinaAuthorizationCodeHint'),
-      authenticationHelp: t('accounts:sinaAuthenticationHelp'),
-    }
-  },
-}
-
-// An organization's address may look the same on either service. Only the
-// explicitly selected preset determines where its dedicated password is used.
-const HOSTED_MAIL = {
-  feishu: { serverDomain: 'feishu.cn', logo: feishuLogo, searchAliases: ['Feishu', 'Feishu Mail', 'e-mail corporativo'] },
-  lark: { serverDomain: 'larksuite.com', logo: larkLogo, searchAliases: ['Lark Suite', 'Lark Mail', 'e-mail corporativo'] },
-} as const
-
-function hostedMailProvider(id: keyof typeof HOSTED_MAIL): MailProvider {
-  const { serverDomain, logo, searchAliases } = HOSTED_MAIL[id]
-  return {
-    id,
-    get name() { return t(`accounts:${id}ProviderName`) },
-    get domain() { return t('accounts:organizationDomain') },
-    get description() { return t(`accounts:${id}ProviderDescription`) },
-    searchAliases: [...searchAliases, serverDomain],
-    logo,
-    icon: Mail01Icon,
-    preset: {
-      domains: 'organization',
-      fixedEndpoint: true,
-      imap: { host: `imap.${serverDomain}`, port: 993, tls: 'implicit' },
-      smtp: { host: `smtp.${serverDomain}`, port: 465, tls: 'implicit' },
-    },
-    get setup(): ProviderSetup {
-      return {
-        credentialKind: 'appPassword',
-        title: t(`accounts:${id}SetupTitle`),
-        description: t(`accounts:${id}SetupDescription`),
-        emailHint: t(`accounts:${id}EmailHint`),
-        emailPlaceholder: 'you@company.com',
-        emailRequired: t(`accounts:${id}EmailRequired`),
-        credentialHint: t(`accounts:${id}AppPasswordHint`),
-        authenticationHelp: t(`accounts:${id}AuthenticationHelp`),
-        providerPolicyHelp: t(`accounts:${id}ProviderPolicyHelp`),
-      }
-    },
-  }
-}
-
-export const FEISHU_PROVIDER = hostedMailProvider('feishu')
-export const LARK_PROVIDER = hostedMailProvider('lark')
-
-export const ALIYUN_PROVIDER: MailProvider = {
-  id: 'aliyun',
-  get name() { return t('accounts:aliyunProviderName') },
-  domain: 'aliyun.com',
-  get description() { return t('accounts:aliyunProviderDescription') },
-  searchAliases: ['Aliyun', 'AliMail', 'Alibaba', 'mail.aliyun.com'],
-  logo: alimailLogo,
-  logoShape: 'launcher',
-  icon: Mail01Icon,
-  preset: {
-    domains: ['aliyun.com'],
-    imap: { host: 'imap.aliyun.com', port: 993, tls: 'implicit' },
-    smtp: { host: 'smtp.aliyun.com', port: 465, tls: 'implicit' },
-  },
-  get setup(): ProviderSetup {
-    return {
-      credentialKind: 'appPassword',
-      title: t('accounts:aliyunSetupTitle'),
-      description: t('accounts:aliyunSetupDescription'),
-      emailHint: t('accounts:aliyunEmailHint'),
-      emailPlaceholder: 'you@aliyun.com',
-      emailRequired: t('accounts:aliyunEmailRequired'),
-      credentialHint: t('accounts:aliyunAppPasswordHint'),
-      authenticationHelp: t('accounts:aliyunAuthenticationHelp'),
-      providerPolicyHelp: t('accounts:aliyunProviderPolicyHelp'),
-    }
-  },
-}
-
-export const ALIYUN_QIYE_PROVIDER: MailProvider = {
-  id: 'aliyun-qiye',
-  get name() { return t('accounts:aliyunQiyeProviderName') },
-  get domain() { return t('accounts:organizationDomain') },
-  get description() { return t('accounts:aliyunQiyeProviderDescription') },
-  searchAliases: ['Aliyun', 'AliMail', 'Alibaba', 'qiye.aliyun.com', 'mxhichina.com', 'e-mail corporativo'],
-  logo: alimailLogo,
-  logoShape: 'launcher',
-  icon: Mail01Icon,
-  preset: {
-    domains: 'organization',
-    imap: { host: 'imap.qiye.aliyun.com', port: 993, tls: 'implicit' },
-    smtp: { host: 'smtp.qiye.aliyun.com', port: 465, tls: 'implicit' },
-  },
-  get setup(): ProviderSetup {
-    return {
-      credentialKind: 'appPassword',
-      title: t('accounts:aliyunQiyeSetupTitle'),
-      description: t('accounts:aliyunQiyeSetupDescription'),
-      emailHint: t('accounts:aliyunQiyeEmailHint'),
-      emailPlaceholder: 'you@company.com',
-      emailRequired: t('accounts:aliyunQiyeEmailRequired'),
-      credentialHint: t('accounts:aliyunQiyeAppPasswordHint'),
-      authenticationHelp: t('accounts:aliyunQiyeAuthenticationHelp'),
-      providerPolicyHelp: t('accounts:aliyunQiyeProviderPolicyHelp'),
-    }
-  },
 }
 
 const YAHOO_DOMAINS = ['yahoo.com', 'ymail.com', 'rocketmail.com', 'myyahoo.com'] as const
@@ -561,20 +322,10 @@ export const PROVIDERS: MailProvider[] = [
   EXCHANGE_PROVIDER, POP3_PROVIDER, GENERIC_PROVIDER,
 ]
 
-const ALL_KNOWN_PROVIDERS: readonly MailProvider[] = [
-  ...PROVIDERS,
-  QQ_PROVIDER, NETEASE_163_PROVIDER, NETEASE_126_PROVIDER, NETEASE_YEAH_PROVIDER, MAIL_139_PROVIDER,
-  SINA_PROVIDER, FEISHU_PROVIDER, LARK_PROVIDER, ALIYUN_PROVIDER, ALIYUN_QIYE_PROVIDER,
-]
-
 const CREDENTIAL_TEXT_KEYS = {
   password: {
     shared: 'accounts:sharedPasswordLabel', incoming: 'accounts:incomingPassword', outgoing: 'accounts:outgoingPassword',
     placeholder: 'accounts:enterPassword', help: 'accounts:providerPolicyHelpLink',
-  },
-  authorizationCode: {
-    shared: 'accounts:authorizationCode', incoming: 'accounts:incomingAuthorizationCode', outgoing: 'accounts:outgoingAuthorizationCode',
-    placeholder: 'accounts:enterAuthorizationCode', help: 'accounts:getAuthorizationCode',
   },
   appPassword: {
     shared: 'accounts:appPassword', incoming: 'accounts:incomingAppPassword', outgoing: 'accounts:outgoingAppPassword',
@@ -619,6 +370,6 @@ export function filterProviders(providers: readonly MailProvider[], query: strin
  * (e.g. written by a newer version) still gets a label instead of failing.
  */
 export function providerOf(providerId: string | null): MailProvider {
-  return ALL_KNOWN_PROVIDERS.find((provider) => provider.id === providerId)
+  return PROVIDERS.find((provider) => provider.id === providerId)
     ?? { ...GENERIC_PROVIDER, id: providerId, name: providerId ?? GENERIC_PROVIDER.name }
 }

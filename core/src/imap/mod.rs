@@ -1242,7 +1242,7 @@ impl Session {
             self.body_poisoned = false;
         }
         // RFC 3501 requires a non-zero UIDVALIDITY, but some servers send 0
-        // or none at all (Sina's category folders report 0 in STATUS and
+        // or none at all (some servers' category folders report 0 in STATUS and
         // omit it from EXAMINE). Like Thunderbird, both mean generation 0:
         // an ordinary generation whose later change still resets the cache.
         Ok(result)
@@ -2664,15 +2664,15 @@ mod tests {
 
     #[tokio::test]
     async fn header_fetch_uses_the_actual_endpoints_compatibility_fields() {
-        let header = b"Message-ID: <rewritten@qq.com>\r\nX-OQ-MSGID: <original@vip.qq.com>\r\n\r\n";
-        let fields = "DATE SUBJECT FROM TO CC REPLY-TO MESSAGE-ID CONTENT-TYPE CONTENT-DISPOSITION IN-REPLY-TO REFERENCES LIST-UNSUBSCRIBE LIST-ID PRECEDENCE AUTO-SUBMITTED X-AUTO-RESPONSE-SUPPRESS X-OQ-MSGID";
+        let header = b"Message-ID: <rewritten@example.test>\r\nX-Test-Original-Msgid: <original@mail.example.test>\r\n\r\n";
+        let fields = "DATE SUBJECT FROM TO CC REPLY-TO MESSAGE-ID CONTENT-TYPE CONTENT-DISPOSITION IN-REPLY-TO REFERENCES LIST-UNSUBSCRIBE LIST-ID PRECEDENCE AUTO-SUBMITTED X-AUTO-RESPONSE-SUPPRESS X-Test-Original-Msgid";
         let response = format!(
             "* 1 FETCH (UID 42 FLAGS (\\Seen) BODY[HEADER.FIELDS ({fields})] {{{}}}\r\n{})\r\n{{tag}} OK\r\n",
             header.len(),
             String::from_utf8_lossy(header)
         );
         let (mut session, server) = header_session_for_host(
-            "IMAP.QQ.COM",
+            "IMAP.ORIGINAL-ID.EXAMPLE.TEST",
             vec![
                 (
                     format!("UID FETCH 42 (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER.FIELDS ({fields})])"),
@@ -2691,7 +2691,7 @@ mod tests {
                 .compatibility()
                 .original_message_id(&message)
                 .as_deref(),
-            Some("original@vip.qq.com")
+            Some("original@mail.example.test")
         );
         session.logout().await.unwrap();
         server.await.unwrap();
@@ -3455,11 +3455,11 @@ mod tests {
 
     #[tokio::test]
     async fn zero_or_missing_uid_validity_is_generation_zero() {
-        // Captured from imap.sina.com's "其它邮件" folder, whose STATUS reports
+        // Captured from a server's category folder, whose STATUS reports
         // UIDVALIDITY 0 and whose EXAMINE omits UIDVALIDITY and UIDNEXT.
-        let sina = "* 0 EXISTS\r\n* 0 RECENT\r\n* FLAGS (\\Answered \\Flagged \\Deleted \\Draft \\Seen)\r\n* OK [PERMANENTFLAGS (\\* \\Answered \\Flagged \\Deleted \\Draft \\Seen)] Permanent flags\r\n{tag} OK [READ-ONLY] EXAMINE completed\r\n";
+        let omitted = "* 0 EXISTS\r\n* 0 RECENT\r\n* FLAGS (\\Answered \\Flagged \\Deleted \\Draft \\Seen)\r\n* OK [PERMANENTFLAGS (\\* \\Answered \\Flagged \\Deleted \\Draft \\Seen)] Permanent flags\r\n{tag} OK [READ-ONLY] EXAMINE completed\r\n";
         let zero = "* 3 EXISTS\r\n* OK [UIDVALIDITY 0] zero\r\n* OK [UIDNEXT 4] next\r\n{tag} OK [READ-ONLY]\r\n";
-        for (reply, expected) in [(sina, (0, None, Some(0))), (zero, (0, Some(4), Some(3)))] {
+        for (reply, expected) in [(omitted, (0, None, Some(0))), (zero, (0, Some(4), Some(3)))] {
             let (mut session, server) =
                 header_session(vec![("EXAMINE".into(), reply.into())]).await;
             let mailbox = session.examine("&UXZbg5CuTvY-").await;

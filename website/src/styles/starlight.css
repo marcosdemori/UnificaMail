@@ -55,6 +55,17 @@ body::before {
 button[data-open-modal] { border-radius: 12px; border-color: var(--mx-ring); background: var(--mx-glass); }
 dialog { border-radius: 20px; }
 
+/* Native <select> popups (theme and language pickers) are drawn by the OS: give
+   them explicit surface and text colours so options stay readable in both themes. */
+starlight-theme-select select,
+starlight-lang-select select { color-scheme: light dark; }
+:root[data-theme="light"] :is(starlight-theme-select, starlight-lang-select) select { color-scheme: light; }
+:root[data-theme="dark"] :is(starlight-theme-select, starlight-lang-select) select { color-scheme: dark; }
+:is(starlight-theme-select, starlight-lang-select) select option {
+  color: var(--mx-text);
+  background-color: var(--mx-island);
+}
+
 /* Sidebar: a quiet list with one soft selected row. */
 .sidebar-content a { border-radius: 10px; padding: 0.4rem 0.75rem; }
 .sidebar-content a:hover { background: var(--mx-ring); }

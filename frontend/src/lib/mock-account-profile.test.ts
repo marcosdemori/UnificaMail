@@ -4,11 +4,11 @@ import { createMockClient } from './mock-client'
 
 function config(useProviderIcon = true): Extract<AccountConfigInput, { imap: unknown }> {
   return {
-    displayName: 'Conta QQ', color: '#2563eb', senderName: null,
+    displayName: 'Conta Yahoo', color: '#2563eb', senderName: null,
     useProviderIcon, syncWindow: null,
-    emailAddress: 'synthetic@qq.com', providerId: 'qq',
-    imap: { host: 'imap.qq.com', port: 993, tls: 'implicit', username: 'synthetic@qq.com' },
-    smtp: { host: 'smtp.qq.com', port: 465, tls: 'implicit', username: 'synthetic@qq.com' },
+    emailAddress: 'synthetic@yahoo.com', providerId: 'yahoo',
+    imap: { host: 'imap.mail.yahoo.com', port: 993, tls: 'implicit', username: 'synthetic@yahoo.com' },
+    smtp: { host: 'smtp.mail.yahoo.com', port: 465, tls: 'implicit', username: 'synthetic@yahoo.com' },
     authentication: { kind: 'password', mode: 'shared', password: { action: 'replace', value: 'synthetic-secret' } },
     route: { kind: 'direct' },
   }

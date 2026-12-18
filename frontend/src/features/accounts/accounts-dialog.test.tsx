@@ -91,8 +91,8 @@ describe('accounts dialog', () => {
   })
 
   it('saves provider icon choices per account without changing the connection', async () => {
-    const first = exampleAccount({ providerId: 'qq', useProviderIcon: true })
-    const other = exampleAccount({ ...second, providerId: 'qq', useProviderIcon: false })
+    const first = exampleAccount({ providerId: 'yahoo', useProviderIcon: true })
+    const other = exampleAccount({ ...second, providerId: 'yahoo', useProviderIcon: false })
     const { client, dialog } = renderDialog([first, other])
     const preference = await within(dialog).findByRole('switch', { name: 'Usar ícone do provedor' })
     expect(preference).toBeChecked()
@@ -304,7 +304,7 @@ describe('accounts dialog', () => {
   })
 
   it('shows who the account is in the header, with the last sync time when healthy', async () => {
-    const account = exampleAccount({ providerId: 'qq' })
+    const account = exampleAccount({ providerId: 'yahoo' })
     const { dialog } = renderDialog([account], {}, testClient([account]), { [account.id]: exampleSyncState() })
     await within(dialog).findByLabelText('Nome da conta')
     const header = dialog.querySelector('header')!

@@ -5,7 +5,7 @@ import { toast } from '@/components/ui/toast'
 import { UnificaMailClientError, type UnificaMailClient } from '@/lib/unificamail-client'
 import { i18n } from '@/i18n'
 import { AddAccountDialog } from './add-account-dialog'
-import { ALIYUN_PROVIDER, ALIYUN_QIYE_PROVIDER, FEISHU_PROVIDER, GENERIC_PROVIDER, LARK_PROVIDER, MAIL_139_PROVIDER, NETEASE_126_PROVIDER, NETEASE_163_PROVIDER, NETEASE_YEAH_PROVIDER, QQ_PROVIDER, SINA_PROVIDER, YAHOO_PROVIDER, YANDEX_PROVIDER, type MailProvider } from './providers'
+import { GENERIC_PROVIDER, YAHOO_PROVIDER, YANDEX_PROVIDER, type MailProvider } from './providers'
 import { testClient } from './test-fixtures'
 
 vi.mock('@/components/ui/toast', () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.fn(), close: vi.fn() } }))
@@ -17,10 +17,6 @@ const success: Report = {
   smtp: { status: 'verified', stage: 'complete', code: null },
 }
 const succeeded = 'Login verificado. A entrega real ainda não foi testada.'
-const regionalPresets = [
-  { provider: FEISHU_PROVIDER, serverDomain: 'feishu.cn' },
-  { provider: LARK_PROVIDER, serverDomain: 'larksuite.com' },
-]
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -67,16 +63,13 @@ describe('testing a connection before saving an account', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it.each([
-    ...[QQ_PROVIDER, NETEASE_163_PROVIDER, NETEASE_126_PROVIDER, NETEASE_YEAH_PROVIDER, MAIL_139_PROVIDER, GENERIC_PROVIDER]
+    ...[GENERIC_PROVIDER]
       .map((provider) => ({ provider, domain: defaultDomain(provider), serverDomain: defaultDomain(provider) })),
-    { provider: SINA_PROVIDER, domain: 'SINA.COM', serverDomain: 'sina.com' },
-    { provider: SINA_PROVIDER, domain: 'SINA.CN', serverDomain: 'sina.cn' },
-    { provider: ALIYUN_PROVIDER, domain: 'ALIYUN.COM', serverDomain: 'aliyun.com' },
-    { provider: ALIYUN_QIYE_PROVIDER, domain: 'Mail.Example.COM', serverDomain: 'qiye.aliyun.com' },
+    { provider: YAHOO_PROVIDER, domain: 'YMAIL.COM', serverDomain: 'mail.yahoo.com' },
+    { provider: YAHOO_PROVIDER, domain: 'Yahoo.CO.UK', serverDomain: 'mail.yahoo.com' },
     { provider: YAHOO_PROVIDER, domain: 'YAHOO.COM', serverDomain: 'mail.yahoo.com' },
     { provider: YANDEX_PROVIDER, domain: 'YANDEX.COM', serverDomain: 'yandex.com' },
     { provider: GENERIC_PROVIDER, domain: 'FASTMAIL.COM', serverDomain: 'fastmail.com' },
-    ...regionalPresets.map((preset) => ({ ...preset, domain: 'Mail.Example.COM' })),
   ])('tests $provider.id for $domain without creating an account and retains the credential for the final save', async ({ provider, domain, serverDomain }) => {
     const { client, onCreated } = setup()
     await select(provider)
@@ -109,59 +102,37 @@ describe('testing a connection before saving an account', () => {
     expect(client.verifyDraftConnection).toHaveBeenCalledOnce()
   })
 
-  it('updates both Sina defaults on address change, preserves an override, and resumes with the tested connection', async () => {
+  it('preserves a Yahoo IMAP override across address changes and resumes with the tested connection', async () => {
     const { client, onCreated } = setup()
-    await select(SINA_PROVIDER)
-    fill(SINA_PROVIDER, 'Synthetic@SINA.COM')
+    await select(YAHOO_PROVIDER)
+    fill(YAHOO_PROVIDER, 'Synthetic@YAHOO.COM')
     await userEvent.click(screen.getByText('Configurações avançadas'))
-    expect(screen.getByLabelText('Host de IMAP')).toHaveValue('imap.sina.com')
-    expect(screen.getByLabelText('Host de SMTP')).toHaveValue('smtp.sina.com')
+    expect(screen.getByLabelText('Host de IMAP')).toHaveValue('imap.mail.yahoo.com')
+    expect(screen.getByLabelText('Host de SMTP')).toHaveValue('smtp.mail.yahoo.com')
     const email = screen.getByLabelText('Endereço de e-mail')
-    fireEvent.change(email, { target: { value: ' Synthetic@SINA.CN ' } })
-    expect(screen.getByLabelText('Host de IMAP')).toHaveValue('imap.sina.cn')
-    expect(screen.getByLabelText('Host de SMTP')).toHaveValue('smtp.sina.cn')
     fireEvent.change(screen.getByLabelText('Host de IMAP'), { target: { value: 'custom.example.test' } })
-    fireEvent.change(email, { target: { value: ' Synthetic@SINA.COM ' } })
+    fireEvent.change(email, { target: { value: ' Synthetic@YMAIL.COM ' } })
+    fireEvent.change(email, { target: { value: ' Synthetic@YAHOO.COM ' } })
     expect(screen.getByLabelText('Host de IMAP')).toHaveValue('custom.example.test')
-    expect(screen.getByLabelText('Host de SMTP')).toHaveValue('smtp.sina.com')
+    expect(screen.getByLabelText('Host de SMTP')).toHaveValue('smtp.mail.yahoo.com')
     await userEvent.click(screen.getByRole('button', { name: 'Testar login' }))
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Ambos aprovados', { description: succeeded }))
     const [tested] = client.verifyDraftConnection.mock.calls[0]
     expect(tested).toMatchObject({
-      emailAddress: 'Synthetic@SINA.COM',
-      imap: { host: 'custom.example.test', username: 'Synthetic@SINA.COM' }, smtp: { host: 'smtp.sina.com' },
+      emailAddress: 'Synthetic@YAHOO.COM',
+      imap: { host: 'custom.example.test', username: 'Synthetic@YAHOO.COM' }, smtp: { host: 'smtp.mail.yahoo.com' },
     })
     await userEvent.click(screen.getByRole('button', { name: 'Avançar' }))
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
     expect(screen.getByLabelText('Host de IMAP')).toHaveValue('custom.example.test')
-    expect(screen.getByLabelText('Host de SMTP')).toHaveValue('smtp.sina.com')
+    expect(screen.getByLabelText('Host de SMTP')).toHaveValue('smtp.mail.yahoo.com')
     await userEvent.click(screen.getByRole('button', { name: 'Avançar' }))
     await userEvent.click(screen.getByRole('button', { name: 'Concluir' }))
     await waitFor(() => expect(onCreated).toHaveBeenCalledOnce())
     expect(client.createAccount.mock.calls[0][0].config).toMatchObject(tested)
   })
 
-  it.each(regionalPresets)('shows fixed new $provider.id endpoints while keeping the route configurable', async ({ provider, serverDomain }) => {
-    setup()
-    await select(provider)
-    fill(provider, 'member@mail.example.com')
-    await userEvent.click(screen.getByText('Configurações avançadas'))
-    for (const [protocol, host, port] of [['IMAP', `imap.${serverDomain}`, '993'], ['SMTP', `smtp.${serverDomain}`, '465']]) {
-      expect(screen.getByLabelText(`Host de ${protocol}`)).toHaveValue(host)
-      expect(screen.getByLabelText(`Host de ${protocol}`)).toHaveAttribute('readonly')
-      expect(screen.getByLabelText(`Porta de ${protocol}`)).toHaveValue(port)
-      expect(screen.getByLabelText(`Porta de ${protocol}`)).toHaveAttribute('readonly')
-      expect(screen.getByRole('combobox', { name: `Segurança da conexão de ${protocol}` })).toBeDisabled()
-    }
-    expect(screen.getByRole('combobox', { name: 'Modo de conexão' })).toBeEnabled()
-  })
-
   it.each([
-    { provider: SINA_PROVIDER, address: 'me@vip.sina.com', guidance: 'Para o Sina VIP Mail, escolha a configuração manual', english: 'For Sina VIP Mail, choose manual setup' },
-    { provider: FEISHU_PROVIDER, address: 'me@company.com/path', guidance: 'Digite um endereço de membro válido do Feishu na China', english: 'Enter a valid Feishu China member address' },
-    { provider: LARK_PROVIDER, address: 'me@company.com/path', guidance: 'Digite um endereço de membro válido do Lark', english: 'Enter a valid Lark member address' },
-    { provider: ALIYUN_PROVIDER, address: 'me@company.com', guidance: 'escolha Alibaba Mail (Empresarial)', english: 'choose Alibaba Mail (Enterprise)' },
-    { provider: ALIYUN_QIYE_PROVIDER, address: 'me@company.com/path', guidance: 'Digite um endereço válido do Alibaba Mail (Empresarial)', english: 'Enter a valid Alibaba Mail (Enterprise) address' },
     { provider: YAHOO_PROVIDER, address: 'me@yahoo.co.jp', guidance: 'O Yahoo! JAPAN (@yahoo.co.jp / @ymail.ne.jp) usa servidores e configurações de login diferentes', english: 'Yahoo! JAPAN (@yahoo.co.jp / @ymail.ne.jp) uses different servers' },
     { provider: YAHOO_PROVIDER, address: 'me@company.com', guidance: 'Digite um endereço internacional completo do Yahoo Mail', english: 'Enter a full international Yahoo Mail address' },
     { provider: YANDEX_PROVIDER, address: 'me@company.com/path', guidance: 'Digite um endereço válido do Yandex Mail ou Yandex 360', english: 'Enter a valid Yandex Mail or Yandex 360 address' },
@@ -186,10 +157,10 @@ describe('testing a connection before saving an account', () => {
   })
 
   it.each([
-    { provider: SINA_PROVIDER, serverDomain: 'sina.com', code: 'authentication', advice: /Verifique se o IMAP4\/SMTP está ativado/, help: 'Como obter um código de autorização' },
-    { provider: FEISHU_PROVIDER, serverDomain: 'feishu.cn', code: 'providerPolicy', advice: /Peça ao seu administrador do Feishu/, help: 'Ver ajuda oficial' },
-    { provider: LARK_PROVIDER, serverDomain: 'larksuite.com', code: 'providerPolicy', advice: /^Peça ao seu administrador do Lark/, help: 'Ver ajuda oficial' },
-  ] as const)('sends one test to $serverDomain and opens only $provider.id help on failure', async ({ provider, serverDomain, code, advice, help }) => {
+    { provider: YAHOO_PROVIDER, serverDomain: 'mail.yahoo.com', code: 'authentication', advice: /Certifique-se de ter digitado a senha de aplicativo de 16 caracteres/, help: 'Como gerar uma senha específica de app' },
+    { provider: YAHOO_PROVIDER, serverDomain: 'mail.yahoo.com', code: 'providerPolicy', advice: /^Acesse a Segurança da Conta Yahoo/, help: 'Ver ajuda oficial' },
+    { provider: YANDEX_PROVIDER, serverDomain: 'yandex.com', code: 'providerPolicy', advice: /^Abra as configurações web do Yandex Mail/, help: 'Ver ajuda oficial' },
+  ] as const)('sends one test to $serverDomain and opens only $provider.id help on failure ($code)', async ({ provider, serverDomain, code, advice, help }) => {
     const client = testClient()
     client.verifyDraftConnection.mockResolvedValue({ ...success, imap: { status: 'failed', stage: 'authentication', code } })
     setup(client)
@@ -206,12 +177,12 @@ describe('testing a connection before saving an account', () => {
     expect(client.createAccount).not.toHaveBeenCalled()
   })
 
-  it('keeps IMAP success separate from SMTP failure, offers authorization help, and allows continuing', async () => {
+  it('keeps IMAP success separate from SMTP failure, offers app-password help, and allows continuing', async () => {
     const client = testClient()
     client.verifyDraftConnection.mockResolvedValue({ ...success, smtp: { status: 'failed', stage: 'authentication', code: 'authentication' } })
     setup(client)
-    await select(NETEASE_163_PROVIDER)
-    fill(NETEASE_163_PROVIDER)
+    await select(YAHOO_PROVIDER)
+    fill(YAHOO_PROVIDER)
     await userEvent.click(screen.getByRole('button', { name: 'Testar login' }))
     const reason = await screen.findByText('O servidor de e-mail recusou o login. Verifique sua senha ou senha de aplicativo.')
     expect(reason).toHaveClass('text-xs', 'text-destructive')
@@ -219,10 +190,10 @@ describe('testing a connection before saving an account', () => {
     expect(report.getAllByText('Aprovado')).toHaveLength(1)
     expect(report.getByText('Falhou')).toBeInTheDocument()
     expect(screen.queryByText(succeeded)).not.toBeInTheDocument()
-    const help = screen.getAllByRole('button', { name: 'Como obter um código de autorização' }).at(-1)!
+    const help = screen.getAllByRole('button', { name: 'Como gerar uma senha específica de app' }).at(-1)!
     await userEvent.click(help)
-    expect(client.openProviderHelp).toHaveBeenCalledWith('netease163')
-    expect(screen.getByLabelText('Código de autorização')).toHaveValue('synthetic-authorization-code')
+    expect(client.openProviderHelp).toHaveBeenCalledWith('yahoo')
+    expect(screen.getByLabelText('Senha específica de app')).toHaveValue('synthetic-authorization-code')
     await userEvent.click(screen.getByRole('button', { name: 'Avançar' }))
     expect(await screen.findByLabelText('Nome da conta')).toBeInTheDocument()
     expect(client.createAccount).not.toHaveBeenCalled()
@@ -230,8 +201,8 @@ describe('testing a connection before saving an account', () => {
 
   it('focuses invalid local fields without contacting either protocol or erasing the current credential', async () => {
     const { client } = setup()
-    await select(NETEASE_163_PROVIDER)
-    fill(NETEASE_163_PROVIDER)
+    await select(YAHOO_PROVIDER)
+    fill(YAHOO_PROVIDER)
     await userEvent.click(screen.getByText('Configurações avançadas'))
     fireEvent.change(screen.getByLabelText('Porta de IMAP'), { target: { value: '0' } })
     await userEvent.click(screen.getByText('Configurações avançadas'))
@@ -242,13 +213,13 @@ describe('testing a connection before saving an account', () => {
       expect(port).toBeVisible()
       expect(port).toHaveFocus()
     })
-    expect(screen.getByLabelText('Código de autorização')).toHaveValue('synthetic-authorization-code')
+    expect(screen.getByLabelText('Senha específica de app')).toHaveValue('synthetic-authorization-code')
     expect(client.verifyDraftConnection).not.toHaveBeenCalled()
     expect(client.createAccount).not.toHaveBeenCalled()
     expect(client.refreshSync).not.toHaveBeenCalled()
   })
 
-  it.each([{ provider: QQ_PROVIDER, serverDomain: 'qq.com' }, ...regionalPresets])('cancels a running $provider.id test without fallback and retries only on request', async ({ provider, serverDomain }) => {
+  it.each([{ provider: YAHOO_PROVIDER, serverDomain: 'mail.yahoo.com' }, { provider: YANDEX_PROVIDER, serverDomain: 'yandex.com' }])('cancels a running $provider.id test without fallback and retries only on request', async ({ provider, serverDomain }) => {
     const client = testClient()
     const pending = deferred<Report>()
     client.verifyDraftConnection.mockReturnValueOnce(pending.promise).mockResolvedValue(success)
@@ -338,8 +309,8 @@ describe('testing a connection before saving an account', () => {
     const pending = deferred<Report>()
     client.verifyDraftConnection.mockReturnValue(pending.promise)
     setup(client)
-    await select(NETEASE_126_PROVIDER)
-    fill(NETEASE_126_PROVIDER)
+    await select(YAHOO_PROVIDER)
+    fill(YAHOO_PROVIDER)
     await userEvent.click(screen.getByRole('button', { name: 'Testar login' }))
     await userEvent.click(screen.getByRole('button', { name: 'Avançar' }))
     expect(await screen.findByLabelText('Nome da conta')).toBeInTheDocument()
@@ -347,7 +318,7 @@ describe('testing a connection before saving an account', () => {
     await act(async () => pending.resolve(success))
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
     expect(toast.success).not.toHaveBeenCalled()
-    expect(screen.getByLabelText('Código de autorização')).toHaveValue('synthetic-authorization-code')
+    expect(screen.getByLabelText('Senha específica de app')).toHaveValue('synthetic-authorization-code')
     expect(client.createAccount).not.toHaveBeenCalled()
   })
 
@@ -356,17 +327,17 @@ describe('testing a connection before saving an account', () => {
     const pending = deferred<Report>()
     client.verifyDraftConnection.mockReturnValue(pending.promise)
     setup(client)
-    await select(NETEASE_163_PROVIDER)
-    fill(NETEASE_163_PROVIDER)
+    await select(YAHOO_PROVIDER)
+    fill(YAHOO_PROVIDER)
     await userEvent.click(screen.getByRole('button', { name: 'Testar login' }))
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Descartar alterações' }))
     expect(client.verifyDraftConnection.mock.calls[0][1]!.aborted).toBe(true)
-    await select(NETEASE_YEAH_PROVIDER)
+    await select(YANDEX_PROVIDER)
     await act(async () => pending.resolve(success))
     expect(toast.success).not.toHaveBeenCalled()
     expect(screen.getByLabelText('Endereço de e-mail')).toHaveValue('')
-    expect(screen.getByLabelText('Código de autorização')).toHaveValue('')
+    expect(screen.getByLabelText('Senha específica de app')).toHaveValue('')
   })
 
   it('cancels on a close attempt even if editing resumes, and clears input on a later fresh opening', async () => {
@@ -374,8 +345,8 @@ describe('testing a connection before saving an account', () => {
     const pending = deferred<Report>()
     client.verifyDraftConnection.mockReturnValue(pending.promise)
     const { rerender, onClose, onCreated } = setup(client)
-    await select(QQ_PROVIDER)
-    fill(QQ_PROVIDER)
+    await select(YAHOO_PROVIDER)
+    fill(YAHOO_PROVIDER)
     await userEvent.click(screen.getByRole('button', { name: 'Testar login' }))
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
     const confirm = await screen.findByRole('alertdialog')
@@ -383,28 +354,28 @@ describe('testing a connection before saving an account', () => {
     await userEvent.click(within(confirm).getByRole('button', { name: 'Continuar editando' }))
     await act(async () => pending.resolve(success))
     expect(toast.success).not.toHaveBeenCalled()
-    expect(screen.getByLabelText('Código de autorização')).toHaveValue('synthetic-authorization-code')
+    expect(screen.getByLabelText('Senha específica de app')).toHaveValue('synthetic-authorization-code')
     expect(onClose).not.toHaveBeenCalled()
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Descartar alterações' }))
     expect(onClose).toHaveBeenCalledOnce()
     rerender(<AddAccountDialog client={client} accounts={[]} onClose={onClose} onCreated={onCreated} open={false} />)
     rerender(<AddAccountDialog client={client} accounts={[]} onClose={onClose} onCreated={onCreated} open />)
-    await select(QQ_PROVIDER)
+    await select(YAHOO_PROVIDER)
     expect(toast.success).not.toHaveBeenCalled()
-    expect(screen.getByLabelText('Código de autorização')).toHaveValue('')
+    expect(screen.getByLabelText('Senha específica de app')).toHaveValue('')
   })
 
   it('shows a controlled failure message while retaining inputs after a rejected test request', async () => {
     const client = testClient()
     client.verifyDraftConnection.mockRejectedValue(new UnificaMailClientError({ code: 'internal', field: null, message: 'PRIVATE_SYNTHETIC_SERVER_RESPONSE' }))
     const { dialog } = setup(client)
-    await select(QQ_PROVIDER)
-    fill(QQ_PROVIDER)
+    await select(YAHOO_PROVIDER)
+    fill(YAHOO_PROVIDER)
     await userEvent.click(screen.getByRole('button', { name: 'Testar login' }))
     expect(await screen.findByText('Não foi possível concluir a ação. Tente novamente.')).toBeInTheDocument()
     expect(dialog).not.toHaveTextContent('PRIVATE_SYNTHETIC_SERVER_RESPONSE')
-    expect(screen.getByLabelText('Código de autorização')).toHaveValue('synthetic-authorization-code')
+    expect(screen.getByLabelText('Senha específica de app')).toHaveValue('synthetic-authorization-code')
     expect(screen.getByRole('button', { name: 'Avançar' })).toBeEnabled()
     expect(client.createAccount).not.toHaveBeenCalled()
   })

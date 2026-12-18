@@ -6,7 +6,7 @@ import { UnificaMailClientError } from '@/lib/unificamail-client'
 import { i18n } from '@/i18n'
 import { exampleAccount, testClient } from './test-fixtures'
 import { AddAccountDialog } from './add-account-dialog'
-import { GMAIL_PROVIDER, ICLOUD_PROVIDER, MAIL_139_PROVIDER, MICROSOFT_PERSONAL_PROVIDER, MICROSOFT_WORK_PROVIDER, NETEASE_126_PROVIDER, NETEASE_163_PROVIDER, NETEASE_YEAH_PROVIDER, type MailProvider } from './providers'
+import { GMAIL_PROVIDER, ICLOUD_PROVIDER, MICROSOFT_PERSONAL_PROVIDER, MICROSOFT_WORK_PROVIDER, YAHOO_PROVIDER, YANDEX_PROVIDER, type MailProvider } from './providers'
 
 vi.mock('@/components/ui/toast', () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.fn(), close: vi.fn() } }))
 
@@ -31,15 +31,15 @@ async function chooseImap(dialog: HTMLElement) {
   await userEvent.click(within(dialog).getByRole('button', { name: 'Avançar' }))
 }
 
-async function chooseQq(dialog: HTMLElement, query = 'qq') {
+async function chooseYahoo(dialog: HTMLElement, query = 'yahoo') {
   fireEvent.change(within(dialog).getByRole('searchbox'), { target: { value: query } })
-  await userEvent.click(within(dialog).getByRole('radio', { name: 'QQ Mail' }))
+  await userEvent.click(within(dialog).getByRole('radio', { name: 'Yahoo Mail' }))
   await userEvent.click(within(dialog).getByRole('button', { name: 'Avançar' }))
 }
 
-function fillQqConnection(dialog: HTMLElement, emailAddress = 'synthetic@qq.com') {
+function fillYahooConnection(dialog: HTMLElement, emailAddress = 'synthetic@yahoo.com') {
   fireEvent.change(within(dialog).getByLabelText('Endereço de e-mail'), { target: { value: emailAddress } })
-  fireEvent.change(within(dialog).getByLabelText('Código de autorização'), { target: { value: 'syntheticcodeabc' } })
+  fireEvent.change(within(dialog).getByLabelText('Senha específica de app'), { target: { value: 'syntheticcodeabc' } })
 }
 
 async function chooseProvider(dialog: HTMLElement, provider: MailProvider) {
@@ -54,13 +54,13 @@ async function chooseProvider(dialog: HTMLElement, provider: MailProvider) {
   await userEvent.click(within(dialog).getByRole('button', { name: 'Avançar' }))
 }
 
-async function toProfile(dialog: HTMLElement, method: 'manual' | 'qq' = 'manual') {
+async function toProfile(dialog: HTMLElement, method: 'manual' | 'yahoo' = 'manual') {
   if (method === 'manual') {
     await chooseImap(dialog)
     fillConnection(dialog)
   } else {
-    await chooseQq(dialog)
-    fillQqConnection(dialog)
+    await chooseYahoo(dialog)
+    fillYahooConnection(dialog)
   }
   await userEvent.click(within(dialog).getByRole('button', { name: 'Avançar' }))
   return within(dialog).findByText('Por fim, dê um nome a esta caixa de correio')
@@ -129,12 +129,12 @@ describe('add account wizard', () => {
     })
   })
 
-  it.each(['123456789@qq.com', 'synthetic@qq.com', 'synthetic@vip.qq.com', 'Synthetic@VIP.QQ.COM', 'synthetic@foxmail.com'])('saves %s with the QQ preset from only an address and authorization code', async (emailAddress) => {
+  it.each(['123456789@yahoo.com', 'synthetic@yahoo.com', 'Synthetic@YMAIL.COM', 'synthetic@rocketmail.com', 'synthetic@myyahoo.com'])('saves %s with the Yahoo preset from only an address and app password', async (emailAddress) => {
     const { client, dialog, onCreated } = renderDialog(testClient(), [])
-    await chooseQq(dialog, emailAddress.split('@')[1])
+    await chooseYahoo(dialog, 'yahoo')
     expect(within(dialog).getByText('Configurações avançadas')).toBeInTheDocument()
     expect(within(dialog).queryByLabelText('Senha de entrada e saída')).not.toBeInTheDocument()
-    fillQqConnection(dialog, emailAddress)
+    fillYahooConnection(dialog, emailAddress)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Avançar' }))
     expect(await within(dialog).findByLabelText('Nome da conta')).toHaveValue(emailAddress)
     expect(within(dialog).getByRole('radio', { name: 'Nenhuma' })).toHaveAttribute('aria-checked', 'true')
@@ -142,9 +142,9 @@ describe('add account wizard', () => {
     await waitFor(() => expect(onCreated).toHaveBeenCalledOnce())
     expect(client.createAccount).toHaveBeenCalledOnce()
     expect(client.createAccount.mock.calls[0][0].config).toMatchObject({
-      emailAddress, providerId: 'qq', color: null, useProviderIcon: true,
-      imap: { host: 'imap.qq.com', port: 993, tls: 'implicit', username: emailAddress },
-      smtp: { host: 'smtp.qq.com', port: 465, tls: 'implicit', username: emailAddress },
+      emailAddress, providerId: 'yahoo', color: null, useProviderIcon: true,
+      imap: { host: 'imap.mail.yahoo.com', port: 993, tls: 'implicit', username: emailAddress },
+      smtp: { host: 'smtp.mail.yahoo.com', port: 465, tls: 'implicit', username: emailAddress },
       authentication: { kind: 'password', mode: 'shared', password: { action: 'replace', value: 'syntheticcodeabc' } },
       route: { kind: 'inherit' },
     })
@@ -152,15 +152,15 @@ describe('add account wizard', () => {
 
   it('auto-picks an unused identification color when adding a second known-provider account', async () => {
     const { client, dialog, onCreated } = renderDialog()
-    await chooseQq(dialog, 'qq')
-    fillQqConnection(dialog, 'second@qq.com')
+    await chooseYahoo(dialog, 'yahoo')
+    fillYahooConnection(dialog, 'second@yahoo.com')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Avançar' }))
     await within(dialog).findByLabelText('Nome da conta')
     expect(within(dialog).getByRole('radio', { name: 'Verde' })).toHaveAttribute('aria-checked', 'true')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Concluir' }))
     await waitFor(() => expect(onCreated).toHaveBeenCalledOnce())
     expect(client.createAccount.mock.calls[0][0].config).toMatchObject({
-      emailAddress: 'second@qq.com', providerId: 'qq', color: '#16a34a', useProviderIcon: true,
+      emailAddress: 'second@yahoo.com', providerId: 'yahoo', color: '#16a34a', useProviderIcon: true,
     })
   })
 
@@ -313,24 +313,17 @@ describe('add account wizard', () => {
   })
 
   it.each([
-    { provider: NETEASE_163_PROVIDER, emailAddress: 'Synthetic@163.COM', domain: '163.com' },
-    { provider: NETEASE_126_PROVIDER, emailAddress: 'Synthetic@126.COM', domain: '126.com' },
-    { provider: NETEASE_YEAH_PROVIDER, emailAddress: 'Synthetic@YEAH.NET', domain: 'yeah.net' },
-    { provider: MAIL_139_PROVIDER, emailAddress: 'Synthetic@139.COM', domain: '139.com' },
-  ])('adds $provider.id through the authorization-code flow and keeps the original login identity', async ({ provider, emailAddress, domain }) => {
+    { emailAddress: 'Synthetic@YAHOO.COM' }, { emailAddress: 'synthetic@ymail.com' }, { emailAddress: 'synthetic@yahoo.co.uk' },
+  ])('adds Yahoo for $emailAddress through the app-password flow and keeps the original login identity', async ({ emailAddress }) => {
     const { client, dialog, onCreated } = renderDialog()
-    await chooseProvider(dialog, provider)
-    expect(within(dialog).getByLabelText('Endereço de e-mail')).toHaveAttribute('placeholder', `you@${domain}`)
+    await chooseProvider(dialog, YAHOO_PROVIDER)
+    expect(within(dialog).getByLabelText('Endereço de e-mail')).toHaveAttribute('placeholder', 'you@yahoo.com')
     expect(within(dialog).getByText('Configurações avançadas')).toBeInTheDocument()
     expect(within(dialog).queryByLabelText('Senha de entrada e saída')).not.toBeInTheDocument()
-    if (provider === MAIL_139_PROVIDER) {
-      expect(within(dialog).getByText(provider.setup!.description)).toHaveTextContent('Números da China Broadnet atualmente não podem ativar códigos de autorização')
-      expect(within(dialog).getByText(provider.setup!.credentialHint)).toHaveTextContent('90 dias')
-      expect(within(dialog).getByText(provider.setup!.emailHint)).toHaveTextContent('edite os nomes de usuário de login IMAP e SMTP separadamente nas configurações Avançadas')
-    }
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Como obter um código de autorização' }))
-    expect(client.openProviderHelp).toHaveBeenCalledWith(provider.id)
-    fillQqConnection(dialog, emailAddress)
+    expect(within(dialog).queryByLabelText('Código de autorização')).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Como gerar uma senha específica de app' }))
+    expect(client.openProviderHelp).toHaveBeenCalledWith('yahoo')
+    fillYahooConnection(dialog, emailAddress)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Avançar' }))
     const preference = await within(dialog).findByRole('switch', { name: 'Usar ícone do provedor' })
     expect(preference).toBeChecked()
@@ -339,33 +332,28 @@ describe('add account wizard', () => {
     expect(within(dialog).getByRole('radio', { name: 'Verde' })).toHaveAttribute('aria-checked', 'true')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Voltar' }))
     expect(within(dialog).getByLabelText('Endereço de e-mail')).toHaveValue(emailAddress)
-    expect(within(dialog).getByLabelText('Código de autorização')).toHaveValue('syntheticcodeabc')
+    expect(within(dialog).getByLabelText('Senha específica de app')).toHaveValue('syntheticcodeabc')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Avançar' }))
     expect(await within(dialog).findByRole('switch', { name: 'Usar ícone do provedor' })).not.toBeChecked()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Concluir' }))
     await waitFor(() => expect(onCreated).toHaveBeenCalledOnce())
     expect(client.createAccount).toHaveBeenCalledOnce()
     expect(client.createAccount.mock.calls[0][0].config).toMatchObject({
-      emailAddress, providerId: provider.id, color: '#16a34a', useProviderIcon: false,
-      imap: { host: `imap.${domain}`, port: 993, tls: 'implicit', username: emailAddress },
-      smtp: { host: `smtp.${domain}`, port: 465, tls: 'implicit', username: emailAddress },
+      emailAddress, providerId: 'yahoo', color: '#16a34a', useProviderIcon: false,
+      imap: { host: 'imap.mail.yahoo.com', port: 993, tls: 'implicit', username: emailAddress },
+      smtp: { host: 'smtp.mail.yahoo.com', port: 465, tls: 'implicit', username: emailAddress },
       authentication: { kind: 'password', mode: 'shared', password: { action: 'replace', value: 'syntheticcodeabc' } },
       route: { kind: 'inherit' },
     })
   })
 
-  it.each([
-    { provider: NETEASE_163_PROVIDER, emailAddress: 'synthetic@126.com' },
-    { provider: NETEASE_126_PROVIDER, emailAddress: 'synthetic@163.com' },
-    { provider: NETEASE_YEAH_PROVIDER, emailAddress: 'synthetic@163.com' },
-    { provider: MAIL_139_PROVIDER, emailAddress: 'synthetic@sub.139.com' },
-  ])('keeps an unsupported domain out of $provider.id and clears its entered authorization code', async ({ provider, emailAddress }) => {
+  it.each(['synthetic@example.com', 'synthetic@yahoo.co.jp'])('keeps %s out of the Yahoo preset and clears its entered app password', async (emailAddress) => {
     const { client, dialog } = renderDialog()
-    await chooseProvider(dialog, provider)
-    fillQqConnection(dialog, emailAddress)
+    await chooseProvider(dialog, YAHOO_PROVIDER)
+    fillYahooConnection(dialog, emailAddress)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Avançar' }))
     expect(within(dialog).getByLabelText('Endereço de e-mail')).toHaveAttribute('aria-invalid', 'true')
-    expect(within(dialog).getByLabelText('Código de autorização')).toHaveValue('')
+    expect(within(dialog).getByLabelText('Senha específica de app')).toHaveValue('')
     expect(within(dialog).queryByLabelText('Nome da conta')).not.toBeInTheDocument()
     expect(client.createAccount).not.toHaveBeenCalled()
   })
@@ -403,60 +391,45 @@ describe('add account wizard', () => {
     expect(config).not.toHaveProperty('smtp')
   })
 
-  it('updates the 139 authorization-code guidance when switching languages', async () => {
-    const { dialog } = renderDialog()
-    await chooseProvider(dialog, MAIL_139_PROVIDER)
-    try {
-      await act(async () => { await i18n.changeLanguage('en') })
-      expect(within(dialog).getByText('Connect 139 Mail')).toBeInTheDocument()
-      expect(within(dialog).getByText(MAIL_139_PROVIDER.setup!.description)).toHaveTextContent('China Broadnet numbers currently cannot enable authorization codes')
-      expect(within(dialog).getByText(MAIL_139_PROVIDER.setup!.credentialHint)).toHaveTextContent('valid for 90 days')
-      expect(within(dialog).getByText(MAIL_139_PROVIDER.setup!.emailHint)).toHaveTextContent('edit the IMAP and SMTP login usernames separately in Advanced settings')
-      await act(async () => { await i18n.changeLanguage('pt-BR') })
-      expect(within(dialog).getByText('Conectar 139 Mail')).toBeInTheDocument()
-      expect(within(dialog).getByText(MAIL_139_PROVIDER.setup!.credentialHint)).toHaveTextContent('confira a data de expiração exibida no site')
-    } finally {
-      await act(async () => { await i18n.changeLanguage('pt-BR') })
-    }
-  })
-
-  it('discards a NetEase authorization code and advanced overrides when choosing a different provider', async () => {
+  it('discards a Yahoo app password and advanced overrides when choosing a different provider', async () => {
     const { client, dialog } = renderDialog()
-    await chooseProvider(dialog, NETEASE_163_PROVIDER)
-    fillQqConnection(dialog, 'synthetic@163.com')
+    await chooseProvider(dialog, YAHOO_PROVIDER)
+    fillYahooConnection(dialog, 'synthetic@yahoo.com')
     await userEvent.click(within(dialog).getByText('Configurações avançadas'))
     fireEvent.change(within(dialog).getByLabelText('Host de IMAP'), { target: { value: 'imap.override.example' } })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Voltar' }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Descartar alterações' }))
-    await chooseProvider(dialog, NETEASE_126_PROVIDER)
+    await chooseProvider(dialog, YANDEX_PROVIDER)
     expect(within(dialog).getByLabelText('Endereço de e-mail')).toHaveValue('')
-    expect(within(dialog).getByLabelText('Código de autorização')).toHaveValue('')
+    expect(within(dialog).getByLabelText('Senha específica de app')).toHaveValue('')
     await userEvent.click(within(dialog).getByText('Configurações avançadas'))
-    expect(within(dialog).getByLabelText('Host de IMAP')).toHaveValue('imap.126.com')
+    expect(within(dialog).getByLabelText('Host de IMAP')).toHaveValue('imap.yandex.com')
     expect(client.createAccount).not.toHaveBeenCalled()
   })
 
-  it.each([NETEASE_163_PROVIDER, NETEASE_126_PROVIDER, NETEASE_YEAH_PROVIDER, MAIL_139_PROVIDER])('returns a rejected $id credential to an empty field while preserving the address', async (provider) => {
+  it.each([
+    { provider: YAHOO_PROVIDER, emailAddress: 'synthetic@yahoo.com' },
+    { provider: YANDEX_PROVIDER, emailAddress: 'synthetic@yandex.com' },
+  ])('returns a rejected $provider.id credential to an empty field while preserving the address', async ({ provider, emailAddress }) => {
     const client = testClient()
     client.createAccount.mockRejectedValue(new UnificaMailClientError({ code: 'validation', field: 'sharedPassword', message: 'PRIVATE_SYNTHETIC_SERVER_RESPONSE' }))
     const { dialog } = renderDialog(client)
     await chooseProvider(dialog, provider)
-    const emailAddress = `synthetic@${provider.preset!.domains[0]}`
-    fillQqConnection(dialog, emailAddress)
+    fillYahooConnection(dialog, emailAddress)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Avançar' }))
     await within(dialog).findByLabelText('Nome da conta')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Concluir' }))
-    expect(await within(dialog).findByLabelText('Código de autorização')).toHaveValue('')
+    expect(await within(dialog).findByLabelText('Senha específica de app')).toHaveValue('')
     expect(within(dialog).getByLabelText('Endereço de e-mail')).toHaveValue(emailAddress)
-    expect(within(dialog).getByLabelText('Código de autorização')).toHaveAttribute('aria-invalid', 'true')
+    expect(within(dialog).getByLabelText('Senha específica de app')).toHaveAttribute('aria-invalid', 'true')
     expect(dialog).not.toHaveTextContent('PRIVATE_SYNTHETIC_SERVER_RESPONSE')
     expect(client.createAccount).toHaveBeenCalledOnce()
   })
 
   it('keeps an opted-out provider icon choice when returning through the connection step', async () => {
     const { client, dialog, onCreated } = renderDialog()
-    await chooseQq(dialog)
-    fillQqConnection(dialog)
+    await chooseYahoo(dialog)
+    fillYahooConnection(dialog)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Avançar' }))
     const preference = await within(dialog).findByRole('switch', { name: 'Usar ícone do provedor' })
     expect(preference).toBeChecked()
@@ -466,12 +439,12 @@ describe('add account wizard', () => {
     expect(await within(dialog).findByRole('switch', { name: 'Usar ícone do provedor' })).not.toBeChecked()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Concluir' }))
     await waitFor(() => expect(onCreated).toHaveBeenCalledOnce())
-    expect(client.createAccount.mock.calls[0][0].config).toMatchObject({ providerId: 'qq', color: '#16a34a', useProviderIcon: false })
+    expect(client.createAccount.mock.calls[0][0].config).toMatchObject({ providerId: 'yahoo', color: '#16a34a', useProviderIcon: false })
   })
 
   it.each([
-    { initial: 'manual' as const, initialColor: 'Azul', next: 'qq' as const, nextColor: 'Nenhuma', expectedColor: null },
-    { initial: 'qq' as const, initialColor: 'Nenhuma', next: 'manual' as const, nextColor: 'Azul', expectedColor: '#2563eb' },
+    { initial: 'manual' as const, initialColor: 'Azul', next: 'yahoo' as const, nextColor: 'Nenhuma', expectedColor: null },
+    { initial: 'yahoo' as const, initialColor: 'Nenhuma', next: 'manual' as const, nextColor: 'Azul', expectedColor: '#2563eb' },
   ])('updates the untouched color default when adding the first account and switching from $initial to $next', async ({ initial, initialColor, next, nextColor, expectedColor }) => {
     const { client, dialog, onCreated } = renderDialog(testClient(), [])
     await toProfile(dialog, initial)
@@ -485,9 +458,9 @@ describe('add account wizard', () => {
   })
 
   it.each([
-    { initial: 'qq' as const, next: 'manual' as const, choice: 'Roxo', expectedColor: '#7c3aed' },
-    { initial: 'qq' as const, next: 'manual' as const, choice: 'Nenhuma', expectedColor: null },
-    { initial: 'manual' as const, next: 'qq' as const, choice: 'Nenhuma', expectedColor: null },
+    { initial: 'yahoo' as const, next: 'manual' as const, choice: 'Roxo', expectedColor: '#7c3aed' },
+    { initial: 'yahoo' as const, next: 'manual' as const, choice: 'Nenhuma', expectedColor: null },
+    { initial: 'manual' as const, next: 'yahoo' as const, choice: 'Nenhuma', expectedColor: null },
   ])('keeps an explicit $choice choice across connection steps and a switch from $initial to $next', async ({ initial, next, choice, expectedColor }) => {
     const { client, dialog, onCreated } = renderDialog()
     await toProfile(dialog, initial)
@@ -504,7 +477,7 @@ describe('add account wizard', () => {
   })
 
   it.each([
-    { method: 'qq' as const, choice: 'Roxo', defaultColor: 'Verde' },
+    { method: 'yahoo' as const, choice: 'Roxo', defaultColor: 'Verde' },
     { method: 'manual' as const, choice: 'Nenhuma', defaultColor: 'Verde' },
   ])('resets an explicit $choice choice on a fresh $method opening', async ({ method, choice, defaultColor }) => {
     const props = { client: testClient(), accounts: [exampleAccount({ color: '#2563eb' })], onClose: vi.fn(), onCreated: vi.fn() }
@@ -518,40 +491,40 @@ describe('add account wizard', () => {
     expect(screen.getByRole('radio', { name: choice })).toHaveAttribute('aria-checked', 'false')
   })
 
-  it('retains the QQ address and authorization code when returning from the profile', async () => {
+  it('retains the Yahoo address and app password when returning from the profile', async () => {
     const { dialog } = renderDialog()
-    await chooseQq(dialog)
-    fillQqConnection(dialog, 'synthetic@foxmail.com')
+    await chooseYahoo(dialog)
+    fillYahooConnection(dialog, 'synthetic@ymail.com')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Avançar' }))
     await within(dialog).findByLabelText('Nome da conta')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Voltar' }))
-    expect(within(dialog).getByLabelText('Endereço de e-mail')).toHaveValue('synthetic@foxmail.com')
-    expect(within(dialog).getByLabelText('Código de autorização')).toHaveValue('syntheticcodeabc')
+    expect(within(dialog).getByLabelText('Endereço de e-mail')).toHaveValue('synthetic@ymail.com')
+    expect(within(dialog).getByLabelText('Senha específica de app')).toHaveValue('syntheticcodeabc')
   })
 
-  it('keeps a non-QQ mailbox out of the QQ preset and clears its authorization code after validation', async () => {
+  it('keeps a non-Yahoo mailbox out of the Yahoo preset and clears its app password after validation', async () => {
     const { client, dialog } = renderDialog()
-    await chooseQq(dialog)
-    fillQqConnection(dialog, 'synthetic@example.com')
+    await chooseYahoo(dialog)
+    fillYahooConnection(dialog, 'synthetic@example.com')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Avançar' }))
     expect(within(dialog).getByLabelText('Endereço de e-mail')).toHaveAttribute('aria-invalid', 'true')
-    expect(within(dialog).getByLabelText('Código de autorização')).toHaveValue('')
+    expect(within(dialog).getByLabelText('Senha específica de app')).toHaveValue('')
     expect(within(dialog).queryByLabelText('Nome da conta')).not.toBeInTheDocument()
     expect(client.createAccount).not.toHaveBeenCalled()
   })
 
-  it('returns a rejected QQ credential to an empty authorization-code field without losing the address', async () => {
+  it('returns a rejected Yahoo credential to an empty app-password field without losing the address', async () => {
     const client = testClient()
     client.createAccount.mockRejectedValue(new UnificaMailClientError({ code: 'validation', field: 'sharedPassword', message: 'Credencial inválida.' }))
     const { dialog } = renderDialog(client)
-    await chooseQq(dialog)
-    fillQqConnection(dialog)
+    await chooseYahoo(dialog)
+    fillYahooConnection(dialog)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Avançar' }))
     await within(dialog).findByLabelText('Nome da conta')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Concluir' }))
-    expect(await within(dialog).findByLabelText('Código de autorização')).toHaveValue('')
-    expect(within(dialog).getByLabelText('Endereço de e-mail')).toHaveValue('synthetic@qq.com')
-    expect(within(dialog).getByLabelText('Código de autorização')).toHaveAttribute('aria-invalid', 'true')
+    expect(await within(dialog).findByLabelText('Senha específica de app')).toHaveValue('')
+    expect(within(dialog).getByLabelText('Endereço de e-mail')).toHaveValue('synthetic@yahoo.com')
+    expect(within(dialog).getByLabelText('Senha específica de app')).toHaveAttribute('aria-invalid', 'true')
   })
 
   it('sends the sender name with the new account, empty by default', async () => {

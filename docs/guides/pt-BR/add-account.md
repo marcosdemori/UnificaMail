@@ -13,7 +13,7 @@ Você não precisa criar uma conta no UnificaMail. Basta adicionar as contas de 
 4. Dê um nome, ícone e cor à caixa de e-mail e clique em **Concluir**. O UnificaMail começa a sincronizar em segundo plano imediatamente e permite conectar opcionalmente um modelo de IA ou ir direto para seus e-mails.
 
 :::tip[Por que não posso usar minha senha comum do webmail?]
-Para proteger sua conta, provedores como Gmail, iCloud, QQ e 163 exigem uma **senha de aplicativo** ou **código de autorização** separado para aplicativos de e-mail no computador. Ele é usado apenas para enviar e receber e-mails, é independente da sua senha principal e pode ser substituído a qualquer momento.
+Para proteger sua conta, provedores como Gmail, iCloud e Yahoo exigem uma **senha de aplicativo** separada para aplicativos de e-mail no computador. Ele é usado apenas para enviar e receber e-mails, é independente da sua senha principal e pode ser substituído a qualquer momento.
 :::
 
 ## Guias de configuração por provedor
@@ -57,44 +57,6 @@ Alterar a senha da sua Conta do Google desativa as senhas de aplicativo existent
 3. Escolha **iCloud** no UnificaMail e informe seu endereço do iCloud Mail e essa senha.
 
 Alterar ou redefinir a senha da sua Conta Apple revoga as senhas específicas de aplicativo; crie uma nova e atualize no UnificaMail.
-
-</details>
-
-<details>
-<summary><strong>QQ Mail, 163 / 126 / Yeah / 139 Mail</strong></summary>
-
-1. Entre no webmail do seu provedor pelo navegador e abra as configurações.
-2. Ative o acesso por cliente de e-mail e gere um **código de autorização**.
-3. Escolha o provedor no UnificaMail, informe seu endereço de e-mail completo e cole o código de autorização no campo de senha.
-
-</details>
-
-<details>
-<summary><strong>Sina Mail</strong></summary>
-
-Escolha **Sina Free Mail** para endereços gratuitos `@sina.com` ou `@sina.cn`. No webmail do Sina, [ative o acesso por cliente e gere um código de autorização](https://help.sina.com.cn/comquestiondetail/view/1566/) (ambas as etapas são necessárias) e depois informe seu endereço e código no UnificaMail. Para contas Sina VIP, use **Configuração manual**.
-
-</details>
-
-<details>
-<summary><strong>Feishu Mail / Lark Mail</strong></summary>
-
-Se o Feishu ou o Lark hospeda o e-mail da sua empresa, escolha **Feishu Mail (China)** ou **Lark Mail (Internacional)** mesmo que seu endereço use o domínio da empresa:
-
-1. Peça ao administrador para permitir clientes de e-mail de terceiros.
-2. No aplicativo desktop do Feishu ou Lark, abra **Configurações → Mail → Login em cliente de e-mail de terceiros** e gere uma senha específica para o dispositivo.
-3. Informe seu endereço de e-mail completo de membro e essa senha no UnificaMail.
-
-</details>
-
-<details>
-<summary><strong>Alibaba Cloud Mail / Alibaba Mail (Enterprise)</strong></summary>
-
-Escolha **Alibaba Cloud Mail** para endereços `@aliyun.com`, ou **Alibaba Mail (Enterprise)** para domínios corporativos personalizados hospedados no Alibaba Mail:
-
-1. Entre no webmail (`mail.aliyun.com` ou `qiye.aliyun.com`) e verifique se o acesso por cliente está ativado (para contas corporativas, o administrador precisa permitir clientes de terceiros).
-2. Se a **senha de segurança para clientes de terceiros** estiver ativada ou for obrigatória, abra **Configurações → Conta e Segurança → Segurança da Conta** no webmail e gere uma senha de segurança de 16 caracteres.
-3. Informe seu endereço completo e a senha no UnificaMail (use a senha de segurança de 16 caracteres quando ativada). Se sua conta corporativa usa servidores de Hong Kong, Singapura ou os servidores legados `mxhichina.com`, atualize os hosts em **Configurações avançadas**.
 
 </details>
 

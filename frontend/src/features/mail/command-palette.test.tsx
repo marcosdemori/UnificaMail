@@ -167,7 +167,7 @@ describe('command palette', () => {
     })
     const { input } = await openPalette(client)
     await userEvent.type(input, 'roteiro')
-    const preview = { name: /Revisão do\s*roteiro\s*de produto do 3º trimestre/ }
+    const preview = { name: /Revisão\s*do\s*roteiro\s*de produto do 3º trimestre/ }
     await screen.findByRole('option', preview)
     fireEvent.change(input, { target: { value: 'revisão' } })
     expect(await screen.findByRole('option', preview)).toHaveAttribute('aria-disabled', 'true')
