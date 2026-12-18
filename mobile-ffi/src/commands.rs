@@ -9,13 +9,13 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 use unificamail_core::{
-    Activity, AiService, AppError, Assistant, ErrorCode, UnificaMailCore, SettingsStore,
+    Activity, AiService, AppError, Assistant, ErrorCode, SettingsStore, UnificaMailCore,
     VerificationCodeCopyOutcome,
 };
 use unificamail_host_rpc::{BatchIdArgs, EmptyArgs, HostRpcContext, RpcScope, parse_args, to_json};
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::{HostHandles, build_host_status};

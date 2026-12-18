@@ -27,9 +27,12 @@ fn synthetic_mail(color: [u8; 3], marker: &str, cid: &str) -> (Vec<u8>, Vec<u8>)
 
 fn fixture(raws: &[&[u8]]) -> (TempDir, UnificaMailCore, Vec<String>, Connection) {
     let directory = TempDir::new().unwrap();
-    let (core, ids) =
-        UnificaMailCore::body_test_fixture(directory.path(), tokio::runtime::Handle::current(), raws)
-            .unwrap();
+    let (core, ids) = UnificaMailCore::body_test_fixture(
+        directory.path(),
+        tokio::runtime::Handle::current(),
+        raws,
+    )
+    .unwrap();
     let db = Connection::open(directory.path().join("unificamail.sqlite3")).unwrap();
     (directory, core, ids, db)
 }
@@ -443,8 +446,11 @@ async fn links_recheck_current_database_value_and_allowed_scheme() {
 async fn fixture_rejects_nonempty_profiles_before_opening_them() {
     let directory = TempDir::new().unwrap();
     std::fs::write(directory.path().join("existing-data"), b"untouched").unwrap();
-    let result =
-        UnificaMailCore::body_test_fixture(directory.path(), tokio::runtime::Handle::current(), &[]);
+    let result = UnificaMailCore::body_test_fixture(
+        directory.path(),
+        tokio::runtime::Handle::current(),
+        &[],
+    );
     assert!(matches!(
         result,
         Err(AppError {

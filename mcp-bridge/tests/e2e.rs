@@ -8,10 +8,10 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use common::{DEFAULT_TOOL_COUNT, Fixture};
-use unificamail_mcp_server::{McpServer, discovery_path};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
+use unificamail_mcp_server::{McpServer, discovery_path};
 
 const BIN: &str = env!("CARGO_BIN_EXE_unificamail-mcp-bridge");
 

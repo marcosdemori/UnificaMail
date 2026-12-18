@@ -127,7 +127,10 @@ async fn document(
 fn both_platform_forms_round_trip_encoded_cids_and_canonical_links() {
     let id = Uuid::new_v4().to_string();
     let token = Uuid::new_v4().to_string();
-    for origin in ["unificamail-body://localhost", "http://unificamail-body.localhost"] {
+    for origin in [
+        "unificamail-body://localhost",
+        "http://unificamail-body.localhost",
+    ] {
         assert_eq!(
             parse_route(&format!("{origin}/document/{id}?token={token}")),
             Some((
@@ -323,7 +326,9 @@ fn malformed_routes_cannot_create_an_authorized_resource() {
         format!("unificamail-body://localhost/part/{id}/%0A?token={token}"),
         format!("unificamail-body://localhost/link/{id}/-1?token={token}"),
         format!("unificamail-body://localhost/link/{id}/01?token={token}"),
-        format!("unificamail-body://localhost/link/{id}/999999999999999999999999999999?token={token}"),
+        format!(
+            "unificamail-body://localhost/link/{id}/999999999999999999999999999999?token={token}"
+        ),
         format!("unificamail-body://localhost/unknown/{id}"),
         format!("unificamail-body://localhost/document/{id}?token={token}&scheme=light"),
         format!("unificamail-body://localhost/document/{id}?token={token}&scheme=dark&x=1"),
@@ -333,7 +338,9 @@ fn malformed_routes_cannot_create_an_authorized_resource() {
         format!("unificamail-body://localhost/document/{id}?token={token}&autosize=true"),
         format!("unificamail-body://localhost/document/{id}?token={token}&autosize=1&scheme=dark"),
         format!("unificamail-body://localhost/document/{id}?token={token}&autosize=1&autosize=1"),
-        format!("unificamail-body://localhost/document/{id}?token={token}&scheme=dark&autosize=1&x=1"),
+        format!(
+            "unificamail-body://localhost/document/{id}?token={token}&scheme=dark&autosize=1&x=1"
+        ),
         format!("unificamail-body://localhost/part/{id}/pixel?token={token}&autosize=1"),
         format!("unificamail-body://localhost/remote/{id}/0?token={token}&autosize=1"),
         format!("unificamail-body://localhost/link/{id}/0?token={token}&autosize=1"),
@@ -342,7 +349,9 @@ fn malformed_routes_cannot_create_an_authorized_resource() {
         format!(
             "unificamail-body://localhost/document/{id}?token={token}&bilingual=quote&bilingual=tint"
         ),
-        format!("unificamail-body://localhost/document/{id}?token={token}&bilingual=quote&autosize=1"),
+        format!(
+            "unificamail-body://localhost/document/{id}?token={token}&bilingual=quote&autosize=1"
+        ),
         format!("unificamail-body://localhost/part/{id}/pixel?token={token}&bilingual=quote"),
     ] {
         assert!(
@@ -387,7 +396,10 @@ async fn delivery_is_reported_only_after_the_document_is_served() {
 async fn document_loads_real_png_with_current_message_only_csp_and_new_tokens() {
     let (_directory, core, ids, _db) = fixture();
     let protocol = BodyProtocol::new(false);
-    for origin in ["unificamail-body://localhost", "http://unificamail-body.localhost"] {
+    for origin in [
+        "unificamail-body://localhost",
+        "http://unificamail-body.localhost",
+    ] {
         let (part_url, link_url) = document(&protocol, &core, origin, &ids[0]).await;
         let (Route::Part { token, .. }, _) = parse_route(&part_url).unwrap() else {
             panic!("part route")
@@ -612,7 +624,8 @@ async fn edits_and_changed_link_mapping_revoke_pending_confirmations() {
     ] {
         let (_directory, core, ids, db) = fixture();
         let protocol = BodyProtocol::new(false);
-        let (part, link) = document(&protocol, &core, "unificamail-body://localhost", &ids[0]).await;
+        let (part, link) =
+            document(&protocol, &core, "unificamail-body://localhost", &ids[0]).await;
         let (_, event) = protocol
             .serve(&core, request(Method::GET, &link), APP_ORIGIN)
             .await;
@@ -1057,9 +1070,12 @@ async fn remote_routes_require_a_current_document_grant_and_policy() {
     use unificamail_core::RemoteImagePolicy::{Ask, Automatic, Never};
     let raw = b"Content-Type: text/html\r\n\r\n<img src=\"https://example.invalid/image\">";
     let directory = TempDir::new().unwrap();
-    let (core, ids) =
-        UnificaMailCore::body_test_fixture(directory.path(), tokio::runtime::Handle::current(), &[raw])
-            .unwrap();
+    let (core, ids) = UnificaMailCore::body_test_fixture(
+        directory.path(),
+        tokio::runtime::Handle::current(),
+        &[raw],
+    )
+    .unwrap();
     let protocol = BodyProtocol::default();
     let id = &ids[0];
     let blocked = protocol.prepare(&core, id.clone()).await.unwrap();
@@ -1146,9 +1162,12 @@ async fn image_retry_rotates_only_an_existing_valid_grant() {
     use unificamail_core::RemoteImagePolicy::Ask;
     let raw = b"Content-Type: text/html\r\n\r\n<img src=\"https://127.0.0.1/private\">";
     let directory = TempDir::new().unwrap();
-    let (core, ids) =
-        UnificaMailCore::body_test_fixture(directory.path(), tokio::runtime::Handle::current(), &[raw])
-            .unwrap();
+    let (core, ids) = UnificaMailCore::body_test_fixture(
+        directory.path(),
+        tokio::runtime::Handle::current(),
+        &[raw],
+    )
+    .unwrap();
     let protocol = BodyProtocol::default();
     let id = &ids[0];
     let blocked = protocol.prepare(&core, id.clone()).await.unwrap();
@@ -1292,14 +1311,20 @@ fn quoted_mime() -> Vec<u8> {
 async fn reader_documents_fold_the_trailing_quote_without_scripts_and_still_bind_resources() {
     let directory = TempDir::new().unwrap();
     let raw = quoted_mime();
-    let (core, ids) =
-        UnificaMailCore::body_test_fixture(directory.path(), tokio::runtime::Handle::current(), &[&raw])
-            .unwrap();
+    let (core, ids) = UnificaMailCore::body_test_fixture(
+        directory.path(),
+        tokio::runtime::Handle::current(),
+        &[&raw],
+    )
+    .unwrap();
     let protocol = BodyProtocol::default();
     let id = &ids[0];
     for (locale, label) in [
         (unificamail_core::SupportedLocale::En, "Show quoted text"),
-        (unificamail_core::SupportedLocale::PtBr, "Mostrar texto citado"),
+        (
+            unificamail_core::SupportedLocale::PtBr,
+            "Mostrar texto citado",
+        ),
     ] {
         protocol.set_locale(locale);
         let prepared = protocol.prepare(&core, id.clone()).await.unwrap();
@@ -1365,9 +1390,12 @@ async fn autosize_documents_emit_static_hash_csp_head_script_and_sanitized_css()
     )
     .as_bytes()
     .to_vec();
-    let (core, ids) =
-        UnificaMailCore::body_test_fixture(directory.path(), tokio::runtime::Handle::current(), &[&raw])
-            .unwrap();
+    let (core, ids) = UnificaMailCore::body_test_fixture(
+        directory.path(),
+        tokio::runtime::Handle::current(),
+        &[&raw],
+    )
+    .unwrap();
     let protocol = BodyProtocol::default();
     let id = &ids[0];
     let prepared = protocol.prepare(&core, id.clone()).await.unwrap();

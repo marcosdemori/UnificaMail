@@ -560,7 +560,10 @@ fn links_keep_order_and_only_allowed_schemes_and_cid_slots_survive() {
         ]
     );
     let html = result.sanitized_html.unwrap();
-    assert!(html.contains("data-unificamail-link=\"0\"") && html.contains("data-unificamail-link=\"2\""));
+    assert!(
+        html.contains("data-unificamail-link=\"0\"")
+            && html.contains("data-unificamail-link=\"2\"")
+    );
     assert!(html.contains("data-unificamail-cid=\"logo@owner\""));
     assert!(html.contains("rel=\"noopener noreferrer\""));
     assert!(!html.contains("href=") && !html.contains("src=") && !html.contains("file:"));
@@ -578,7 +581,10 @@ fn binding_handles_both_platforms_without_rewriting_attacker_text_or_slots() {
     let html = result.sanitized_html.unwrap();
     assert_eq!(html.matches("data-unificamail-link=\"0\"").count(), 2); // one literal text, one trusted attribute
     assert!(!html.contains("999") && !html.contains("victim"));
-    for origin in ["unificamail-body://localhost", "http://unificamail-body.localhost"] {
+    for origin in [
+        "unificamail-body://localhost",
+        "http://unificamail-body.localhost",
+    ] {
         let mut calls = Vec::new();
         let bound = bind_resources(&html, |binding| match binding {
             ResourceBinding::Remote { .. } => None,
@@ -602,9 +608,9 @@ fn binding_handles_both_platforms_without_rewriting_attacker_text_or_slots() {
         assert_eq!(calls, ["link", "part"]);
         assert!(bound.contains(&format!("href=\"{origin}/link/owner/0?binding=opaque\"")));
         assert!(bound.contains(&format!("src=\"{origin}/part/owner/logo?binding=opaque\"")));
-        assert!(
-            bound.contains("<p>unificamail-body://localhost/part/owner/logo data-unificamail-link=\"0\"</p>")
-        );
+        assert!(bound.contains(
+            "<p>unificamail-body://localhost/part/owner/logo data-unificamail-link=\"0\"</p>"
+        ));
         assert!(bound.contains("<a rel=\"noopener noreferrer\">forged</a>"));
     }
     let bound = bind_resources(&html, |_| Some("https://evil.invalid/pixel".to_owned()));
@@ -829,12 +835,15 @@ fn relative_and_content_location_references_resolve_to_parts() {
     );
     let result = render(&raw, "owner").unwrap();
     let html = result.sanitized_html.unwrap();
-    assert!(html.contains("data-unificamail-cid=\"photo@owner\""), "{html}");
+    assert!(
+        html.contains("data-unificamail-cid=\"photo@owner\""),
+        "{html}"
+    );
     assert!(!html.contains("data-unificamail-rel"), "{html}");
     let bound = bind_resources(&html, |binding| match binding {
-        ResourceBinding::Part { content_id } => {
-            Some(format!("unificamail-body://localhost/part/owner/{content_id}?t"))
-        }
+        ResourceBinding::Part { content_id } => Some(format!(
+            "unificamail-body://localhost/part/owner/{content_id}?t"
+        )),
         _ => None,
     });
     assert!(bound.contains("src=\"unificamail-body://localhost/part/owner/photo@owner?t\""));
@@ -853,9 +862,9 @@ fn relative_references_without_a_content_id_bind_by_part_index() {
     let html = result.sanitized_html.unwrap();
     assert!(html.contains("data-unificamail-part=\""), "{html}");
     let bound = bind_resources(&html, |binding| match binding {
-        ResourceBinding::PartIndex { index } => {
-            Some(format!("unificamail-body://localhost/partindex/owner/{index}?t"))
-        }
+        ResourceBinding::PartIndex { index } => Some(format!(
+            "unificamail-body://localhost/partindex/owner/{index}?t"
+        )),
         _ => None,
     });
     assert!(
@@ -876,9 +885,9 @@ fn background_cid_images_bind_through_the_same_part_route() {
     let html = result.sanitized_html.unwrap();
     assert!(html.contains("data-unificamail-bg-cid=\"bg\""), "{html}");
     let bound = bind_resources(&html, |binding| match binding {
-        ResourceBinding::Part { content_id } => {
-            Some(format!("unificamail-body://localhost/part/owner/{content_id}?t"))
-        }
+        ResourceBinding::Part { content_id } => Some(format!(
+            "unificamail-body://localhost/part/owner/{content_id}?t"
+        )),
         _ => None,
     });
     assert!(bound.contains("background=\"unificamail-body://localhost/part/owner/bg?t\""));
@@ -1231,9 +1240,10 @@ fn relaxed_css_and_markup_still_block_active_or_remote_content() {
 
 #[test]
 fn body_marker_merges_with_existing_class_and_cannot_be_forged_into_other_attributes() {
-    let html = rendered_html(r#"<body class="x"><p data-unificamail-body="1" class="y">t</p></body>"#)
-        .sanitized_html
-        .unwrap();
+    let html =
+        rendered_html(r#"<body class="x"><p data-unificamail-body="1" class="y">t</p></body>"#)
+            .sanitized_html
+            .unwrap();
     assert!(html.contains(r#"class="unificamail-body x""#), "{html}");
     assert!(!html.contains("data-unificamail-body"), "{html}");
 }

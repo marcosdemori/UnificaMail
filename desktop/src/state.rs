@@ -8,7 +8,7 @@ use std::{
 
 pub(crate) use unificamail_core::StartupStatus;
 use unificamail_core::{
-    Activity, AiService, AppError, Assistant, ErrorCode, Events, UnificaMailCore, SettingsStore,
+    Activity, AiService, AppError, Assistant, ErrorCode, Events, SettingsStore, UnificaMailCore,
     secrets::SecretStore,
 };
 
@@ -504,8 +504,8 @@ fn can_retry(error: &AppError) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use unificamail_core::secrets::{SecretStoreError, SecretValue};
     use std::collections::HashMap;
+    use unificamail_core::secrets::{SecretStoreError, SecretValue};
 
     #[derive(Default)]
     struct MemorySecrets(Mutex<HashMap<String, String>>);

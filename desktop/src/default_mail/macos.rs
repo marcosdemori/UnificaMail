@@ -3,11 +3,11 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use block2::RcBlock;
-use unificamail_core::{AppError, ErrorCode};
 use objc2_app_kit::NSWorkspace;
 use objc2_foundation::{NSBundle, NSError, NSProcessInfo, NSURL, ns_string};
 use tauri::AppHandle;
 use tokio::sync::oneshot;
+use unificamail_core::{AppError, ErrorCode};
 
 use super::{Snapshot, failure};
 

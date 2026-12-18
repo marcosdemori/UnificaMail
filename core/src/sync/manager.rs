@@ -2001,22 +2001,38 @@ pub(crate) fn failure(
     will_retry: bool,
 ) -> SyncFailure {
     let message = match code {
-        SyncFailureCode::Authentication => "O servidor recusou o login. Verifique o nome de usuário e a senha ou o código de autorização.",
-        SyncFailureCode::SignInRequired => "O login da caixa de e-mail expirou. Entre novamente nas configurações da conta.",
-        SyncFailureCode::ProviderPolicy => "A política de segurança do provedor negou o acesso. Siga as instruções do provedor e tente novamente manualmente.",
+        SyncFailureCode::Authentication => {
+            "O servidor recusou o login. Verifique o nome de usuário e a senha ou o código de autorização."
+        }
+        SyncFailureCode::SignInRequired => {
+            "O login da caixa de e-mail expirou. Entre novamente nas configurações da conta."
+        }
+        SyncFailureCode::ProviderPolicy => {
+            "A política de segurança do provedor negou o acesso. Siga as instruções do provedor e tente novamente manualmente."
+        }
         SyncFailureCode::CredentialUntrusted => {
             "O servidor ou a identidade de login mudou. Digite a senha novamente nas configurações da conta."
         }
-        SyncFailureCode::CredentialMissing => "A senha salva não foi encontrada. Digite-a novamente nas configurações da conta.",
+        SyncFailureCode::CredentialMissing => {
+            "A senha salva não foi encontrada. Digite-a novamente nas configurações da conta."
+        }
         SyncFailureCode::Network => "Não foi possível conectar ao servidor de e-mail.",
         SyncFailureCode::Proxy => "Não foi possível conectar ao servidor de e-mail pelo proxy.",
-        SyncFailureCode::Tls => "Não foi possível estabelecer uma conexão segura com o servidor de e-mail.",
-        SyncFailureCode::Certificate => "Não foi possível verificar o certificado do servidor de e-mail. Verifique a conexão nas configurações da conta.",
+        SyncFailureCode::Tls => {
+            "Não foi possível estabelecer uma conexão segura com o servidor de e-mail."
+        }
+        SyncFailureCode::Certificate => {
+            "Não foi possível verificar o certificado do servidor de e-mail. Verifique a conexão nas configurações da conta."
+        }
         SyncFailureCode::Timeout => "O servidor de e-mail demorou demais para responder.",
-        SyncFailureCode::Unsupported => "O servidor de e-mail não oferece suporte ao recurso necessário.",
+        SyncFailureCode::Unsupported => {
+            "O servidor de e-mail não oferece suporte ao recurso necessário."
+        }
         SyncFailureCode::Protocol => "O servidor de e-mail retornou uma resposta não reconhecida.",
         SyncFailureCode::FolderUnavailable => "O servidor de e-mail recusou o acesso a esta pasta.",
-        SyncFailureCode::FlagsIncomplete => "O estado de algumas mensagens ainda não foi atualizado.",
+        SyncFailureCode::FlagsIncomplete => {
+            "O estado de algumas mensagens ainda não foi atualizado."
+        }
         SyncFailureCode::Storage => "Não foi possível salvar o resultado da sincronização.",
     };
     SyncFailure {

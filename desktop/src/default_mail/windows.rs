@@ -1,8 +1,8 @@
 use std::io;
 
-use unificamail_core::AppError;
 use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
+use unificamail_core::AppError;
 use winreg::{
     RegKey,
     enums::{HKEY_CURRENT_USER, KEY_READ},
@@ -147,7 +147,8 @@ mod tests {
 
     #[test]
     fn quotes_windows_exe_paths_with_spaces() {
-        let exe = r"C:\Users\Alice Smith\AppData\Local\Programs\UnificaMail\unificamail-desktop.exe";
+        let exe =
+            r"C:\Users\Alice Smith\AppData\Local\Programs\UnificaMail\unificamail-desktop.exe";
         assert_eq!(
             format_open_command(exe),
             "\"C:\\Users\\Alice Smith\\AppData\\Local\\Programs\\UnificaMail\\unificamail-desktop.exe\" \"%1\""

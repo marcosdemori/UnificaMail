@@ -97,7 +97,11 @@ mod tests {
 
     #[test]
     fn reads_original_id_for_standard_and_subdomain_senders_without_changing_case() {
-        for id in ["A8b-123@example.test", "A8b-123@mail.example.test", "A8b-123@MAIL.EXAMPLE.TEST"] {
+        for id in [
+            "A8b-123@example.test",
+            "A8b-123@mail.example.test",
+            "A8b-123@MAIL.EXAMPLE.TEST",
+        ] {
             assert_eq!(
                 original(&format!("x-test-original-msgid: <{id}>\r\n")),
                 Some(id.into())
@@ -149,10 +153,15 @@ mod tests {
             );
         }
         let long = format!("<{}@example.test>", "a".repeat(MAX_MESSAGE_ID_BYTES));
-        assert_eq!(original(&format!("X-Test-Original-Msgid: {long}\r\n")), None);
+        assert_eq!(
+            original(&format!("X-Test-Original-Msgid: {long}\r\n")),
+            None
+        );
         let padding = " ".repeat(MAX_MESSAGE_ID_BYTES);
         assert_eq!(
-            original(&format!("X-Test-Original-Msgid: {padding}<a@example.test>\r\n")),
+            original(&format!(
+                "X-Test-Original-Msgid: {padding}<a@example.test>\r\n"
+            )),
             None
         );
     }

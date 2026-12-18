@@ -748,7 +748,10 @@ fn sanitize_with_signature(html: &str, allow_signature_block: bool) -> String {
     if allow_signature_block {
         tag_attrs.insert(
             "div",
-            HashSet::from(["data-unificamail-signature", "data-unificamail-signature-mode"]),
+            HashSet::from([
+                "data-unificamail-signature",
+                "data-unificamail-signature-mode",
+            ]),
         );
     }
     Builder::new()
@@ -760,7 +763,9 @@ fn sanitize_with_signature(html: &str, allow_signature_block: bool) -> String {
         .url_relative(UrlRelative::Deny)
         .link_rel(None)
         .attribute_filter(move |tag, attribute, value| match (tag, attribute) {
-            ("div", "data-unificamail-signature") if allow_signature_block => signature_id_attr(value),
+            ("div", "data-unificamail-signature") if allow_signature_block => {
+                signature_id_attr(value)
+            }
             // Only a visual block keeps its mode through the strict pass: a
             // source block never reaches it, and a nested one must not.
             ("div", "data-unificamail-signature-mode") if allow_signature_block => {
@@ -2956,7 +2961,10 @@ mod tests {
         let id_only = format!("<div data-unificamail-signature=\"{SIG_ID}\">{inner}</div><p>x</p>");
         let body = normalize_with_source_ids(&id_only, &set).unwrap();
         assert!(body.html.contains("<table>"), "{}", body.html);
-        assert!(body.html.contains("data-unificamail-signature-mode=\"source\""));
+        assert!(
+            body.html
+                .contains("data-unificamail-signature-mode=\"source\"")
+        );
         // Unknown and empty ids are ordinary divs: strict profile.
         let unknown = format!(
             "<div data-unificamail-signature=\"22222222-2222-4222-8222-222222222222\">{inner}</div>"
@@ -3034,7 +3042,10 @@ mod tests {
         assert_eq!(out.text, "Hi\nW X\nY Z\n[logo.png]");
         // The intermediate draft form keeps the marker so the final serializer
         // knows which profile the block uses; the message itself has none.
-        assert!(out.html.contains("data-unificamail-signature-mode=\"source\""));
+        assert!(
+            out.html
+                .contains("data-unificamail-signature-mode=\"source\"")
+        );
         let html = email_document(&out.html);
         assert!(
             !html.contains("data-unificamail") && html.contains("<table>"),

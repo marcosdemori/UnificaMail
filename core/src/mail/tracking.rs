@@ -87,7 +87,11 @@ pub fn build_open_tracking_pixel(base_url: &str, open_token: &str) -> Option<Str
 
 /// Build a link-tracking redirect URL targeting the user's configured tracking
 /// base URL.
-pub fn build_link_tracking_url(base_url: &str, open_token: &str, target_url: &str) -> Option<String> {
+pub fn build_link_tracking_url(
+    base_url: &str,
+    open_token: &str,
+    target_url: &str,
+) -> Option<String> {
     let parsed_base = Url::parse(base_url.trim()).ok()?;
     let parsed_target = Url::parse(target_url.trim()).ok()?;
     if !matches!(parsed_base.scheme(), "http" | "https")

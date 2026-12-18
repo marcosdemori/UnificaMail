@@ -9,8 +9,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use unificamail_core::Activity;
-use unificamail_core::diagnostics::{DiagnosticEvent, WindowLoadStage};
 use serde::{Deserialize, Serialize};
 use tauri::plugin::TauriPlugin;
 use tauri::webview::PageLoadEvent;
@@ -24,6 +22,8 @@ use tauri::{
     window::{Effect, EffectState},
 };
 use tauri_plugin_window_state::StateFlags;
+use unificamail_core::Activity;
+use unificamail_core::diagnostics::{DiagnosticEvent, WindowLoadStage};
 
 pub(crate) const MAIN_WINDOW: &str = "main";
 const STATE_EVENT: &str = "unificamail://window-state";

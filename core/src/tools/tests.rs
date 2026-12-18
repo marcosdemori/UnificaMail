@@ -9,7 +9,7 @@ use super::*;
 use crate::accounts::sync_plan::tests::config;
 use crate::{
     Caller, CreateDraftFromRequest, CreateDraftRequest, Draft, DraftOrigin, ErrorCode, MailAddress,
-    UnificaMailCore, QueueSendRequest,
+    QueueSendRequest, UnificaMailCore,
 };
 
 const CJK: &str = "你好😀世界👨‍👩‍👧漢字🎉";
@@ -293,8 +293,12 @@ async fn mail_help_returns_input_schema_for_a_named_tool() {
         .unwrap();
     assert_eq!(help["inputSchema"], descriptor.input_schema);
     assert_eq!(
-        f.call(&ctx, "mail_help", json!({ "tool": "unificamail_mail_move" }))
-            .unwrap(),
+        f.call(
+            &ctx,
+            "mail_help",
+            json!({ "tool": "unificamail_mail_move" })
+        )
+        .unwrap(),
         help
     );
     for key in ["emailIds", "accountId", "sourceFolderId", "targetFolderId"] {

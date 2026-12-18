@@ -3,9 +3,9 @@
 
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
+use tauri::{AppHandle, Manager};
 use unificamail_core::mail::verification_code::{Candidate, is_candidate_subject};
 use unificamail_core::{NewMail, NotificationSettings, SettingsSnapshot, SupportedLocale};
-use tauri::{AppHandle, Manager};
 
 use super::{AccountNotifications, Shown, plan_localized, show, window_in_front};
 use crate::state::DesktopState;
@@ -66,7 +66,9 @@ pub(crate) fn write_verification_code(
                         entry.is_priority,
                     )
             })
-            .ok_or_else(|| unificamail_core::AppError::new(unificamail_core::ErrorCode::Forbidden))?;
+            .ok_or_else(|| {
+                unificamail_core::AppError::new(unificamail_core::ErrorCode::Forbidden)
+            })?;
         let _ = entry;
         write()?;
         actions.remove(token);
@@ -76,7 +78,9 @@ pub(crate) fn write_verification_code(
     {
         let _ = (email_id, recognition_id);
         if native_token.is_some() {
-            return Err(unificamail_core::AppError::new(unificamail_core::ErrorCode::Forbidden));
+            return Err(unificamail_core::AppError::new(
+                unificamail_core::ErrorCode::Forbidden,
+            ));
         }
     }
     write()?;
@@ -552,7 +556,10 @@ fn copy_allowed(
             || is_priority)
 }
 
-fn scope_allows(settings: &NotificationSettings, message: &unificamail_core::NewMailMessage) -> bool {
+fn scope_allows(
+    settings: &NotificationSettings,
+    message: &unificamail_core::NewMailMessage,
+) -> bool {
     match settings.effective_scope() {
         unificamail_core::NotificationScope::All => true,
         unificamail_core::NotificationScope::MainList => message.in_main_list,

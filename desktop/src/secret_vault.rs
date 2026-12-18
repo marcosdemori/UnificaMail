@@ -14,8 +14,8 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use unificamail_core::secrets::{SecretStore, SecretStoreError, SecretValue};
 use serde::{Deserialize, Serialize};
+use unificamail_core::secrets::{SecretStore, SecretStoreError, SecretValue};
 
 /// Key of the vault inside the backing store. Real secret keys start with
 /// `unificamail/`, so the two can never collide.
@@ -363,7 +363,10 @@ mod tests {
                 let vault = vault.clone();
                 std::thread::spawn(move || {
                     vault
-                        .set(&format!("unificamail/t/{index}"), &value(&format!("v{index}")))
+                        .set(
+                            &format!("unificamail/t/{index}"),
+                            &value(&format!("v{index}")),
+                        )
                         .unwrap();
                 })
             })
@@ -498,11 +501,19 @@ mod tests {
     #[test]
     fn a_locked_keychain_is_reported_and_retried() {
         let backend = Backend::with_items(&[]);
-        store(&backend).set("unificamail/x/1", &value("pw")).unwrap();
+        store(&backend)
+            .set("unificamail/x/1", &value("pw"))
+            .unwrap();
         let vault = store(&backend);
         *backend.read_error.lock().unwrap() = Some(SecretStoreError::Locked);
-        assert_eq!(get_error(&vault, "unificamail/x/1"), SecretStoreError::Locked);
-        assert_eq!(get_error(&vault, "unificamail/x/1"), SecretStoreError::Locked);
+        assert_eq!(
+            get_error(&vault, "unificamail/x/1"),
+            SecretStoreError::Locked
+        );
+        assert_eq!(
+            get_error(&vault, "unificamail/x/1"),
+            SecretStoreError::Locked
+        );
         *backend.read_error.lock().unwrap() = None;
         assert_eq!(read(&vault, "unificamail/x/1").as_deref(), Some("pw"));
     }
@@ -562,7 +573,8 @@ mod tests {
 
         // First start with the vault: listing the accounts reads every password.
         let first = Arc::new(store(&backend));
-        let service = unificamail_core::AccountService::open(directory.path(), first.clone()).unwrap();
+        let service =
+            unificamail_core::AccountService::open(directory.path(), first.clone()).unwrap();
         let accounts = service.list().unwrap();
         assert_eq!(accounts.len(), 3);
         assert!(accounts.iter().all(|account| {
@@ -603,7 +615,8 @@ mod tests {
         let directory = tempfile::TempDir::new().unwrap();
         let backend = Backend::with_items(&[]);
         let mut service =
-            unificamail_core::AccountService::open(directory.path(), Arc::new(store(&backend))).unwrap();
+            unificamail_core::AccountService::open(directory.path(), Arc::new(store(&backend)))
+                .unwrap();
         service
             .create(
                 serde_json::from_value(serde_json::json!({

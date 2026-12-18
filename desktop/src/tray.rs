@@ -2,13 +2,13 @@
 
 use std::sync::Mutex;
 
-use unificamail_core::SupportedLocale;
 use serde::Deserialize;
 use tauri::{
     AppHandle, Manager,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
+use unificamail_core::SupportedLocale;
 
 use crate::{lifecycle, state::DesktopState, window_chrome};
 

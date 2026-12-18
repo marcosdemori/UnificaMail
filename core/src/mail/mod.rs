@@ -25,20 +25,16 @@ pub mod tracking_pixels;
 pub mod unsubscribe;
 pub mod verification_code;
 
+pub use ai_annotations::{AnnotationPriority, EmailAiAnnotation, SaveEmailAnnotationRequest};
 pub use body_source::{
     BODY_TOKEN_LIFETIME, BodySource, DARK_BODY_CSS, body_dark_css, prune_body_tokens,
     render_body_css,
 };
-pub use category::{
-    ArchiveInboxCategoryRequest, CategoryGroup, CategoryUnreadCounts, MailCategory,
-};
-pub use tags::{
-    CreateMailTagRequest, MAX_TAG_BATCH, MAX_TAG_NAME_CHARS, MailTag, ReorderMailTagsRequest,
-    SetEmailTagsOutcome, SetEmailTagsRequest, TAG_PRESET_COLORS, UpdateMailTagRequest,
-};
-pub use ai_annotations::{AnnotationPriority, EmailAiAnnotation, SaveEmailAnnotationRequest};
 pub use calendar_events::{
     CalendarEventRecord, CalendarRsvpStatus, ListCalendarEventsQuery, UpsertCalendarEventRequest,
+};
+pub use category::{
+    ArchiveInboxCategoryRequest, CategoryGroup, CategoryUnreadCounts, MailCategory,
 };
 pub use follow_ups::{
     FollowUpItem, FollowUpKind, FollowUpStatus, ListFollowUpsQuery, UpsertFollowUpRequest,
@@ -48,6 +44,10 @@ pub use invoices::{
     ListInvoicesQuery,
 };
 pub use phishing::{EmailSecurityInspection, PhishingReason, PhishingReport, PhishingSeverity};
+pub use tags::{
+    CreateMailTagRequest, MAX_TAG_BATCH, MAX_TAG_NAME_CHARS, MailTag, ReorderMailTagsRequest,
+    SetEmailTagsOutcome, SetEmailTagsRequest, TAG_PRESET_COLORS, UpdateMailTagRequest,
+};
 pub use tracking::{
     RegisterTrackedMessageRequest, TrackedMessageSummary, TrackingEventKind, TrackingEventRecord,
 };

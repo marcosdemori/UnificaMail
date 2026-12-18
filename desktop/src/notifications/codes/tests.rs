@@ -136,7 +136,7 @@ fn a_late_settings_read_cannot_restore_revoked_notification_content() {
     let policy = policy.unwrap();
     let deliveries = plan_batch(&mail(), &policy.settings, false, policy.locale, &found());
     assert_eq!(deliveries.len(), 1);
-    assert_eq!(deliveries[0].shown.body, "5 new messages");
+    assert_eq!(deliveries[0].shown.body, "5 novas mensagens");
     assert!(deliveries[0].code.is_none());
 }
 
@@ -147,7 +147,12 @@ fn mixed_and_code_only_batches_sound_once_and_use_current_language() {
         ..NotificationSettings::default()
     };
     let deliveries = plan_batch(&mail(), &settings, false, SupportedLocale::PtBr, &found());
-    assert!(deliveries[0].shown.body.starts_with("Código de verificação: 001234\n"));
+    assert!(
+        deliveries[0]
+            .shown
+            .body
+            .starts_with("Código de verificação: 001234\n")
+    );
     assert_eq!(
         deliveries[0].shown.own_sound,
         Some(NotificationSound::Chime)

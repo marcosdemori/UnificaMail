@@ -1,8 +1,8 @@
 //! Phase 2 macOS EventKit direct-write integration for Apple Calendar
 //! (write-only access on macOS 14+) and Apple Reminders. Non-macOS targets
 //! return `Unsupported` so the UI cleanly stays on Phase 1 `.ics` / copy flows.
-use unificamail_core::{ActionItemExportInput, ActionItemKind, AppError};
 use serde::Serialize;
+use unificamail_core::{ActionItemExportInput, ActionItemKind, AppError};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -85,18 +85,18 @@ mod macos {
 
     use block2::RcBlock;
     use chrono::{DateTime, Datelike, Duration, Local, NaiveDate, TimeZone, Timelike};
-    use unificamail_core::{
-        ActionItemExportInput, AppError,
-        mail::action_items::{
-            MAX_LOCATION_CHARS, MAX_NOTES_CHARS, MAX_TITLE_CHARS, clean_text, sanitize_http_url,
-        },
-    };
     use objc2::runtime::Bool;
     use objc2_event_kit::{
         EKAuthorizationStatus, EKEntityType, EKEvent, EKEventStore, EKReminder, EKSpan,
     };
     use objc2_foundation::{
         NSDate, NSDateComponents, NSError, NSOperatingSystemVersion, NSProcessInfo, NSString, NSURL,
+    };
+    use unificamail_core::{
+        ActionItemExportInput, AppError,
+        mail::action_items::{
+            MAX_LOCATION_CHARS, MAX_NOTES_CHARS, MAX_TITLE_CHARS, clean_text, sanitize_http_url,
+        },
     };
 
     use super::NativeAddOutcome;

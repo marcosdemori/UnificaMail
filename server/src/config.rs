@@ -294,7 +294,9 @@ impl ServerConfig {
         )?;
 
         if public_origin == body_origin {
-            return Err("UNIFICAMAIL_BODY_ORIGIN must differ from UNIFICAMAIL_PUBLIC_ORIGIN".to_owned());
+            return Err(
+                "UNIFICAMAIL_BODY_ORIGIN must differ from UNIFICAMAIL_PUBLIC_ORIGIN".to_owned(),
+            );
         }
 
         let cookie_secure = public_origin.starts_with("https://");
@@ -360,7 +362,8 @@ impl ServerConfig {
         if mcp_oauth_dcr_enabled {
             if !remote_mcp_enabled || mcp_oauth_mode != McpOAuthMode::Builtin {
                 return Err(
-                    "UNIFICAMAIL_MCP_OAUTH_DCR_ENABLED requires remote MCP and builtin OAuth".to_owned(),
+                    "UNIFICAMAIL_MCP_OAUTH_DCR_ENABLED requires remote MCP and builtin OAuth"
+                        .to_owned(),
                 );
             }
             if mcp_oauth_dcr_allowed_hosts.is_empty() {
@@ -512,7 +515,8 @@ where
         .unwrap_or_else(|| format!("{public_origin}/api/v1/auth/oidc/callback"));
     let scopes =
         get_trimmed("UNIFICAMAIL_OIDC_SCOPES").unwrap_or_else(|| "openid profile email".to_owned());
-    let mcp_oauth_scopes = get_trimmed("UNIFICAMAIL_MCP_OAUTH_SCOPES").unwrap_or_else(|| scopes.clone());
+    let mcp_oauth_scopes =
+        get_trimmed("UNIFICAMAIL_MCP_OAUTH_SCOPES").unwrap_or_else(|| scopes.clone());
     let provider_name =
         get_trimmed("UNIFICAMAIL_OIDC_PROVIDER_NAME").unwrap_or_else(|| "OIDC".to_owned());
     let role_claim = get_trimmed("UNIFICAMAIL_OIDC_ROLE_CLAIM");
@@ -550,8 +554,9 @@ mod tests {
     #[test]
     fn key_supports_hex_and_base64url_and_fails_closed_otherwise() {
         let hex_val = "ab".repeat(32);
-        let cfg = ServerConfig::from_lookup(|k| (k == "UNIFICAMAIL_MASTER_KEY").then(|| hex_val.clone()))
-            .unwrap();
+        let cfg =
+            ServerConfig::from_lookup(|k| (k == "UNIFICAMAIL_MASTER_KEY").then(|| hex_val.clone()))
+                .unwrap();
         assert_eq!(cfg.master_key[0], 0xab);
         assert_eq!(cfg.auth_mode, AuthMode::Local);
         assert!(!cfg.allow_private_outbound);
@@ -560,13 +565,16 @@ mod tests {
 
         let b64 = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode([9_u8; 32]);
         let cfg2 =
-            ServerConfig::from_lookup(|k| (k == "UNIFICAMAIL_MASTER_KEY").then(|| b64.clone())).unwrap();
+            ServerConfig::from_lookup(|k| (k == "UNIFICAMAIL_MASTER_KEY").then(|| b64.clone()))
+                .unwrap();
         assert_eq!(*cfg2.master_key, [9_u8; 32]);
 
         assert!(ServerConfig::from_lookup(|_| None).is_err());
         assert!(
-            ServerConfig::from_lookup(|k| (k == "UNIFICAMAIL_MASTER_KEY").then(|| "short".to_owned()))
-                .is_err()
+            ServerConfig::from_lookup(
+                |k| (k == "UNIFICAMAIL_MASTER_KEY").then(|| "short".to_owned())
+            )
+            .is_err()
         );
     }
 
@@ -666,8 +674,20 @@ mod tests {
     fn remote_mcp_and_dcr_require_explicit_safe_configuration() {
         for (mode, remote, dcr, hosts, expected) in [
             (None, true, false, None, "UNIFICAMAIL_MCP_OAUTH_MODE"),
-            (Some("disabled"), true, false, None, "UNIFICAMAIL_MCP_OAUTH_MODE"),
-            (Some("none"), true, false, None, "UNIFICAMAIL_MCP_OAUTH_MODE"),
+            (
+                Some("disabled"),
+                true,
+                false,
+                None,
+                "UNIFICAMAIL_MCP_OAUTH_MODE",
+            ),
+            (
+                Some("none"),
+                true,
+                false,
+                None,
+                "UNIFICAMAIL_MCP_OAUTH_MODE",
+            ),
             (
                 Some("builtin"),
                 false,

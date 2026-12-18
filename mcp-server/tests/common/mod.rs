@@ -5,12 +5,12 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+use serde_json::json;
 use unificamail_core::UnificaMailCore;
 use unificamail_core::events::CoreEvent;
 use unificamail_core::secrets::{SecretStore, SecretStoreError, SecretValue};
 use unificamail_core::tools::Tools;
 use unificamail_mcp_server::McpConfig;
-use serde_json::json;
 
 pub const DEFAULT_TOOL_COUNT: usize = 29;
 

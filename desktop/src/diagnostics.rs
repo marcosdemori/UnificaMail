@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use chrono::{SecondsFormat, Utc};
-use unificamail_core::diagnostics::{DiagnosticContext, DiagnosticEvent, DiagnosticSink};
 use serde::Serialize;
+use unificamail_core::diagnostics::{DiagnosticContext, DiagnosticEvent, DiagnosticSink};
 
 use self::files::LogFiles;
 

@@ -3998,7 +3998,8 @@ mod integration_tests {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn first_join_gist_merge_across_two_unificamail_cores_reconciles_accounts_without_deadlock() {
+    async fn first_join_gist_merge_across_two_unificamail_cores_reconciles_accounts_without_deadlock()
+     {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         use tokio::net::TcpListener;
 
@@ -4459,9 +4460,13 @@ mod integration_tests {
         let noop_events: Events = Arc::new(|_: &CoreEvent| {});
         let dir = TempDir::new().unwrap();
         let secrets = Arc::new(MemorySecrets::default());
-        let core =
-            crate::UnificaMailCore::open(dir.path(), secrets.clone(), Handle::current(), noop_events)
-                .unwrap();
+        let core = crate::UnificaMailCore::open(
+            dir.path(),
+            secrets.clone(),
+            Handle::current(),
+            noop_events,
+        )
+        .unwrap();
 
         let mut req_alice = make_imap_account_request("alice@example.test", TlsMode::Implicit);
         req_alice.config.display_name = "Alice Remote".into();
@@ -4563,9 +4568,9 @@ mod integration_tests {
             .unwrap()
             .filter_map(|e| e.ok().map(|e| e.path()))
             .filter(|p| {
-                p.file_name()
-                    .and_then(|n| n.to_str())
-                    .is_some_and(|n| n.starts_with("before-merge-") && n.ends_with(".unificamailbak"))
+                p.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
+                    n.starts_with("before-merge-") && n.ends_with(".unificamailbak")
+                })
             })
             .collect();
         assert!(
@@ -4689,9 +4694,13 @@ mod integration_tests {
         let noop_events: Events = Arc::new(|_: &CoreEvent| {});
         let dir = TempDir::new().unwrap();
         let secrets = Arc::new(MemorySecrets::default());
-        let core =
-            crate::UnificaMailCore::open(dir.path(), secrets.clone(), Handle::current(), noop_events)
-                .unwrap();
+        let core = crate::UnificaMailCore::open(
+            dir.path(),
+            secrets.clone(),
+            Handle::current(),
+            noop_events,
+        )
+        .unwrap();
         core.create_account(make_imap_account_request(
             "recovery@example.test",
             TlsMode::Implicit,
@@ -4939,8 +4948,9 @@ mod integration_tests {
             let dir = TempDir::new().unwrap();
             let secrets = Arc::new(MemorySecrets::default());
             let noop: Events = Arc::new(|_: &CoreEvent| {});
-            let core = crate::UnificaMailCore::open(dir.path(), secrets.clone(), Handle::current(), noop)
-                .unwrap();
+            let core =
+                crate::UnificaMailCore::open(dir.path(), secrets.clone(), Handle::current(), noop)
+                    .unwrap();
 
             core.e2ee_sync()
                 .save_config(E2eeSyncConfigInput {
@@ -5427,9 +5437,13 @@ mod integration_tests {
                 noop_events.clone(),
             )
             .unwrap();
-            let core_b =
-                crate::UnificaMailCore::open(dir_b.path(), secrets_b, Handle::current(), noop_events)
-                    .unwrap();
+            let core_b = crate::UnificaMailCore::open(
+                dir_b.path(),
+                secrets_b,
+                Handle::current(),
+                noop_events,
+            )
+            .unwrap();
 
             core_a
                 .create_account(make_imap_account_request(
@@ -5574,7 +5588,8 @@ mod integration_tests {
         let secrets = Arc::new(MemorySecrets::default());
         let noop: Events = Arc::new(|_: &CoreEvent| {});
         let core =
-            crate::UnificaMailCore::open(dir.path(), secrets.clone(), Handle::current(), noop).unwrap();
+            crate::UnificaMailCore::open(dir.path(), secrets.clone(), Handle::current(), noop)
+                .unwrap();
 
         // 1. Official managed hosts MUST reject allow_insecure_http and trusted_certificate.
         let fake_pin = Some("a".repeat(64));
@@ -6178,7 +6193,12 @@ mod integration_tests {
                 .unwrap()
                 .configured
         );
-        assert!(secrets_b.get("unificamail/ai/proxy-password").unwrap().is_none());
+        assert!(
+            secrets_b
+                .get("unificamail/ai/proxy-password")
+                .unwrap()
+                .is_none()
+        );
         assert_eq!(
             core_b.e2ee_sync().status().unwrap().route,
             ServiceRoute::Direct
@@ -6225,7 +6245,12 @@ mod integration_tests {
                 .unwrap()
                 .configured
         );
-        assert!(secrets_b.get("unificamail/ai/proxy-password").unwrap().is_some());
+        assert!(
+            secrets_b
+                .get("unificamail/ai/proxy-password")
+                .unwrap()
+                .is_some()
+        );
         assert_eq!(
             core_b.e2ee_sync().status().unwrap().route,
             ServiceRoute::Direct

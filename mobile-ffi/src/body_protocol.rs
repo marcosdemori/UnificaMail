@@ -14,12 +14,12 @@ use std::ptr;
 use std::sync::Mutex;
 use std::time::Instant;
 
+use percent_encoding::percent_decode_str;
+use serde::Serialize;
 use unificamail_core::mail::render::{self, ResourceBinding};
 use unificamail_core::mail::{BODY_TOKEN_LIFETIME, BodySource, body_dark_css, prune_body_tokens};
 use unificamail_core::settings::RemoteImagePolicy;
-use unificamail_core::{AppError, ErrorCode, UnificaMailCore, SettingsStore};
-use percent_encoding::percent_decode_str;
-use serde::Serialize;
+use unificamail_core::{AppError, ErrorCode, SettingsStore, UnificaMailCore};
 use url::Url;
 use uuid::Uuid;
 

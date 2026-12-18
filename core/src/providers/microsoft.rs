@@ -118,7 +118,7 @@ fn legacy_registration(audience: Audience) -> ProviderRegistration {
     ProviderRegistration {
         id: id.into(),
         client_id: CLIENT_ID.into(),
-            client_secret: None,
+        client_secret: None,
         registration_id: format!("{id}-v1"),
         mail_policy: MailEndpointPolicy::ImapSmtp {
             imap: MailProtocolPolicy {
@@ -165,7 +165,7 @@ fn graph_registration(audience: Audience) -> ProviderRegistration {
     ProviderRegistration {
         id: id.into(),
         client_id: CLIENT_ID.into(),
-            client_secret: None,
+        client_secret: None,
         registration_id: format!("{id}-graph-v1"),
         mail_policy: MailEndpointPolicy::Graph {
             graph_base_url: Url::parse(GRAPH_BASE_URL).expect("static Microsoft Graph base URL"),

@@ -1,8 +1,8 @@
 //! Contact suggestion, sender aggregation, and priority/block rule commands.
 
-use unificamail_core::{AppError, MailCategory, SenderRuleState};
 use serde::Deserialize;
 use serde_json::Value;
+use unificamail_core::{AppError, MailCategory, SenderRuleState};
 
 use crate::{EmptyArgs, HostRpcContext, parse_args, to_json};
 

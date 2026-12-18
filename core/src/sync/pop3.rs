@@ -1242,8 +1242,8 @@ mod tests {
     }
 
     fn database(harness: &Harness) -> rusqlite::Connection {
-        let db =
-            rusqlite::Connection::open(harness._directory.path().join("unificamail.sqlite3")).unwrap();
+        let db = rusqlite::Connection::open(harness._directory.path().join("unificamail.sqlite3"))
+            .unwrap();
         db.pragma_update(None, "foreign_keys", true).unwrap();
         db
     }

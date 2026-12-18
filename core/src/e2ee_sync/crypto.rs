@@ -167,7 +167,8 @@ impl std::fmt::Debug for VaultDek {
 }
 
 fn slot_aad(vault_id: &str, slot_id: &str, kind: &str, format_version: u16) -> Vec<u8> {
-    format!("unificamail-sync-slot-v1\0{vault_id}\0{slot_id}\0{kind}\0{format_version}").into_bytes()
+    format!("unificamail-sync-slot-v1\0{vault_id}\0{slot_id}\0{kind}\0{format_version}")
+        .into_bytes()
 }
 
 pub fn wrap_dek_with_passphrase(
@@ -288,8 +289,10 @@ fn record_aad(
     schema_version: u16,
 ) -> Vec<u8> {
     let deleted_str = if deleted { "1" } else { "0" };
-    format!("unificamail-sync-rec-v1\0{vault_id}\0{kind}\0{id}\0{hlc}\0{deleted_str}\0{schema_version}")
-        .into_bytes()
+    format!(
+        "unificamail-sync-rec-v1\0{vault_id}\0{kind}\0{id}\0{hlc}\0{deleted_str}\0{schema_version}"
+    )
+    .into_bytes()
 }
 
 #[allow(clippy::too_many_arguments)]

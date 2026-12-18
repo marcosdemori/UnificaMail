@@ -1,10 +1,10 @@
 //! Email translation status, execution, cancellation, cache, and credential commands.
 
+use serde::Deserialize;
+use serde_json::Value;
 use unificamail_core::secrets::SecretValue;
 use unificamail_core::settings::{AiConsent, TranslationProviderId, TranslationSettings};
 use unificamail_core::{AiModelTarget, AppError, ErrorCode};
-use serde::Deserialize;
-use serde_json::Value;
 
 use crate::{EmailIdArgs, EmptyArgs, HostRpcContext, parse_args, to_json, valid_email_id};
 

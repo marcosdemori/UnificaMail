@@ -1156,7 +1156,8 @@ async fn transaction_failure_records_storage_failure_and_keeps_no_ready_body() {
     let mut fixture = fixture(&[None]);
     let job = fetch(&fixture, 0);
     let request = connection(&mut fixture).await;
-    let db = rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3")).unwrap();
+    let db =
+        rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3")).unwrap();
     db.execute_batch(
         "CREATE TRIGGER reject_ready BEFORE UPDATE OF body_state ON messages
         WHEN NEW.body_state = 'ready' BEGIN SELECT RAISE(ABORT, 'synthetic write failure'); END;",
@@ -1183,7 +1184,8 @@ async fn an_unwritable_failure_state_returns_storage_error_instead_of_claiming_s
     let mut fixture = fixture(&[None]);
     let job = fetch(&fixture, 0);
     let request = connection(&mut fixture).await;
-    let db = rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3")).unwrap();
+    let db =
+        rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3")).unwrap();
     db.execute_batch(
         "CREATE TRIGGER reject_failure BEFORE UPDATE OF body_state ON messages
         BEGIN SELECT RAISE(ABORT, 'synthetic write failure'); END;",
@@ -1221,7 +1223,8 @@ async fn cached_body_can_rebuild_its_sanitizer_offline_without_any_connection() 
     release.send(()).unwrap();
     assert_ready(&finished(job).await.unwrap());
     server.await.unwrap();
-    let db = rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3")).unwrap();
+    let db =
+        rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3")).unwrap();
     db.execute(
         "UPDATE message_bodies SET sanitizer_version=0, plain_text='old output'",
         [],
@@ -1261,7 +1264,8 @@ async fn local_sanitizer_rebuild_does_not_wait_for_account_network_download() {
     assert_ready(&finished(initial).await.unwrap());
     server.await.unwrap();
 
-    let db = rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3")).unwrap();
+    let db =
+        rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3")).unwrap();
     db.execute(
         "UPDATE message_bodies SET sanitizer_version = 0, plain_text = 'old output'",
         [],
@@ -1383,8 +1387,8 @@ async fn body_fetch_emits_typed_diagnostics_for_download_cache_hit_rebuild_and_f
 
     // 4) Outdated sanitizer version triggers local rebuild and emits Rebuilt.
     {
-        let db =
-            rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3")).unwrap();
+        let db = rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3"))
+            .unwrap();
         db.execute("UPDATE message_bodies SET sanitizer_version = 0", [])
             .unwrap();
     }
@@ -1546,7 +1550,8 @@ Refetched complete content";
     );
     assert_eq!(detail.summary.preview, "Refetched complete content");
 
-    let db = rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3")).unwrap();
+    let db =
+        rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3")).unwrap();
     let retired_count: i64 = db
         .query_row("SELECT COUNT(*) FROM blob_retirements", [], |row| {
             row.get(0)
@@ -2329,8 +2334,8 @@ async fn body_download_progress_emits_for_large_foreground_and_is_silent_for_pre
 async fn neighbor_prefetch_reuses_warm_same_folder_session_without_new_connections_or_examine() {
     let mut fixture = fixture(&[Some(RAW.len() as u32); 6]);
     {
-        let db =
-            rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3")).unwrap();
+        let db = rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3"))
+            .unwrap();
         for (idx, id) in fixture.messages.iter().enumerate() {
             db.execute(
                 "UPDATE messages SET received_at = ?1 WHERE id = ?2",
@@ -2397,8 +2402,8 @@ async fn neighbor_prefetch_reuses_warm_same_folder_session_without_new_connectio
 async fn neighbor_prefetch_does_not_connect_when_no_matching_warm_session_is_open() {
     let mut fixture = fixture(&[Some(RAW.len() as u32); 3]);
     {
-        let db =
-            rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3")).unwrap();
+        let db = rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3"))
+            .unwrap();
         for (idx, id) in fixture.messages.iter().enumerate() {
             db.execute(
                 "UPDATE messages SET received_at = ?1 WHERE id = ?2",

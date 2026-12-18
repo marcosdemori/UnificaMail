@@ -1469,7 +1469,10 @@ mod tests {
                     let body = &buf[end..buf.len().min(end + content_len)];
 
                     let (status, resp_body) = match (method, path) {
-                        ("GET", "/alice/unificamail-backup.git/info/refs?service=git-upload-pack") => {
+                        (
+                            "GET",
+                            "/alice/unificamail-backup.git/info/refs?service=git-upload-pack",
+                        ) => {
                             let guard = repo.lock().unwrap();
                             let mut out = encode_pkt_line(b"# service=git-upload-pack\n");
                             out.extend_from_slice(b"0000");
@@ -1485,7 +1488,10 @@ mod tests {
                             out.extend_from_slice(b"0000");
                             ("200 OK", out)
                         }
-                        ("GET", "/alice/unificamail-backup.git/info/refs?service=git-receive-pack") => {
+                        (
+                            "GET",
+                            "/alice/unificamail-backup.git/info/refs?service=git-receive-pack",
+                        ) => {
                             let guard = repo.lock().unwrap();
                             let mut out = encode_pkt_line(b"# service=git-receive-pack\n");
                             out.extend_from_slice(b"0000");

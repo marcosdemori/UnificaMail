@@ -13,9 +13,9 @@ use std::sync::{Mutex, MutexGuard};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
 use hkdf::Hkdf;
-use unificamail_core::secrets::{SecretStore, SecretStoreError, SecretValue};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
+use unificamail_core::secrets::{SecretStore, SecretStoreError, SecretValue};
 use zeroize::Zeroizing;
 
 const VAULT_FORMAT_BYTE: u8 = 1;

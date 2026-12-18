@@ -1,8 +1,8 @@
 //! Sync state, refresh, and backfill commands.
 
-use unificamail_core::{AppError, BackfillControlAction};
 use serde::Deserialize;
 use serde_json::Value;
+use unificamail_core::{AppError, BackfillControlAction};
 
 use crate::{AccountIdArgs, EmptyArgs, HostRpcContext, parse_args, to_json};
 

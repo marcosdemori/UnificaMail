@@ -7,12 +7,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-use unificamail_core::{
-    ApiResult, AppError, ErrorCode, UnificaMailCore, SupportedLocale, VerificationCodeCleanup,
-    VerificationCodeCopyOutcome,
-};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, EventTarget, Manager, State, WebviewWindow};
+use unificamail_core::{
+    ApiResult, AppError, ErrorCode, SupportedLocale, UnificaMailCore, VerificationCodeCleanup,
+    VerificationCodeCopyOutcome,
+};
 
 use crate::{
     commands::{authorize, parse, respond},

@@ -9,9 +9,9 @@
 
 use std::sync::Arc;
 
-use unificamail_core::tools::ToolDescriptor;
 use rmcp::model::{MetaObject, Tool, ToolAnnotations};
 use serde_json::{Map, Value, json};
+use unificamail_core::tools::ToolDescriptor;
 
 use crate::handler::TOOL_PREFIX;
 

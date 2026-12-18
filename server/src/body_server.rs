@@ -22,15 +22,15 @@ use axum::extract::{Path as AxumPath, Query, State};
 use axum::response::Response;
 use axum::routing::get;
 use http::{StatusCode, header};
+use serde::{Deserialize, Serialize};
 use unificamail_core::mail::render::{self, ResourceBinding};
 use unificamail_core::mail::{
     BODY_TOKEN_LIFETIME, BodySource, action_detect, body_dark_css, prune_body_tokens,
 };
 use unificamail_core::{
-    AppError, DetectedActionItem, ErrorCode, LOCAL_SENT_PREFIX, UnificaMailCore, RemoteImagePolicy,
-    RemoteImageStatus, SupportedLocale, TranslationComparisonStyle, translate,
+    AppError, DetectedActionItem, ErrorCode, LOCAL_SENT_PREFIX, RemoteImagePolicy,
+    RemoteImageStatus, SupportedLocale, TranslationComparisonStyle, UnificaMailCore, translate,
 };
-use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::tenant_manager::TenantManager;

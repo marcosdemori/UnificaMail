@@ -2,6 +2,8 @@
 //! hosts (docs/architecture/openpgp.md). No command returns secret key
 //! material: a secret key backup and the isolated decrypted body need host
 //! file dialogs or body tokens and stay in each host.
+use serde::Deserialize;
+use serde_json::Value;
 use unificamail_core::AppError;
 use unificamail_core::openpgp::{
     DeleteOpenPgpKeyRequest, GenerateOpenPgpKeyRequest, ImportOpenPgpKeysRequest,
@@ -9,8 +11,6 @@ use unificamail_core::openpgp::{
     RevokeOpenPgpKeyRequest, SetOpenPgpExpiryRequest, SetOpenPgpSenderDefaultsRequest,
     SetOpenPgpSenderKeyRequest,
 };
-use serde::Deserialize;
-use serde_json::Value;
 
 use crate::{EmailIdArgs, EmptyArgs, HostRpcContext, WriteArgs, parse_args, to_json};
 

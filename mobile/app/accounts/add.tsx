@@ -538,17 +538,13 @@ export default function AddEditAccountScreen() {
             />
 
             <Text style={[styles.fieldLabel, { color: palette.textMuted }]}>
-              {selectedProvider.credentialKind === "authorizationCode"
+              {selectedProvider.credentialKind === "appPassword"
                 ? isPt
-                  ? "Código de autorização"
-                  : "Authorization code"
-                : selectedProvider.credentialKind === "appPassword"
-                  ? isPt
-                    ? "Senha de app"
-                    : "App password"
-                  : isPt
-                    ? "Senha"
-                    : "Password"}
+                  ? "Senha de app"
+                  : "App password"
+                : isPt
+                  ? "Senha"
+                  : "Password"}
             </Text>
             <View
               style={[

@@ -1,11 +1,11 @@
 //! Draft lifecycle and attachment metadata/removal commands.
 
+use serde::Deserialize;
+use serde_json::Value;
 use unificamail_core::{
     AppError, CreateDraftFromRequest, CreateDraftRequest, RemoveAttachmentRequest,
     UpdateDraftRequest,
 };
-use serde::Deserialize;
-use serde_json::Value;
 
 use crate::{AccountIdArgs, HostRpcContext, IdArgs, RpcScope, WriteArgs, parse_args, to_json};
 

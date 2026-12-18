@@ -1,11 +1,11 @@
 //! Account management and connection verification commands.
 
+use serde_json::Value;
 use unificamail_core::{
     AppError, CancelConnectionVerification, CancelDraftVerification, CreateAccountRequest,
     DiscoverEwsSettings, RemoveAccountRequest, UpdateAccountRouteRequest, UpdateConnectionRequest,
     UpdateProfileRequest, VerifyAccountConnection, VerifyDraftConnection,
 };
-use serde_json::Value;
 
 use crate::{AccountIdArgs, EmptyArgs, HostRpcContext, WriteArgs, parse_args, to_json};
 

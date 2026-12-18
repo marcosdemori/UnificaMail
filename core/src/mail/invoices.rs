@@ -200,7 +200,16 @@ fn find_nfe_access_key(text: &str) -> Option<String> {
 
 fn find_invoice_number(text: &str) -> Option<String> {
     let lower = text.to_ascii_lowercase();
-    for marker in ["nº ", "no. ", "nf-e ", "nfe ", "nfs-e ", "invoice #", "fatura #", "número: "] {
+    for marker in [
+        "nº ",
+        "no. ",
+        "nf-e ",
+        "nfe ",
+        "nfs-e ",
+        "invoice #",
+        "fatura #",
+        "número: ",
+    ] {
         if let Some(pos) = lower.find(marker) {
             let rest = &text[pos + marker.len()..];
             let token: String = rest

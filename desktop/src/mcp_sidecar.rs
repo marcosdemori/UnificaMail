@@ -9,9 +9,9 @@
 
 use std::path::{Path, PathBuf};
 
+use serde::Serialize;
 use unificamail_core::{AppError, ErrorCode};
 use unificamail_mcp_server::discovery_path;
-use serde::Serialize;
 
 #[cfg(windows)]
 const BRIDGE_FILE: &str = "unificamail-mcp.exe";
@@ -313,7 +313,10 @@ mod tests {
     fn shorten_home_matches_windows_paths_case_insensitively() {
         let home = r"C:\Users\Guqier";
         assert_eq!(
-            shorten_home(r"C:\Users\Guqier\AppData\Local\UnificaMail\unificamail-mcp.exe", home),
+            shorten_home(
+                r"C:\Users\Guqier\AppData\Local\UnificaMail\unificamail-mcp.exe",
+                home
+            ),
             r"~\AppData\Local\UnificaMail\unificamail-mcp.exe"
         );
         assert_eq!(

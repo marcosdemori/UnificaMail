@@ -103,14 +103,20 @@ pub async fn dispatch<C: HostRpcContext>(
         "follow_ups_upsert" => Some(
             async {
                 let args: UpsertFollowUpArgs = parse_args(payload)?;
-                to_json(ctx.run_core(move |core| core.upsert_follow_up(&args.request)).await?)
+                to_json(
+                    ctx.run_core(move |core| core.upsert_follow_up(&args.request))
+                        .await?,
+                )
             }
             .await,
         ),
         "follow_ups_list" => Some(
             async {
                 let args: ListFollowUpsArgs = parse_args(payload)?;
-                to_json(ctx.run_core(move |core| core.list_follow_ups(&args.query)).await?)
+                to_json(
+                    ctx.run_core(move |core| core.list_follow_ups(&args.query))
+                        .await?,
+                )
             }
             .await,
         ),
@@ -127,7 +133,10 @@ pub async fn dispatch<C: HostRpcContext>(
         "follow_ups_delete" => Some(
             async {
                 let args: IdArgs = parse_args(payload)?;
-                to_json(ctx.run_core(move |core| core.delete_follow_up(&args.id)).await?)
+                to_json(
+                    ctx.run_core(move |core| core.delete_follow_up(&args.id))
+                        .await?,
+                )
             }
             .await,
         ),
@@ -164,7 +173,10 @@ pub async fn dispatch<C: HostRpcContext>(
         "invoices_create" => Some(
             async {
                 let args: CreateInvoiceArgs = parse_args(payload)?;
-                to_json(ctx.run_core(move |core| core.create_invoice(&args.request)).await?)
+                to_json(
+                    ctx.run_core(move |core| core.create_invoice(&args.request))
+                        .await?,
+                )
             }
             .await,
         ),
@@ -181,7 +193,10 @@ pub async fn dispatch<C: HostRpcContext>(
         "invoices_list" => Some(
             async {
                 let args: ListInvoicesArgs = parse_args(payload)?;
-                to_json(ctx.run_core(move |core| core.list_invoices(&args.query)).await?)
+                to_json(
+                    ctx.run_core(move |core| core.list_invoices(&args.query))
+                        .await?,
+                )
             }
             .await,
         ),
@@ -198,7 +213,10 @@ pub async fn dispatch<C: HostRpcContext>(
         "invoices_delete" => Some(
             async {
                 let args: IdArgs = parse_args(payload)?;
-                to_json(ctx.run_core(move |core| core.delete_invoice(&args.id)).await?)
+                to_json(
+                    ctx.run_core(move |core| core.delete_invoice(&args.id))
+                        .await?,
+                )
             }
             .await,
         ),

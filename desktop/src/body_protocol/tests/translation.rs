@@ -164,9 +164,12 @@ async fn the_variant_survives_retry_images_with_the_same_image_rules() {
     use unificamail_core::RemoteImagePolicy::Ask;
     let raw = b"Content-Type: text/html\r\n\r\n<p>Hello there</p><img src=\"https://example.invalid/image\">";
     let directory = TempDir::new().unwrap();
-    let (core, ids) =
-        UnificaMailCore::body_test_fixture(directory.path(), tokio::runtime::Handle::current(), &[raw])
-            .unwrap();
+    let (core, ids) = UnificaMailCore::body_test_fixture(
+        directory.path(),
+        tokio::runtime::Handle::current(),
+        &[raw],
+    )
+    .unwrap();
     let (protocol, id) = (BodyProtocol::default(), &ids[0]);
     core.body_test_translation(id, TARGET, true).unwrap();
     let blocked = protocol
@@ -241,9 +244,12 @@ async fn blocked_sender_denies_remote_images_even_when_allowed() {
 
     let raw = b"Content-Type: text/html\r\n\r\n<p>Hello there</p><img src=\"https://example.invalid/image\">";
     let directory = TempDir::new().unwrap();
-    let (core, ids) =
-        UnificaMailCore::body_test_fixture(directory.path(), tokio::runtime::Handle::current(), &[raw])
-            .unwrap();
+    let (core, ids) = UnificaMailCore::body_test_fixture(
+        directory.path(),
+        tokio::runtime::Handle::current(),
+        &[raw],
+    )
+    .unwrap();
     let db = Connection::open(directory.path().join("unificamail.sqlite3")).unwrap();
     let (protocol, id) = (BodyProtocol::default(), &ids[0]);
     db.execute(

@@ -1,8 +1,8 @@
 //! Shared calendar/task action-item reading and status persistence commands.
 
-use unificamail_core::{ActionItemStatus, AppError};
 use serde::Deserialize;
 use serde_json::Value;
+use unificamail_core::{ActionItemStatus, AppError};
 
 use crate::{EmailIdArgs, HostRpcContext, parse_args, to_json};
 

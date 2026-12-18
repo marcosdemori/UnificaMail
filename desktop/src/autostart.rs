@@ -12,9 +12,9 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use unificamail_core::{ApiResult, AppError, ErrorCode};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, WebviewWindow};
+use unificamail_core::{ApiResult, AppError, ErrorCode};
 
 use crate::commands::{authorize, parse, respond};
 
@@ -79,7 +79,8 @@ impl AutostartState {
     pub(crate) fn new(app: &AppHandle) -> Self {
         // Development and isolated test profiles must never register a debug
         // executable or touch the installed application's login entry.
-        let entry = if cfg!(debug_assertions) || std::env::var_os("UNIFICAMAIL_DATA_DIR").is_some() {
+        let entry = if cfg!(debug_assertions) || std::env::var_os("UNIFICAMAIL_DATA_DIR").is_some()
+        {
             Ok(None)
         } else {
             match NativeEntry::current(app) {

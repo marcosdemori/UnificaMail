@@ -244,7 +244,8 @@ impl Placeholder {
             || effective_height_px.is_some_and(|h| h < 28.0);
 
         if is_compact {
-            let mut classes = String::from("unificamail-blocked-image unificamail-blocked-image--compact");
+            let mut classes =
+                String::from("unificamail-blocked-image unificamail-blocked-image--compact");
             if effective_width_px.is_some_and(|w| w < 22.0)
                 || effective_height_px.is_some_and(|h| h < 22.0)
             {
@@ -728,7 +729,9 @@ mod tests {
     #[test]
     fn tiny_icons_legacy_align_and_fluid_newsletter_images_preserve_layout() {
         let tiny = placeholder_html(r#"<img width="16" height="16" alt="Info">"#);
-        assert!(tiny.contains("unificamail-blocked-image--compact unificamail-blocked-image--tiny"));
+        assert!(
+            tiny.contains("unificamail-blocked-image--compact unificamail-blocked-image--tiny")
+        );
         assert!(tiny.contains(r#"aria-label="Info""#));
         assert!(!tiny.contains("unificamail-blocked-image__alt"));
 
@@ -857,7 +860,10 @@ mod tests {
         );
         let bound = super::super::bind_resources(html, |_| None);
         assert!(bound.contains("Important text"), "{bound}");
-        assert!(bound.contains("unificamail-blocked-image--unsized"), "{bound}");
+        assert!(
+            bound.contains("unificamail-blocked-image--unsized"),
+            "{bound}"
+        );
         assert!(bound.contains("🚀 Emoji</span></span>"), "{bound}");
         assert!(!bound.contains("data-unificamail-remote"), "{bound}");
     }

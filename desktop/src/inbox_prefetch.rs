@@ -1,5 +1,5 @@
-use unificamail_core::{AccountSyncState, UnificaMailCore, SyncPhase};
 use tauri::{AppHandle, Emitter, EventTarget, Manager};
+use unificamail_core::{AccountSyncState, SyncPhase, UnificaMailCore};
 
 use crate::{state::DesktopState, window_chrome::MAIN_WINDOW};
 

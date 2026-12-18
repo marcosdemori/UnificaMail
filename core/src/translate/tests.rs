@@ -592,7 +592,9 @@ fn link_and_image_slots_stay_on_their_elements() {
             r#"<p>点击<a href="https://e.test/a" data-unificamail-link="3">此处</a>查看<img data-unificamail-cid="1" alt="logo">标志。</p>"#
         )
     );
-    assert!(out.contains(r#"data-unificamail-link="3""#) && out.contains(r#"data-unificamail-cid="1""#));
+    assert!(
+        out.contains(r#"data-unificamail-link="3""#) && out.contains(r#"data-unificamail-cid="1""#)
+    );
 }
 
 #[test]
@@ -609,7 +611,9 @@ fn reordered_and_nested_placeholders() {
     );
     assert_eq!(
         out,
-        norm(r#"<p><a href="u" data-unificamail-link="1">阅读</a>它，然后按<i>大</i><b>按钮</b>。</p>"#)
+        norm(
+            r#"<p><a href="u" data-unificamail-link="1">阅读</a>它，然后按<i>大</i><b>按钮</b>。</p>"#
+        )
     );
     // Nesting changed by the translator.
     let out = apply_all(
@@ -733,7 +737,10 @@ fn moved_top_level_nodes_survive_reordering() {
     // The break and the image are direct siblings of the text being replaced.
     let html = r#"<div>First line here<br><img data-unificamail-cid="1">Second words</div>"#;
     let out = apply_all(html, &[r#"<img id="2">第二<br id="1">第一行"#]);
-    assert_eq!(out, r#"<div><img data-unificamail-cid="1">第二<br>第一行</div>"#);
+    assert_eq!(
+        out,
+        r#"<div><img data-unificamail-cid="1">第二<br>第一行</div>"#
+    );
 }
 
 #[test]
@@ -800,8 +807,7 @@ fn hostile_translations_never_add_elements_or_attributes() {
 
 #[test]
 fn valid_translation_cannot_add_attributes_to_placeholders() {
-    let html =
-        r#"<p>Open <a href="u" data-unificamail-link="1">the page</a> <img data-unificamail-cid="2"> now</p>"#;
+    let html = r#"<p>Open <a href="u" data-unificamail-link="1">the page</a> <img data-unificamail-cid="2"> now</p>"#;
     let out = apply_all(
         html,
         &[
@@ -810,7 +816,9 @@ fn valid_translation_cannot_add_attributes_to_placeholders() {
     );
     assert_eq!(
         out,
-        norm(r#"<p>打开<a href="u" data-unificamail-link="1">页面</a><img data-unificamail-cid="2"></p>"#)
+        norm(
+            r#"<p>打开<a href="u" data-unificamail-link="1">页面</a><img data-unificamail-cid="2"></p>"#
+        )
     );
 }
 
@@ -850,8 +858,7 @@ fn empty_decorative_inline_may_be_dropped() {
 
 #[test]
 fn image_link_dropped_by_translation_leaves_the_segment() {
-    let html =
-        r#"<p>Look <a data-unificamail-link="0"><img data-unificamail-cid="x"></a> at this nice logo.</p>"#;
+    let html = r#"<p>Look <a data-unificamail-link="0"><img data-unificamail-cid="x"></a> at this nice logo.</p>"#;
     assert_eq!(apply_all(html, &["看这个标志。"]), norm(html));
     let kept = apply_all(html, &[r#"看<img id="1">这个标志。"#]);
     assert!(kept.contains("data-unificamail-link") && kept.contains("data-unificamail-cid"));
@@ -944,7 +951,8 @@ fn decode_survives_deep_nesting() {
 
 #[test]
 fn tag_encoding_writes_the_documented_tokens_and_inverts() {
-    let html = r#"<p>Tom &amp; <b>x &lt;g1&gt; 3 &gt; 2</b><br>y <img data-unificamail-cid="1"> "q"</p>"#;
+    let html =
+        r#"<p>Tom &amp; <b>x &lt;g1&gt; 3 &gt; 2</b><br>y <img data-unificamail-cid="1"> "q"</p>"#;
     for segment in extract(html, true).unwrap() {
         let tags = wire::encode_tags(segment.pieces());
         assert_eq!(
@@ -1310,7 +1318,10 @@ fn apply_bilingual_keeps_original_inserts_styled_blocks_and_skips_duplicate_imag
             TranslationComparisonStyle::Dashed,
             "unificamail-tr unificamail-tr--dashed",
         ),
-        (TranslationComparisonStyle::Tint, "unificamail-tr unificamail-tr--tint"),
+        (
+            TranslationComparisonStyle::Tint,
+            "unificamail-tr unificamail-tr--tint",
+        ),
         (
             TranslationComparisonStyle::Plain,
             "unificamail-tr unificamail-tr--plain",

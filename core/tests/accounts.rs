@@ -1,7 +1,3 @@
-use unificamail_core::{
-    secrets::{SecretStore, SecretStoreError, SecretValue},
-    *,
-};
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 use std::{
@@ -10,6 +6,10 @@ use std::{
     sync::{Arc, Mutex},
 };
 use tempfile::TempDir;
+use unificamail_core::{
+    secrets::{SecretStore, SecretStoreError, SecretValue},
+    *,
+};
 use uuid::Uuid;
 
 #[path = "accounts/ews.rs"]
@@ -164,7 +164,10 @@ fn persists_config_across_restart_without_disclosing_secrets() {
             continue;
         }
         // The empty instance lock is held open, and Windows locks are mandatory, so it cannot be read.
-        if path.file_name().is_some_and(|name| name == "unificamail.lock") {
+        if path
+            .file_name()
+            .is_some_and(|name| name == "unificamail.lock")
+        {
             continue;
         }
         let bytes = std::fs::read(path).unwrap();

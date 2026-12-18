@@ -337,7 +337,8 @@ impl UnificaMailCore {
                 .unwrap_or(true);
             if strip_pixels {
                 let remote_urls = render::remote_images(&html);
-                let report = crate::mail::tracking_pixels::strip_tracking_pixels(&html, &remote_urls);
+                let report =
+                    crate::mail::tracking_pixels::strip_tracking_pixels(&html, &remote_urls);
                 if report.removed_count > 0 {
                     html = report.stripped_html;
                 }
@@ -389,19 +390,18 @@ impl UnificaMailCore {
                 None
             };
 
-            let (tracking_pixels_removed, tracker_domains) =
-                if security.strip_tracking_pixels {
-                    if let Some(html) = sanitized_html {
-                        let remote_urls = render::remote_images(html);
-                        let report =
-                            crate::mail::tracking_pixels::strip_tracking_pixels(html, &remote_urls);
-                        (report.removed_count, report.tracker_domains)
-                    } else {
-                        (0, Vec::new())
-                    }
+            let (tracking_pixels_removed, tracker_domains) = if security.strip_tracking_pixels {
+                if let Some(html) = sanitized_html {
+                    let remote_urls = render::remote_images(html);
+                    let report =
+                        crate::mail::tracking_pixels::strip_tracking_pixels(html, &remote_urls);
+                    (report.removed_count, report.tracker_domains)
                 } else {
                     (0, Vec::new())
-                };
+                }
+            } else {
+                (0, Vec::new())
+            };
 
             Ok(crate::EmailSecurityInspection {
                 phishing,

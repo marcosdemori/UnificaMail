@@ -134,7 +134,9 @@ fn main() {
             let storage = app
                 .path()
                 .app_data_dir()
-                .map_err(|_| unificamail_core::AppError::new(unificamail_core::ErrorCode::StorageUnavailable))
+                .map_err(|_| {
+                    unificamail_core::AppError::new(unificamail_core::ErrorCode::StorageUnavailable)
+                })
                 .and_then(|dir| {
                     storage_location::storage(
                         &dir,

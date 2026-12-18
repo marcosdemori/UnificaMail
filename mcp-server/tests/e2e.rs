@@ -9,9 +9,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use common::{DEFAULT_TOOL_COUNT, Fixture};
-use unificamail_mcp_server::{
-    Discovery, MAX_CONNECTIONS, MAX_MESSAGE_BYTES, McpHandle, McpServer, McpStatus, discovery_path,
-};
 use rmcp::model::{
     CallToolRequestParams, CallToolResult, ClientCapabilities, ClientConfig, Implementation,
     JsonObject,
@@ -22,6 +19,9 @@ use rmcp::{ClientHandler, ErrorData, ServiceError, ServiceExt as _};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt as _, AsyncReadExt as _, AsyncWriteExt as _, BufReader};
 use tokio::net::UnixStream;
+use unificamail_mcp_server::{
+    Discovery, MAX_CONNECTIONS, MAX_MESSAGE_BYTES, McpHandle, McpServer, McpStatus, discovery_path,
+};
 
 fn read_discovery(fixture: &Fixture) -> Discovery {
     let bytes = std::fs::read(discovery_path(fixture.data_dir())).unwrap();
@@ -214,15 +214,23 @@ async fn tools_list_and_calls_work_end_to_end() {
     );
     assert_eq!(structured["accounts"][0]["isDefault"], true);
 
-    let search = call(&client, "unificamail_mail_search", json!({"query": "hello"}))
-        .await
-        .unwrap();
+    let search = call(
+        &client,
+        "unificamail_mail_search",
+        json!({"query": "hello"}),
+    )
+    .await
+    .unwrap();
     assert_ne!(search.is_error, Some(true));
     assert!(search.structured_content.is_some());
 
-    let recipients = call(&client, "unificamail_mail_contacts", json!({"query":"nobody"}))
-        .await
-        .unwrap();
+    let recipients = call(
+        &client,
+        "unificamail_mail_contacts",
+        json!({"query":"nobody"}),
+    )
+    .await
+    .unwrap();
     assert_ne!(recipients.is_error, Some(true));
     assert_eq!(
         recipients.structured_content.unwrap()["contacts"],
@@ -277,7 +285,10 @@ async fn default_grant_exposes_organizing_and_reports_safe_per_field_failures() 
     ] {
         assert!(!tools.iter().any(|tool| tool.name == name), "{name}");
     }
-    let flags = tools.iter().find(|t| t.name == "unificamail_mail_flags").unwrap();
+    let flags = tools
+        .iter()
+        .find(|t| t.name == "unificamail_mail_flags")
+        .unwrap();
     let flags = serde_json::to_value(flags).unwrap();
     assert_eq!(flags["annotations"]["readOnlyHint"], false);
     assert_eq!(flags["annotations"]["idempotentHint"], true);
@@ -299,7 +310,10 @@ async fn default_grant_exposes_organizing_and_reports_safe_per_field_failures() 
     assert_eq!(move_tool["annotations"]["idempotentHint"], false);
     assert_eq!(move_tool["annotations"]["openWorldHint"], true);
     assert_eq!(move_tool["_meta"]["unificamail/writesServerData"], true);
-    let read = tools.iter().find(|t| t.name == "unificamail_mail_read").unwrap();
+    let read = tools
+        .iter()
+        .find(|t| t.name == "unificamail_mail_read")
+        .unwrap();
     let read = serde_json::to_value(read).unwrap();
     assert_eq!(read["annotations"]["readOnlyHint"], true);
     assert_eq!(read["annotations"]["openWorldHint"], true);
@@ -346,9 +360,13 @@ async fn default_grant_exposes_organizing_and_reports_safe_per_field_failures() 
     .unwrap();
     assert_ne!(sync.is_error, Some(true));
     assert!(sync.structured_content.unwrap()["accepted"].is_boolean());
-    let draft = call(&client, "unificamail_show_in_app", json!({"draftId": missing}))
-        .await
-        .unwrap();
+    let draft = call(
+        &client,
+        "unificamail_show_in_app",
+        json!({"draftId": missing}),
+    )
+    .await
+    .unwrap();
     assert_eq!(draft.is_error, Some(true));
     assert!(
         serde_json::to_value(draft.content)
@@ -396,7 +414,10 @@ async fn sending_and_attachments_work_through_the_default_mcp_grant() {
     assert_eq!(send["annotations"]["destructiveHint"], true);
     assert_eq!(send["annotations"]["openWorldHint"], true);
     assert_eq!(send["_meta"]["unificamail/writesServerData"], true);
-    assert_eq!(send["_meta"]["unificamail/requiredActions"], json!(["mail:send"]));
+    assert_eq!(
+        send["_meta"]["unificamail/requiredActions"],
+        json!(["mail:send"])
+    );
 
     let accounts = call(&client, "unificamail_accounts_list", json!({}))
         .await
@@ -420,9 +441,13 @@ async fn sending_and_attachments_work_through_the_default_mcp_grant() {
     assert_eq!(created["accountId"], account["id"]);
     assert_eq!(created["senderEmailAddress"], account["emailAddress"]);
     let draft_id = created["draftId"].clone();
-    let read = call(&client, "unificamail_draft_read", json!({"draftId": draft_id}))
-        .await
-        .unwrap();
+    let read = call(
+        &client,
+        "unificamail_draft_read",
+        json!({"draftId": draft_id}),
+    )
+    .await
+    .unwrap();
     assert_ne!(read.is_error, Some(true), "{:?}", read.content);
     let read = read.structured_content.unwrap();
     assert_eq!(read["senderEmailAddress"], account["emailAddress"]);
@@ -450,11 +475,15 @@ async fn sending_and_attachments_work_through_the_default_mcp_grant() {
     assert_eq!(added["attachment"]["name"], "attachment.txt");
     assert_eq!(added["attachment"]["origin"], "mcp");
     assert!(!added.to_string().contains(path.to_str().unwrap()));
-    let read = call(&client, "unificamail_draft_read", json!({"draftId": draft_id}))
-        .await
-        .unwrap()
-        .structured_content
-        .unwrap();
+    let read = call(
+        &client,
+        "unificamail_draft_read",
+        json!({"draftId": draft_id}),
+    )
+    .await
+    .unwrap()
+    .structured_content
+    .unwrap();
     assert_eq!(read["attachments"][0]["id"], added["attachment"]["id"]);
     let removed = call(
         &client,
@@ -479,7 +508,9 @@ async fn sending_and_attachments_work_through_the_default_mcp_grant() {
     assert_eq!(queued["state"], "queued");
     assert_eq!(queued["senderEmailAddress"], account["emailAddress"]);
     let outbox_id = queued["id"].clone();
-    let replay = call(&client, "unificamail_outbox_send", input).await.unwrap();
+    let replay = call(&client, "unificamail_outbox_send", input)
+        .await
+        .unwrap();
     let replay = replay.structured_content.unwrap();
     assert_eq!(replay["id"], outbox_id);
     assert_eq!(replay["senderEmailAddress"], account["emailAddress"]);
@@ -511,11 +542,15 @@ async fn sending_and_attachments_work_through_the_default_mcp_grant() {
         list["items"][0]["senderEmailAddress"],
         account["emailAddress"]
     );
-    let item = call(&client, "unificamail_outbox_read", json!({"outboxId": outbox_id}))
-        .await
-        .unwrap()
-        .structured_content
-        .unwrap();
+    let item = call(
+        &client,
+        "unificamail_outbox_read",
+        json!({"outboxId": outbox_id}),
+    )
+    .await
+    .unwrap()
+    .structured_content
+    .unwrap();
     // A single task now comes back under `item`.
     let item = &item["item"];
     assert_eq!(item["state"], "queued");
@@ -545,11 +580,15 @@ async fn sending_and_attachments_work_through_the_default_mcp_grant() {
     .unwrap();
     assert_ne!(canceled.is_error, Some(true));
     assert_eq!(canceled.structured_content.unwrap()["state"], "canceled");
-    let draft = call(&client, "unificamail_draft_read", json!({"draftId": draft_id}))
-        .await
-        .unwrap()
-        .structured_content
-        .unwrap();
+    let draft = call(
+        &client,
+        "unificamail_draft_read",
+        json!({"draftId": draft_id}),
+    )
+    .await
+    .unwrap()
+    .structured_content
+    .unwrap();
     assert_eq!(draft["locked"], false);
     assert_eq!(draft["attachments"], json!([]));
 
@@ -571,7 +610,9 @@ async fn invalid_input_and_unknown_tools_are_tool_errors_but_unprefixed_is_a_pro
     let text = serde_json::to_value(&invalid.content).unwrap().to_string();
     assert!(text.contains("invalidInput"), "{text}");
 
-    let unknown = call(&client, "unificamail_nonexistent", json!({})).await.unwrap();
+    let unknown = call(&client, "unificamail_nonexistent", json!({}))
+        .await
+        .unwrap();
     assert_eq!(unknown.is_error, Some(true));
     assert!(unknown.structured_content.is_none());
     let text = serde_json::to_value(&unknown.content).unwrap().to_string();
@@ -780,7 +821,10 @@ async fn second_server_on_the_same_data_dir_reports_endpoint_in_use() {
     let fixture = Fixture::new().await;
     let first = McpServer::start(fixture.config()).await.unwrap();
     let error = McpServer::start(fixture.config()).await.err().unwrap();
-    assert_eq!(error.code, unificamail_mcp_server::McpFailureCode::EndpointInUse);
+    assert_eq!(
+        error.code,
+        unificamail_mcp_server::McpFailureCode::EndpointInUse
+    );
     // The failed start must not have touched the first server's files.
     let client = connect(&read_discovery(&fixture), "still-alive").await;
     assert_eq!(
@@ -1019,7 +1063,11 @@ async fn trash_tool_requires_explicit_allow_trash_and_updates_live() {
     let client = connect(&read_discovery(&fixture), "trash-client").await;
 
     let initial_tools = client.peer().list_all_tools().await.unwrap();
-    assert!(!initial_tools.iter().any(|t| t.name == "unificamail_mail_trash"));
+    assert!(
+        !initial_tools
+            .iter()
+            .any(|t| t.name == "unificamail_mail_trash")
+    );
 
     let denied = call(
         &client,
@@ -1059,7 +1107,11 @@ async fn trash_tool_requires_explicit_allow_trash_and_updates_live() {
 
     handle.set_allow_trash(false).await;
     let revoked_tools = client.peer().list_all_tools().await.unwrap();
-    assert!(!revoked_tools.iter().any(|t| t.name == "unificamail_mail_trash"));
+    assert!(
+        !revoked_tools
+            .iter()
+            .any(|t| t.name == "unificamail_mail_trash")
+    );
     let denied_again = call(
         &client,
         "unificamail_mail_trash",

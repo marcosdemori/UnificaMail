@@ -52,13 +52,13 @@ type CodeActionHandler = Arc<dyn Fn(CodeAction) + Send + Sync>;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
+use serde::Serialize;
+use tauri::{AppHandle, Manager, Runtime};
+use tauri_plugin_notification::NotificationExt;
 use unificamail_core::{
     NewMail, NotificationSettings, NotificationSound, OutboxChanged, OutboxState, SnoozeDue,
     SupportedLocale,
 };
-use serde::Serialize;
-use tauri::{AppHandle, Manager, Runtime};
-use tauri_plugin_notification::NotificationExt;
 
 use crate::window_chrome::{self, MAIN_WINDOW};
 
@@ -713,7 +713,10 @@ mod tests {
         let settings = NotificationSettings::default();
         let one = plan(&mail(1, &["e1"]), &settings, false).unwrap();
         assert_eq!(one.email_id.as_deref(), Some("e1"));
-        assert_eq!((one.title.as_str(), one.body.as_str()), ("Lin", "Relatório"));
+        assert_eq!(
+            (one.title.as_str(), one.body.as_str()),
+            ("Lin", "Relatório")
+        );
         let many = plan(&mail(4, &["e1", "e2", "e3"]), &settings, false).unwrap();
         assert_eq!(many.email_id, None);
         assert_eq!(many.account_id, "a1");
@@ -783,10 +786,14 @@ mod tests {
         for (state, title) in [
             (OutboxState::Accepted, "Enviado"),
             (OutboxState::Failed, "Falha no envio"),
-            (OutboxState::Unknown, "Pode ter sido enviado; confirmação necessária"),
+            (
+                OutboxState::Unknown,
+                "Pode ter sido enviado; confirmação necessária",
+            ),
         ] {
             assert!(announces_send_result(state));
-            let shown = plan_send_result(&change(state), Some("Relatório"), &settings, false).unwrap();
+            let shown =
+                plan_send_result(&change(state), Some("Relatório"), &settings, false).unwrap();
             assert_eq!(shown.title, title);
             assert_eq!(shown.body, "Relatório");
             assert_eq!(shown.outbox_id.as_deref(), Some("o1"));
@@ -821,7 +828,8 @@ mod tests {
             show_preview: false,
             ..NotificationSettings::default()
         };
-        let hidden = plan_send_result(&failed, Some("Assunto confidencial"), &private, false).unwrap();
+        let hidden =
+            plan_send_result(&failed, Some("Assunto confidencial"), &private, false).unwrap();
         assert_eq!(hidden.body, "");
         assert!(!format!("{hidden:?}").contains("Assunto confidencial"));
         let blank = plan_send_result(&failed, Some("  "), &settings, false).unwrap();

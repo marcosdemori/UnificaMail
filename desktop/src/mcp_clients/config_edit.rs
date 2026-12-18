@@ -639,7 +639,10 @@ mod tests {
         assert!(out.contains("<<: *defaults"));
         assert!(out.contains("timeout: 120"));
         let parsed = yaml_entry(&out).unwrap().unwrap();
-        assert_eq!(parsed["command"], "C:\\Program Files\\UnificaMail\\unificamail-mcp.exe");
+        assert_eq!(
+            parsed["command"],
+            "C:\\Program Files\\UnificaMail\\unificamail-mcp.exe"
+        );
         assert_eq!(parsed["args"][1], "/数据/data");
         let removed = edit_yaml(&out, None).unwrap();
         assert!(removed.contains("other:\n    command: other\n"));

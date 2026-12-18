@@ -1,10 +1,10 @@
 //! Shared host-agnostic E2EE configuration sync RPC commands.
 
+use serde_json::Value;
 use unificamail_core::{
     AppError, E2eeChangePassphraseRequest, E2eeConnectionTestInput, E2eeRecoveryKeyRequest,
     E2eeResetPassphraseRequest, E2eeSetupOrUnlockRequest, E2eeSyncConfigInput,
 };
-use serde_json::Value;
 
 use crate::{EmptyArgs, HostRpcContext, WriteArgs, parse_args, to_json};
 

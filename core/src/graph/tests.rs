@@ -525,7 +525,7 @@ fn mock_graph_registration(base_url: &Url) -> ProviderRegistration {
     ProviderRegistration {
         id: "microsoft-personal".into(),
         client_id: "6e619e86-8847-4af9-87ca-2f172173f492".into(),
-            client_secret: None,
+        client_secret: None,
         registration_id: "microsoft-personal-graph-v1".into(),
         mail_policy: MailEndpointPolicy::Graph {
             graph_base_url: base_url.clone(),

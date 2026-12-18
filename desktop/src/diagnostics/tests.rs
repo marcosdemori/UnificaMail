@@ -1,7 +1,7 @@
 use std::fs;
 
-use unificamail_core::diagnostics::{DiagnosticBackend, DiagnosticContext};
 use serde_json::{Value, json};
+use unificamail_core::diagnostics::{DiagnosticBackend, DiagnosticContext};
 
 use super::*;
 

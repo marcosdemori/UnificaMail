@@ -1,8 +1,8 @@
 //! Outbox queue, send, retry, cancel, and local Sent copy commands.
 
-use unificamail_core::{AppError, QueueSendRequest, ResolveUnknownRequest, UnknownResolution};
 use serde::Deserialize;
 use serde_json::Value;
+use unificamail_core::{AppError, QueueSendRequest, ResolveUnknownRequest, UnknownResolution};
 
 use crate::{
     EmailIdArgs, HostRpcContext, IdArgs, RpcScope, local_copy_outbox_id, parse_args, to_json,

@@ -1,8 +1,8 @@
 //! Folder listing, unified local/remote folder management, and local import undo commands.
 
-use unificamail_core::{AppError, DeleteFolderStrategy, FolderPreferencePatch, FolderRole};
 use serde::Deserialize;
 use serde_json::Value;
+use unificamail_core::{AppError, DeleteFolderStrategy, FolderPreferencePatch, FolderRole};
 
 use crate::{AccountIdArgs, BatchIdArgs, HostRpcContext, parse_args, to_json};
 

@@ -19,11 +19,11 @@ use http::Request;
 use http::StatusCode;
 use http::header;
 use http_body_util::BodyExt;
-use unificamail_server::config::ServerConfig;
-use unificamail_server::state::AppState;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tower::ServiceExt;
+use unificamail_server::config::ServerConfig;
+use unificamail_server::state::AppState;
 use uuid::Uuid;
 
 const PUBLIC_ORIGIN: &str = "http://127.0.0.1:8080";
@@ -583,8 +583,10 @@ async fn oidc_callback_only_clears_tx_cookie_when_bound_state_is_consumed() {
             .iter()
             .any(|v| {
                 v.to_str().is_ok_and(|raw| {
-                    raw.starts_with(&format!("{}=", unificamail_server::auth::OIDC_TX_COOKIE_NAME))
-                        && raw.contains("Max-Age=0")
+                    raw.starts_with(&format!(
+                        "{}=",
+                        unificamail_server::auth::OIDC_TX_COOKIE_NAME
+                    )) && raw.contains("Max-Age=0")
                 })
             })
     };

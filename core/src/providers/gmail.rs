@@ -21,12 +21,7 @@ use url::Url;
 
 const GMAIL_IMAP_HOST: &str = "imap.gmail.com";
 const GMAIL_SMTP_HOST: &str = "smtp.gmail.com";
-const GMAIL_SCOPES: [&str; 4] = [
-    "openid",
-    "email",
-    "profile",
-    "https://mail.google.com/",
-];
+const GMAIL_SCOPES: [&str; 4] = ["openid", "email", "profile", "https://mail.google.com/"];
 
 pub(super) struct GmailCompatibility;
 
@@ -108,10 +103,8 @@ impl GmailOAuthProvider {
                         login: MailLoginPolicy::Mailbox,
                     },
                 },
-                authorization_endpoint: Url::parse(
-                    "https://accounts.google.com/o/oauth2/v2/auth",
-                )
-                .expect("static Google authorize endpoint"),
+                authorization_endpoint: Url::parse("https://accounts.google.com/o/oauth2/v2/auth")
+                    .expect("static Google authorize endpoint"),
                 token_endpoint: Url::parse("https://oauth2.googleapis.com/token")
                     .expect("static Google token endpoint"),
                 device_authorization_endpoint: None,
@@ -190,10 +183,13 @@ impl OAuthProvider for GmailOAuthProvider {
     }
 }
 
-static GMAIL_OAUTH: LazyLock<Option<GmailOAuthProvider>> = LazyLock::new(GmailOAuthProvider::from_env);
+static GMAIL_OAUTH: LazyLock<Option<GmailOAuthProvider>> =
+    LazyLock::new(GmailOAuthProvider::from_env);
 
 pub(crate) fn oauth_provider() -> Option<&'static dyn OAuthProvider> {
-    GMAIL_OAUTH.as_ref().map(|p| p as &'static dyn OAuthProvider)
+    GMAIL_OAUTH
+        .as_ref()
+        .map(|p| p as &'static dyn OAuthProvider)
 }
 
 #[cfg(test)]

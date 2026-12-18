@@ -469,7 +469,10 @@ mod tests {
 
     #[test]
     fn one_message_names_its_sender_and_subject() {
-        let one = mail(1, vec![message("e", Some("Lin"), "lin@x.io", " Relatório ")]);
+        let one = mail(
+            1,
+            vec![message("e", Some("Lin"), "lin@x.io", " Relatório ")],
+        );
         assert_eq!(one.summary(), ("Lin".into(), "Relatório".into()));
         let bare = mail(1, vec![message("e", Some(" "), "lin@x.io", "")]);
         assert_eq!(bare.summary(), ("lin@x.io".into(), "(Sem assunto)".into()));
@@ -528,8 +531,14 @@ mod tests {
         assert!(hidden.messages.is_empty());
         // Nothing about the sender or subject is left in what goes out.
         let text = serde_json::to_string(&hidden).unwrap();
-        assert!(!text.contains("Lin") && !text.contains("Relatório"), "{text}");
-        assert_eq!(hidden.summary(), ("Trabalho".into(), "1 nova mensagem".into()));
+        assert!(
+            !text.contains("Lin") && !text.contains("Relatório"),
+            "{text}"
+        );
+        assert_eq!(
+            hidden.summary(),
+            ("Trabalho".into(), "1 nova mensagem".into())
+        );
     }
 
     #[test]
@@ -571,7 +580,10 @@ mod tests {
         let private_kept = mixed.for_delivery(&private_muted).unwrap();
         assert_eq!(private_kept.count, 1);
         assert!(private_kept.messages.is_empty());
-        assert_eq!(private_kept.summary(), ("Trabalho".into(), "1 nova mensagem".into()));
+        assert_eq!(
+            private_kept.summary(),
+            ("Trabalho".into(), "1 nova mensagem".into())
+        );
     }
 
     #[test]

@@ -18,7 +18,10 @@ impl UnificaMailCore {
         self.read_accounts()?.upsert_follow_up(request)
     }
 
-    pub fn list_follow_ups(&self, query: &ListFollowUpsQuery) -> Result<Vec<FollowUpItem>, AppError> {
+    pub fn list_follow_ups(
+        &self,
+        query: &ListFollowUpsQuery,
+    ) -> Result<Vec<FollowUpItem>, AppError> {
         self.read_accounts()?.list_follow_ups(query)
     }
 
@@ -122,7 +125,8 @@ impl UnificaMailCore {
         &self,
         tracked_message_id: &str,
     ) -> Result<Vec<TrackingEventRecord>, AppError> {
-        self.read_accounts()?.list_tracking_events(tracked_message_id)
+        self.read_accounts()?
+            .list_tracking_events(tracked_message_id)
     }
 
     pub fn upsert_calendar_event(

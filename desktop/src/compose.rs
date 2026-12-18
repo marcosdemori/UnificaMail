@@ -10,11 +10,13 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use unificamail_core::{AccountRemoval, ApiResult, AppError, DraftChanged, ErrorCode, OutboxChanged};
 use serde::{Deserialize, Serialize};
 use tauri::{
     AppHandle, Emitter, EventTarget, Manager, State, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, WindowEvent,
+};
+use unificamail_core::{
+    AccountRemoval, ApiResult, AppError, DraftChanged, ErrorCode, OutboxChanged,
 };
 
 use crate::commands::{authorize, parse, respond};

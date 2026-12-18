@@ -2086,7 +2086,8 @@ mod tests {
 
         // CLI reset revokes existing sessions and rotates credentials.
         let (new_pw, new_secret, _, _) =
-            AuthStore::reset_local_admin_cli(dir.path(), "admin@example.test", "UnificaMail").unwrap();
+            AuthStore::reset_local_admin_cli(dir.path(), "admin@example.test", "UnificaMail")
+                .unwrap();
         assert!(
             store
                 .validate_session(&session3.cookie_value)

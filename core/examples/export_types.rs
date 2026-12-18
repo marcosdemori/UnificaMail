@@ -1,6 +1,6 @@
 //! Print the public TypeScript contract. The caller decides the output path.
-use unificamail_core::*;
 use ts_rs::TS;
+use unificamail_core::*;
 
 fn main() {
     println!(

@@ -4,7 +4,6 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use unificamail_core::tools::Tools;
 use rmcp::RoleServer;
 use rmcp::ServiceExt as _;
 use rmcp::service::Peer;
@@ -12,6 +11,7 @@ use rmcp::transport::async_rw::AsyncRwTransport;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::watch;
 use tokio::task::{JoinHandle, JoinSet};
+use unificamail_core::tools::Tools;
 
 use crate::discovery::{self, DISCOVERY_VERSION, Discovery};
 use crate::handler::UnificaMailMcp;

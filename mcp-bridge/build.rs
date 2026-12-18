@@ -13,8 +13,8 @@ fn main() {
 /// The resource compiler ships with the Windows SDK, as for the app itself.
 #[cfg(windows)]
 fn embed_windows_resources() {
-    let icon =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../desktop/icons/mcp/unificamail-mcp.ico");
+    let icon = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../desktop/icons/mcp/unificamail-mcp.ico");
     let mut resource = tauri_winres::WindowsResource::new();
     resource
         .set_icon(icon.to_str().expect("UTF-8 icon path"))

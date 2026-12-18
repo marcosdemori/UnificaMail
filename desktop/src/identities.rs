@@ -1,7 +1,7 @@
 //! Desktop IPC commands for an account's sending addresses (aliases),
 //! docs/architecture/identities.md.
-use unificamail_core::SenderIdentity;
 use tauri::{AppHandle, Emitter, EventTarget, Manager};
+use unificamail_core::SenderIdentity;
 
 use crate::rpc_bridge::desktop_rpc_commands;
 use crate::window_access::{WindowKind, url_allowed};

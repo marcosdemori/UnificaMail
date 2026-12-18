@@ -629,15 +629,18 @@ fn diagnostic_and_protocol_futures_stay_small_on_the_stack() {
         future_size::<(&'static UnificaMailCore, VerifyAccountConnection), _>(|(c, r)| {
             c.verify_account_connection(r)
         });
-    let verify_draft = future_size::<(&'static UnificaMailCore, VerifyDraftConnection), _>(|(c, r)| {
-        c.verify_draft_connection(r)
-    });
-    let verify_alias = future_size::<(&'static UnificaMailCore, VerifyIdentitySmtp), _>(|(c, r)| {
-        c.verify_identity_smtp(r)
-    });
-    let verify_code = future_size::<(&'static UnificaMailCore, String, bool), _>(|(c, id, allow)| {
-        c.verification_code_status(id, allow)
-    });
+    let verify_draft =
+        future_size::<(&'static UnificaMailCore, VerifyDraftConnection), _>(|(c, r)| {
+            c.verify_draft_connection(r)
+        });
+    let verify_alias =
+        future_size::<(&'static UnificaMailCore, VerifyIdentitySmtp), _>(|(c, r)| {
+            c.verify_identity_smtp(r)
+        });
+    let verify_code =
+        future_size::<(&'static UnificaMailCore, String, bool), _>(|(c, id, allow)| {
+            c.verification_code_status(id, allow)
+        });
     let discover_ews =
         future_size::<(&'static UnificaMailCore, crate::DiscoverEwsSettings), _>(|(c, r)| {
             c.discover_ews_settings(r)
