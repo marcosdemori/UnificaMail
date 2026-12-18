@@ -8,7 +8,9 @@ use tempfile::TempDir;
 
 use super::*;
 use crate::tools::{AccountScope, Grant, RequestContext};
-use crate::{Caller, CoreEvent, CreateDraftRequest, MailAddress, UnificaMailCore, QueueSendRequest};
+use crate::{
+    Caller, CoreEvent, CreateDraftRequest, MailAddress, QueueSendRequest, UnificaMailCore,
+};
 
 struct Fixture {
     directory: TempDir,

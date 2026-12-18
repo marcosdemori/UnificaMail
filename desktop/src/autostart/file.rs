@@ -291,7 +291,8 @@ mod tests {
 
     #[test]
     fn xdg_external_disabling_and_configuration_directories_are_respected() {
-        let bytes = b"[Desktop Entry]\nType=Application\nExec=\"/opt/Mail X\" --unificamail-autostart\n";
+        let bytes =
+            b"[Desktop Entry]\nType=Application\nExec=\"/opt/Mail X\" --unificamail-autostart\n";
         for extra in [
             "Hidden=true",
             "X-GNOME-Autostart-enabled=false",

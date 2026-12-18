@@ -1,12 +1,12 @@
 //! Desktop IPC commands for email templates (sending.md section 17.10).
 //! Template editor images are staged with the signature image commands.
+use serde::Deserialize;
+use tauri::ipc::Response;
+use tauri::{AppHandle, Emitter, EventTarget, Manager, State, WebviewWindow};
 use unificamail_core::{
     ApiResult, AppError, ErrorCode, MAX_TEMPLATE_ATTACHMENT_BYTES, MAX_TEMPLATE_ATTACHMENTS,
     StagedTemplateAttachment, TemplatesState,
 };
-use serde::Deserialize;
-use tauri::ipc::Response;
-use tauri::{AppHandle, Emitter, EventTarget, Manager, State, WebviewWindow};
 
 use crate::commands::{authorize, parse, respond};
 use crate::rpc_bridge::desktop_rpc_commands;

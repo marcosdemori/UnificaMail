@@ -42,7 +42,7 @@ use std::{
 };
 
 use crate::{
-    AppError, CoreEvent, ErrorCode, MailOverviewQuery, UnificaMailCore, SupportedLocale,
+    AppError, CoreEvent, ErrorCode, MailOverviewQuery, SupportedLocale, UnificaMailCore,
     accounts::AccountService,
     ai::AiModelTarget,
     app::AiService,

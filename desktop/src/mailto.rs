@@ -9,8 +9,8 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
-use unificamail_core::{ComposeOpenMode, CreateDraftRequest, parse_mailto_url};
 use tauri::{AppHandle, Manager};
+use unificamail_core::{ComposeOpenMode, CreateDraftRequest, parse_mailto_url};
 
 use crate::state::DesktopState;
 use crate::window_access::parse_draft_id;

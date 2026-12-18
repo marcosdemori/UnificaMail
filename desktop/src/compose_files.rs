@@ -9,12 +9,14 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use unificamail_core::InlineImage;
-use unificamail_core::{AddAttachmentRequest, ApiResult, AppError, Draft, ErrorCode, UnificaMailCore};
 use serde::{Deserialize, Serialize};
 use tauri::http::HeaderMap;
 use tauri::ipc::{InvokeBody, Response};
 use tauri::{AppHandle, DragDropEvent, Emitter, EventTarget, Manager, State, WebviewWindow};
+use unificamail_core::InlineImage;
+use unificamail_core::{
+    AddAttachmentRequest, ApiResult, AppError, Draft, ErrorCode, UnificaMailCore,
+};
 
 use crate::commands::{authorize, parse, respond};
 use crate::rpc_bridge::desktop_rpc_commands;
@@ -662,7 +664,8 @@ mod tests {
     use super::*;
 
     fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("unificamail-drop-{name}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("unificamail-drop-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -778,10 +781,11 @@ mod tests {
             &[b"Subject: hi\r\n\r\nhi\r\n"],
         )
         .unwrap();
-        let account: String = rusqlite::Connection::open(directory.path().join("unificamail.sqlite3"))
-            .unwrap()
-            .query_row("SELECT id FROM accounts", [], |row| row.get(0))
-            .unwrap();
+        let account: String =
+            rusqlite::Connection::open(directory.path().join("unificamail.sqlite3"))
+                .unwrap()
+                .query_row("SELECT id FROM accounts", [], |row| row.get(0))
+                .unwrap();
         let draft = core
             .draft_create(
                 serde_json::from_value(serde_json::json!({

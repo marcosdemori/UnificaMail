@@ -975,7 +975,12 @@ pub(crate) mod tests {
         let first = [
             record("INBOX", None, FolderRole::Inbox, 3),
             record("Projects", None, FolderRole::Other, 0),
-            record("Projects/UnificaMail", Some("Projects"), FolderRole::Other, 1),
+            record(
+                "Projects/UnificaMail",
+                Some("Projects"),
+                FolderRole::Other,
+                1,
+            ),
         ];
         assert!(service.store_folders(&account.id, &source, &first).unwrap());
         let folders = service.mail_folders(&account.id).unwrap();

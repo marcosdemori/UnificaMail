@@ -966,7 +966,12 @@ async fn keys_are_trimmed_validated_listed_and_never_returned() {
         );
         assert!(!format!("{error:?}").contains("kkkk"));
     }
-    assert!(f.secrets.get("unificamail/translation/deepl").unwrap().is_none());
+    assert!(
+        f.secrets
+            .get("unificamail/translation/deepl")
+            .unwrap()
+            .is_none()
+    );
     f.core
         .set_translation_key(
             TranslationProviderId::Deepl,
@@ -1032,7 +1037,12 @@ async fn the_proxy_password_is_validated_stored_and_never_returned() {
             .unwrap()
             .configured
     );
-    assert!(f.secrets.get("unificamail/translation/deepl").unwrap().is_none());
+    assert!(
+        f.secrets
+            .get("unificamail/translation/deepl")
+            .unwrap()
+            .is_none()
+    );
     let shown = format!("{state:?}{}", serde_json::to_string(&state).unwrap());
     assert!(!shown.contains("p@ss"));
     assert_eq!(
@@ -1161,7 +1171,10 @@ async fn a_locked_store_with_a_username_fails_without_calling_the_service() {
         name: "unificamail/translation/proxy-password",
     });
     store
-        .set("unificamail/translation/deepl", &SecretValue::new(KEY.into()))
+        .set(
+            "unificamail/translation/deepl",
+            &SecretValue::new(KEY.into()),
+        )
         .unwrap();
     let raw = mail("<p>Hello</p>");
     let (core, ids) = UnificaMailCore::body_test_fixture_with_secrets(
@@ -1253,7 +1266,7 @@ async fn the_test_translation_needs_a_key_not_consent_and_is_short() {
     let result = f.core.test_translation(s.clone(), None).await.unwrap();
     assert_eq!(result.translated.chars().count(), 200);
     assert!(
-        result.translated.starts_with("zh-Hans<x"),
+        result.translated.starts_with("pt<x"),
         "{}",
         result.translated
     );

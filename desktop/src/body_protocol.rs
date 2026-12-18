@@ -9,22 +9,22 @@ use std::{
     time::Instant,
 };
 
+use serde::{Deserialize, Serialize};
+use tauri::{
+    Url,
+    http::{Method, Request, Response, StatusCode},
+};
 #[cfg(test)]
 use unificamail_core::mail::DARK_BODY_CSS as DARK_CSS;
 use unificamail_core::{
-    AppError, AppearanceSettings, DetectedActionItem, ErrorCode, LOCAL_SENT_PREFIX, UnificaMailCore,
-    TranslationComparisonStyle,
+    AppError, AppearanceSettings, DetectedActionItem, ErrorCode, LOCAL_SENT_PREFIX,
+    TranslationComparisonStyle, UnificaMailCore,
     mail::{
         BODY_TOKEN_LIFETIME, BodySource, action_detect, prune_body_tokens,
         render::{self, ResourceBinding},
         render_body_css,
     },
     translate,
-};
-use serde::{Deserialize, Serialize};
-use tauri::{
-    Url,
-    http::{Method, Request, Response, StatusCode},
 };
 use uuid::Uuid;
 
@@ -54,38 +54,42 @@ pub(crate) fn register(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<ta
     use tauri::{Emitter, EventTarget, Manager};
     builder
         .manage(Arc::new(BodyProtocol::default()))
-        .register_asynchronous_uri_scheme_protocol("unificamail-body", |context, request, responder| {
-            let app = context.app_handle().clone();
-            let label = context.webview_label().to_owned();
-            let protocol = app.state::<Arc<BodyProtocol>>().inner().clone();
-            let origin = FRAME_ANCESTORS;
-            let reply_app = app.clone();
-            tauri::async_runtime::spawn(async move {
-                // The work runs as its own task so that a panic in it still
-                // answers the frame: an unanswered request leaves a blank
-                // body, a 404 lets the reader retry and then explain.
-                let work = tauri::async_runtime::spawn(async move {
-                    let mut core = (label == "main")
-                        .then(|| app.try_state::<crate::state::DesktopState>())
-                        .flatten()
-                        .and_then(|state| state.core().ok());
-                    if matches!(
-                        parse_route(&request.uri().to_string()),
-                        Some((Route::Document { .. }, _))
-                    ) && let Some(state) = app.try_state::<crate::state::DesktopState>()
-                        && let Ok(snapshot) = state.settings(|store| store.get()).await
-                    {
-                        protocol.set_appearance(snapshot.settings.appearance);
-                        protocol.set_locale(snapshot.effective_locale);
-                        protocol
-                            .set_detect_action_items(snapshot.settings.mail.detect_action_items);
-                    }
-                    if matches!(
-                        parse_route(&request.uri().to_string()),
-                        Some((Route::Remote { .. }, _))
-                    ) {
-                        let allowed =
-                            if let Some(state) = app.try_state::<crate::state::DesktopState>() {
+        .register_asynchronous_uri_scheme_protocol(
+            "unificamail-body",
+            |context, request, responder| {
+                let app = context.app_handle().clone();
+                let label = context.webview_label().to_owned();
+                let protocol = app.state::<Arc<BodyProtocol>>().inner().clone();
+                let origin = FRAME_ANCESTORS;
+                let reply_app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    // The work runs as its own task so that a panic in it still
+                    // answers the frame: an unanswered request leaves a blank
+                    // body, a 404 lets the reader retry and then explain.
+                    let work = tauri::async_runtime::spawn(async move {
+                        let mut core = (label == "main")
+                            .then(|| app.try_state::<crate::state::DesktopState>())
+                            .flatten()
+                            .and_then(|state| state.core().ok());
+                        if matches!(
+                            parse_route(&request.uri().to_string()),
+                            Some((Route::Document { .. }, _))
+                        ) && let Some(state) = app.try_state::<crate::state::DesktopState>()
+                            && let Ok(snapshot) = state.settings(|store| store.get()).await
+                        {
+                            protocol.set_appearance(snapshot.settings.appearance);
+                            protocol.set_locale(snapshot.effective_locale);
+                            protocol.set_detect_action_items(
+                                snapshot.settings.mail.detect_action_items,
+                            );
+                        }
+                        if matches!(
+                            parse_route(&request.uri().to_string()),
+                            Some((Route::Remote { .. }, _))
+                        ) {
+                            let allowed = if let Some(state) =
+                                app.try_state::<crate::state::DesktopState>()
+                            {
                                 state
                                     .settings(|store| store.get())
                                     .await
@@ -98,35 +102,39 @@ pub(crate) fn register(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<ta
                             } else {
                                 false
                             };
-                        if !allowed {
-                            core = None;
+                            if !allowed {
+                                core = None;
+                            }
+                        }
+                        match core {
+                            Some(core) => protocol.serve(&core, request, origin).await,
+                            None => (not_found(origin), None),
+                        }
+                    });
+                    let (reply, event) = work.await.unwrap_or_else(|_| (not_found(origin), None));
+                    let app = reply_app;
+                    if let Some(event) = event {
+                        match event {
+                            ProtocolEvent::Link(link) => {
+                                let _ = app.emit_to(
+                                    EventTarget::webview_window("main"),
+                                    LINK_EVENT,
+                                    link,
+                                );
+                            }
+                            ProtocolEvent::Action(action) => {
+                                let _ = app.emit_to(
+                                    EventTarget::webview_window("main"),
+                                    ACTION_ITEM_EVENT,
+                                    action,
+                                );
+                            }
                         }
                     }
-                    match core {
-                        Some(core) => protocol.serve(&core, request, origin).await,
-                        None => (not_found(origin), None),
-                    }
+                    responder.respond(reply);
                 });
-                let (reply, event) = work.await.unwrap_or_else(|_| (not_found(origin), None));
-                let app = reply_app;
-                if let Some(event) = event {
-                    match event {
-                        ProtocolEvent::Link(link) => {
-                            let _ =
-                                app.emit_to(EventTarget::webview_window("main"), LINK_EVENT, link);
-                        }
-                        ProtocolEvent::Action(action) => {
-                            let _ = app.emit_to(
-                                EventTarget::webview_window("main"),
-                                ACTION_ITEM_EVENT,
-                                action,
-                            );
-                        }
-                    }
-                }
-                responder.respond(reply);
-            });
-        })
+            },
+        )
 }
 
 /// Cancel before WebKit commits a custom-scheme subframe navigation. WebView2
@@ -402,7 +410,8 @@ fn parse_route(value: &str) -> Option<(Route, String)> {
     let url = Url::parse(value).ok()?;
     if !matches!(
         (url.scheme(), url.host_str(), url.port()),
-        ("unificamail-body", Some("localhost"), None) | ("http", Some("unificamail-body.localhost"), None)
+        ("unificamail-body", Some("localhost"), None)
+            | ("http", Some("unificamail-body.localhost"), None)
     ) {
         return None;
     }
@@ -712,7 +721,11 @@ impl BodyProtocol {
         }
     }
 
-    fn permits_remote_request(&self, value: &str, policy: unificamail_core::RemoteImagePolicy) -> bool {
+    fn permits_remote_request(
+        &self,
+        value: &str,
+        policy: unificamail_core::RemoteImagePolicy,
+    ) -> bool {
         let Some((Route::Remote { id, token, .. }, _)) = parse_route(value) else {
             return false;
         };

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { t } from '@/i18n'
 import { Button } from '@/components/ui/button'
 
-export type GrammarSuggestion = {
+type GrammarSuggestion = {
   original: string
   replacement: string
   reason: string
@@ -20,7 +20,7 @@ const LOCAL_GRAMMAR_RULES: { pattern: RegExp; replacement: string; reason: strin
   { pattern: / {2,}/g, replacement: ' ', reason: 'Espaços duplicados' },
 ]
 
-export function checkLocalGrammar(text: string): GrammarSuggestion[] {
+function checkLocalGrammar(text: string): GrammarSuggestion[] {
   const suggestions: GrammarSuggestion[] = []
   for (const rule of LOCAL_GRAMMAR_RULES) {
     const matches = text.match(rule.pattern)

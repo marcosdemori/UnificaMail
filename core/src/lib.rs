@@ -56,15 +56,16 @@ pub use app::{
     ConnectionVerificationCode, ConnectionVerificationStage, ConnectionVerificationStatus,
     CreateOAuthAccount, DayActivity, DraftBodyBinding, DraftConnectionVerification,
     EmailFlagResult, FlagBatchItem, FlagBatchItemOutcome, FlagBatchOutcome, FlagChange,
-    LocalFolderExportPlan, MAX_IMPORT_FILES, MailOverview, MailOverviewQuery, UnificaMailCore,
-    MessageFlag, NetworkProxyPasswordState, NewMailOverview, OAuthBrowserAuthorization,
+    LocalFolderExportPlan, MAX_IMPORT_FILES, MailOverview, MailOverviewQuery, MessageFlag,
+    NetworkProxyPasswordState, NewMailOverview, OAuthBrowserAuthorization,
     OAuthDeviceAuthorization, OAuthSessionHandle, OAuthSessionRequest, OAuthSignInResult,
     OpenPgpBodyBinding, OverviewActivity, OverviewCode, OverviewContact, OverviewSender,
     ProtocolVerification, RecentAttachment, RemoteImageStatus, RemoveAiModel, SaveAiConnection,
     SaveAiModel, SavedAiConnection, SnoozeOutcome, TodayActivity, TranslationCacheStats,
     TranslationInfo, TranslationKeyState, TranslationProxyPasswordState, TranslationStatus,
-    TranslationTest, VerificationCodeCleanup, VerificationCodeCopyOutcome, VerificationCodeState,
-    VerificationCodeStatus, VerifyAccountConnection, VerifyDraftConnection, VerifyIdentitySmtp,
+    TranslationTest, UnificaMailCore, VerificationCodeCleanup, VerificationCodeCopyOutcome,
+    VerificationCodeState, VerificationCodeStatus, VerifyAccountConnection, VerifyDraftConnection,
+    VerifyIdentitySmtp,
 };
 pub use app::{DiscoverEwsSettings, EwsDiscoveryStatus, EwsSettingsDiscovery};
 pub use assistant::{
@@ -170,9 +171,9 @@ pub use settings::{
     NotificationSettings, NotificationSound, NowArrangement, NowSettings, PreviewLines,
     ProfilesSettings, ProfilesSettingsPatch, ReadingMode, RemoteImagePolicy, SecuritySettings,
     ServiceRoute, SettingsChanged, SettingsPatch, SettingsSnapshot, SettingsStore, StartupView,
-    SwipeAction, SyncWindow, ThemeMode, ThemePreset, ThreadExpand, ThreadOrder, TranslationComparisonLayout,
-    TranslationComparisonStyle, TranslationProviderId, TranslationSettings, UpdateSource,
-    WeekStartsOn, mail_body_css,
+    SwipeAction, SyncWindow, ThemeMode, ThemePreset, ThreadExpand, ThreadOrder,
+    TranslationComparisonLayout, TranslationComparisonStyle, TranslationProviderId,
+    TranslationSettings, UpdateSource, WeekStartsOn, mail_body_css,
 };
 pub use startup::StartupStatus;
 pub use sync::backfill::{AccountBackfillTask, BackfillControlAction, BackfillPhase};

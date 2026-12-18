@@ -9,12 +9,12 @@ use crate::{
     state::DesktopState,
 };
 use base64::Engine;
-use unificamail_core::{ApiResult, AppError, ErrorCode};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{path::PathBuf, sync::Mutex};
 use tauri::{State, WebviewWindow};
 use tauri_plugin_opener::OpenerExt;
+use unificamail_core::{ApiResult, AppError, ErrorCode};
 
 static CONFIG_WRITE: Mutex<()> = Mutex::new(());
 
@@ -752,7 +752,10 @@ mod tests {
             repaired["mcp"]["servers"]["unificamail"]["enabled"],
             Value::Bool(true)
         );
-        assert_eq!(repaired["mcp"]["servers"]["unificamail"]["timeoutMs"], 60000);
+        assert_eq!(
+            repaired["mcp"]["servers"]["unificamail"]["timeoutMs"],
+            60000
+        );
         assert_eq!(
             describe(McpAgentId::Zcode, &config(), Some(&locations)).configuration,
             "configured"

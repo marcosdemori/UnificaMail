@@ -1,11 +1,11 @@
 //! Sender identity (alias) management and SMTP verification commands.
 
+use serde::Deserialize;
+use serde_json::Value;
 use unificamail_core::{
     AppError, IdentitySmtpTarget, SaveIdentityRequest, SaveIdentitySmtpRequest,
     SavePrimaryIdentityRequest, SetDefaultIdentityRequest, VerifyIdentitySmtp,
 };
-use serde::Deserialize;
-use serde_json::Value;
 
 use crate::{EmptyArgs, HostRpcContext, IdArgs, WriteArgs, parse_args, to_json};
 

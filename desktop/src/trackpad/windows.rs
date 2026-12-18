@@ -34,7 +34,8 @@ pub(crate) fn attach(window: &WebviewWindow) {
     let _ = window.with_webview(move |_| {
         if let Ok(hwnd) = target.hwnd() {
             let context = Box::into_raw(Box::new(target)).cast::<c_void>();
-            if unsafe { unificamail_attach_touchpad(hwnd.0, context, boundary, drop_context) } == 0 {
+            if unsafe { unificamail_attach_touchpad(hwnd.0, context, boundary, drop_context) } == 0
+            {
                 drop_context(context);
             }
         }

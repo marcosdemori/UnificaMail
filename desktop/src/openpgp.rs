@@ -1,9 +1,9 @@
 //! Desktop-only OpenPGP command (docs/architecture/openpgp.md). The key
 //! manager, compose status and decryption commands are shared domain RPC
 //! (`unificamail-host-rpc`); a secret key backup is written by `attachments_save`.
+use tauri::{State, WebviewWindow};
 use unificamail_core::ApiResult;
 use unificamail_host_rpc::EmailIdArgs;
-use tauri::{State, WebviewWindow};
 
 use crate::commands::{authorize, parse, respond};
 use crate::state::DesktopState;

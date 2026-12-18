@@ -53,7 +53,10 @@ mod tests {
     #[test]
     fn registry_requires_the_exact_imap_endpoint() {
         let original_id = for_imap_host("imap.original-id.example.test");
-        assert_eq!(for_imap_host("IMAP.ORIGINAL-ID.EXAMPLE.TEST").policy_key(), original_id.policy_key());
+        assert_eq!(
+            for_imap_host("IMAP.ORIGINAL-ID.EXAMPLE.TEST").policy_key(),
+            original_id.policy_key()
+        );
         assert!(!original_id.uses_overlapping_label_folders());
         for host in ["imap.gmail.com", "IMAP.GMAIL.COM", "imap.googlemail.com"] {
             let gmail = for_imap_host(host);
@@ -98,7 +101,10 @@ mod tests {
     fn policy_key_bump_triggers_resync() {
         // v1 stamps predate In-Reply-To / References; they must not match.
         assert_ne!(for_imap_host("imap.example.com").policy_key(), "default:v1");
-        assert_ne!(for_imap_host("imap.original-id.example.test").policy_key(), "original-id:v1");
+        assert_ne!(
+            for_imap_host("imap.original-id.example.test").policy_key(),
+            "original-id:v1"
+        );
         assert_ne!(
             for_imap_host("imap.original-id.example.test").policy_key(),
             for_imap_host("imap.example.com").policy_key()

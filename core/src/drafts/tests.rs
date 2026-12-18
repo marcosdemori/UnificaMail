@@ -4,8 +4,8 @@ use uuid::Uuid;
 
 use super::{compose::prefixed_subject, types::*};
 use crate::{
-    AddAttachmentRequest, AppError, AttachmentOrigin, ErrorCode, MailAddress, UnificaMailCore,
-    RemoveAttachmentRequest,
+    AddAttachmentRequest, AppError, AttachmentOrigin, ErrorCode, MailAddress,
+    RemoveAttachmentRequest, UnificaMailCore,
 };
 
 const NONE: &str = "";
@@ -662,7 +662,11 @@ async fn reply_goes_to_reply_to_else_from_and_quotes_the_text() {
         "{:?}",
         reply.body_text
     );
-    assert!(reply.body_text.contains(", Ann <ann@example.com> escreveu:\n"));
+    assert!(
+        reply
+            .body_text
+            .contains(", Ann <ann@example.com> escreveu:\n")
+    );
     assert!(
         reply
             .body_text
@@ -3675,11 +3679,17 @@ async fn an_alias_can_start_with_its_own_signature() {
         request.sender_address = Some(sender.into());
         f.core.draft_create(request, "").unwrap().body_html
     };
-    assert!(body("sales@example.invalid").contains(&format!("data-unificamail-signature=\"{sales}\"")));
+    assert!(
+        body("sales@example.invalid").contains(&format!("data-unificamail-signature=\"{sales}\""))
+    );
     assert!(!body("quiet@example.invalid").contains("data-unificamail-signature"));
-    assert!(body("plain@example.invalid").contains(&format!("data-unificamail-signature=\"{work}\"")));
+    assert!(
+        body("plain@example.invalid").contains(&format!("data-unificamail-signature=\"{work}\""))
+    );
     assert!(!body("derived@example.invalid").contains("data-unificamail-signature"));
-    assert!(body("fixture@example.invalid").contains(&format!("data-unificamail-signature=\"{work}\"")));
+    assert!(
+        body("fixture@example.invalid").contains(&format!("data-unificamail-signature=\"{work}\""))
+    );
 
     // Deleting the signature puts the alias back on the account's.
     f.core.delete_signature(&sales).unwrap();

@@ -7,11 +7,11 @@ use std::pin::pin;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use unificamail_core::{AppError, ErrorCode, OutboxState, SettingsSnapshot, UpdateSource};
 use serde::Deserialize;
 use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter, EventTarget, Manager, State, WebviewWindow};
 use tauri_plugin_updater::{Update, UpdaterExt};
+use unificamail_core::{AppError, ErrorCode, OutboxState, SettingsSnapshot, UpdateSource};
 
 use crate::commands::{EmptyArgs, authorize, parse, respond};
 use crate::state::DesktopState;

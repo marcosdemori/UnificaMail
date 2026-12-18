@@ -1,8 +1,8 @@
 //! Built-in assistant run, consent, conversation history, and email summary commands.
 
-use unificamail_core::{AppError, AssistantPurpose, ErrorCode, StartRun};
 use serde::Deserialize;
 use serde_json::Value;
+use unificamail_core::{AppError, AssistantPurpose, ErrorCode, StartRun};
 
 use crate::{EmailIdArgs, EmptyArgs, HostRpcContext, WriteArgs, parse_args, to_json};
 

@@ -778,7 +778,12 @@ impl OAuthSession {
                 ("redirect_uri", &self.redirect_uri),
                 ("code_verifier", self.verifier.expose_secret()),
             ]);
-            if let Some(secret) = self.provider.client_secret.as_deref().filter(|s| !s.is_empty()) {
+            if let Some(secret) = self
+                .provider
+                .client_secret
+                .as_deref()
+                .filter(|s| !s.is_empty())
+            {
                 form.append_pair("client_secret", secret);
             }
             form.finish()

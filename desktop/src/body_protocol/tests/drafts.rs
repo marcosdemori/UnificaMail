@@ -56,7 +56,11 @@ fn with_image(core: &UnificaMailCore) -> Draft {
     )
 }
 
-async fn prepare(protocol: &BodyProtocol, core: &UnificaMailCore, draft: &Draft) -> (String, String) {
+async fn prepare(
+    protocol: &BodyProtocol,
+    core: &UnificaMailCore,
+    draft: &Draft,
+) -> (String, String) {
     let token = protocol
         .prepare_draft(core, draft.id.clone(), draft.revision)
         .await

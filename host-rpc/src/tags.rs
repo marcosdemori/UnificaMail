@@ -1,9 +1,9 @@
 //! Local mail tag management commands shared across hosts.
+use serde::Deserialize;
+use serde_json::Value;
 use unificamail_core::{
     AppError, CreateMailTagRequest, MailChangeSource, ReorderMailTagsRequest, UpdateMailTagRequest,
 };
-use serde::Deserialize;
-use serde_json::Value;
 
 use crate::{HostRpcContext, IdArgs, WriteArgs, parse_args, to_json};
 

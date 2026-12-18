@@ -26,10 +26,10 @@ impl Storage {
             .map(str::trim)
             .filter(|text| !text.is_empty())
             .map(str::to_owned);
-        if let Some(ref text) = note {
-            if text.chars().count() > MAX_NOTE_CHARS {
-                return Err(AppError::validation("followUp.note"));
-            }
+        if let Some(ref text) = note
+            && text.chars().count() > MAX_NOTE_CHARS
+        {
+            return Err(AppError::validation("followUp.note"));
         }
 
         let account_id: String = self

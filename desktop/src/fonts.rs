@@ -11,9 +11,9 @@
 //! `.LastResort`, …) are skipped: they cannot be chosen meaningfully and would
 //! only add noise.
 
-use unificamail_core::SystemFont;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
+use unificamail_core::SystemFont;
 
 /// Every installed family, sorted by the name shown in the picker.
 pub(crate) fn system_fonts() -> Vec<SystemFont> {

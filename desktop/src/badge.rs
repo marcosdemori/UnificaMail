@@ -85,11 +85,11 @@ mod imp {
     use std::time::Duration;
 
     #[cfg(target_os = "windows")]
-    use unificamail_core::diagnostics::{DiagnosticEvent, UnreadSurface};
-    #[cfg(target_os = "windows")]
     use std::sync::atomic::Ordering;
     use tauri::{AppHandle, Manager};
     use tokio::sync::Notify;
+    #[cfg(target_os = "windows")]
+    use unificamail_core::diagnostics::{DiagnosticEvent, UnreadSurface};
 
     #[cfg(target_os = "windows")]
     use super::Painted;

@@ -7,7 +7,8 @@ use uuid::Uuid;
 use crate::{
     AppError, ErrorCode,
     mail::calendar_events::{
-        CalendarEventRecord, CalendarRsvpStatus, ListCalendarEventsQuery, UpsertCalendarEventRequest,
+        CalendarEventRecord, CalendarRsvpStatus, ListCalendarEventsQuery,
+        UpsertCalendarEventRequest,
     },
     storage::Storage,
 };

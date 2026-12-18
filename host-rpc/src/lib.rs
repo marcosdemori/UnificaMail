@@ -30,12 +30,12 @@ pub mod translation;
 use std::future::Future;
 use std::sync::Arc;
 
-use unificamail_core::{
-    AiService, AppError, Assistant, Caller, Draft, ErrorCode, UnificaMailCore, SenderIdentity,
-    SettingsSnapshot, SettingsStore, SignaturesState, TemplatesState,
-};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
+use unificamail_core::{
+    AiService, AppError, Assistant, Caller, Draft, ErrorCode, SenderIdentity, SettingsSnapshot,
+    SettingsStore, SignaturesState, TemplatesState, UnificaMailCore,
+};
 use uuid::Uuid;
 
 /// Caller scope for a host RPC invocation.

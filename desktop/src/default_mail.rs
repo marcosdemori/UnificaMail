@@ -11,9 +11,9 @@ mod macos;
 #[cfg(target_os = "windows")]
 mod windows;
 
-use unificamail_core::{ApiResult, AppError, ErrorCode};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, WebviewWindow};
+use unificamail_core::{ApiResult, AppError, ErrorCode};
 
 use crate::commands::{authorize, parse, respond};
 

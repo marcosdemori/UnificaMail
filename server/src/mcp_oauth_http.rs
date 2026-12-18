@@ -1173,7 +1173,9 @@ mod tests {
             "UNIFICAMAIL_DATA_DIR" => Some(dir.clone()),
             "UNIFICAMAIL_MASTER_KEY" => Some("ab".repeat(32)),
             "UNIFICAMAIL_PUBLIC_ORIGIN" => Some(PUBLIC_ORIGIN.to_owned()),
-            "UNIFICAMAIL_REMOTE_MCP_ENABLED" | "UNIFICAMAIL_MCP_OAUTH_DCR_ENABLED" => Some("true".to_owned()),
+            "UNIFICAMAIL_REMOTE_MCP_ENABLED" | "UNIFICAMAIL_MCP_OAUTH_DCR_ENABLED" => {
+                Some("true".to_owned())
+            }
             "UNIFICAMAIL_MCP_OAUTH_MODE" => Some("builtin".to_owned()),
             "UNIFICAMAIL_MCP_OAUTH_DCR_ALLOWED_HOSTS" => {
                 Some("oauth-redirect.googleusercontent.com".to_owned())

@@ -811,6 +811,7 @@ pub(crate) mod tests {
             id: "fixture".into(),
             registration_id: "fixture-app".into(),
             client_id: "public-client".into(),
+            client_secret: None,
             authorization_endpoint: "https://fixture.invalid/authorize".parse().unwrap(),
             token_endpoint: "https://fixture.invalid/token".parse().unwrap(),
             device_authorization_endpoint: None,

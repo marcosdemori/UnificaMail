@@ -2,7 +2,6 @@
 
 use std::sync::Arc;
 
-use unificamail_core::tools::{Grant, Principal, RequestContext, Tools};
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
     InitializeResult, ListToolsResult, PaginatedRequestParams, ServerCapabilities,
@@ -10,6 +9,7 @@ use rmcp::model::{
 use rmcp::service::{NotificationContext, RequestContext as RmcpContext};
 use rmcp::{ErrorData as McpError, RoleServer, ServerHandler};
 use serde_json::Value;
+use unificamail_core::tools::{Grant, Principal, RequestContext, Tools};
 
 use crate::audit::sanitize_label;
 use crate::server::Shared;
@@ -64,7 +64,10 @@ impl ServerHandler for UnificaMailMcp {
                 .enable_tool_list_changed()
                 .build(),
         )
-        .with_server_info(Implementation::new("unificamail", env!("CARGO_PKG_VERSION")))
+        .with_server_info(Implementation::new(
+            "unificamail",
+            env!("CARGO_PKG_VERSION"),
+        ))
         .with_instructions(INSTRUCTIONS)
     }
 

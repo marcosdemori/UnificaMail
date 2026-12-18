@@ -8,13 +8,13 @@ use std::{
     sync::Arc,
 };
 
-use unificamail_core::{
-    ActionItemExportInput, ActionItemStatus, ApiResult, AppError, ErrorCode, UnificaMailCore,
-};
 use serde::Deserialize;
 use tauri::{Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
+use unificamail_core::{
+    ActionItemExportInput, ActionItemStatus, ApiResult, AppError, ErrorCode, UnificaMailCore,
+};
 use uuid::Uuid;
 
 use crate::{

@@ -1,6 +1,6 @@
-use unificamail_core::{ApiResult, AppError, ErrorCode};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Builder, Emitter, Manager, WebviewWindow, WindowEvent, Wry};
+use unificamail_core::{ApiResult, AppError, ErrorCode};
 
 use crate::commands::{authorize, parse, respond};
 use crate::window_access::{WindowKind, url_allowed};

@@ -9,17 +9,17 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
+use serde::Deserialize;
+use serde_json::{Value, json};
 use unificamail_core::{
     ActionItemExportInput, ActionItemStatus, AiService, AppError, Assistant, BeginOAuthAccount,
-    BeginOAuthReauthorization, ConfirmOAuthMailbox, CreateOAuthAccount, ErrorCode, UnificaMailCore,
+    BeginOAuthReauthorization, ConfirmOAuthMailbox, CreateOAuthAccount, ErrorCode,
     OAuthSessionRequest, RemoteImagePolicy, SenderIdentity, SettingsChanged, SettingsSnapshot,
-    SettingsStore, SignaturesState, StartupStatus, TemplatesState,
+    SettingsStore, SignaturesState, StartupStatus, TemplatesState, UnificaMailCore,
 };
 use unificamail_host_rpc::{
     BatchIdArgs, EmptyArgs, HostRpcContext, RpcScope, WriteArgs, parse_args, to_json,
 };
-use serde::Deserialize;
-use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::state::AppState;
@@ -96,19 +96,22 @@ impl HostRpcContext for ServerRpcContext<'_> {
 
     fn on_identities_changed(&self, identities: &[SenderIdentity]) {
         if let Ok(val) = serde_json::to_value(identities) {
-            self.runtime.emit_sse("unificamail://identities-changed", val);
+            self.runtime
+                .emit_sse("unificamail://identities-changed", val);
         }
     }
 
     fn on_signatures_changed(&self, state: &SignaturesState) {
         if let Ok(val) = serde_json::to_value(state) {
-            self.runtime.emit_sse("unificamail://signatures-changed", val);
+            self.runtime
+                .emit_sse("unificamail://signatures-changed", val);
         }
     }
 
     fn on_templates_changed(&self, state: &TemplatesState) {
         if let Ok(val) = serde_json::to_value(state) {
-            self.runtime.emit_sse("unificamail://templates-changed", val);
+            self.runtime
+                .emit_sse("unificamail://templates-changed", val);
         }
     }
 }

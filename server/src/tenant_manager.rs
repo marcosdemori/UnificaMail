@@ -16,15 +16,15 @@ use std::sync::{
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
-use unificamail_core::secrets::SecretStore;
-use unificamail_core::tools::{ToolAudit, ToolCallRecord, Tools};
-use unificamail_core::{
-    AiService, AppError, Assistant, CoreEvent, ErrorCode, Events, UnificaMailCore, SettingsSnapshot,
-    SettingsStore, SupportedLocale, SyncPhase,
-};
 use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::broadcast;
+use unificamail_core::secrets::SecretStore;
+use unificamail_core::tools::{ToolAudit, ToolCallRecord, Tools};
+use unificamail_core::{
+    AiService, AppError, Assistant, CoreEvent, ErrorCode, Events, SettingsSnapshot, SettingsStore,
+    SupportedLocale, SyncPhase, UnificaMailCore,
+};
 use uuid::Uuid;
 
 use crate::body_server::BodyTokenStore;
@@ -910,7 +910,10 @@ mod tests {
 
         let (mut rx_a, _guard_a) = rt_a.subscribe_sse();
         let (mut rx_b, _guard_b) = rt_b.subscribe_sse();
-        rt_a.emit_sse("unificamail://drafts", serde_json::json!({"draftId": "secret-a"}));
+        rt_a.emit_sse(
+            "unificamail://drafts",
+            serde_json::json!({"draftId": "secret-a"}),
+        );
         rt_a.events.emit(&CoreEvent::Backfill(Vec::new()));
         let first_ev = rx_a.try_recv().unwrap();
         let second_ev = rx_a.try_recv().unwrap();

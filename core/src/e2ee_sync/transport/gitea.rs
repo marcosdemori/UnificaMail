@@ -492,9 +492,10 @@ mod tests {
                             "GET",
                             "/api/v1/repos/alice/missing/contents/unificamail/unificamail-sync.v1.json",
                         ) => ("404 Not Found", "{}".to_owned()),
-                        ("GET", "/api/v1/repos/alice/unificamail-backup") => {
-                            ("200 OK", r#"{"full_name":"alice/unificamail-backup"}"#.to_owned())
-                        }
+                        ("GET", "/api/v1/repos/alice/unificamail-backup") => (
+                            "200 OK",
+                            r#"{"full_name":"alice/unificamail-backup"}"#.to_owned(),
+                        ),
                         (
                             "GET",
                             "/api/v1/repos/alice/unificamail-backup/contents/unificamail/unificamail-sync.v1.json",

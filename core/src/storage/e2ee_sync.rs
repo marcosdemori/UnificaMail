@@ -1195,7 +1195,8 @@ impl Storage {
                     )
                 });
 
-            let make_secret_ref = |acct_id: &str| format!("unificamail/{acct_id}/{}", Uuid::new_v4());
+            let make_secret_ref =
+                |acct_id: &str| format!("unificamail/{acct_id}/{}", Uuid::new_v4());
             let mut retained_secret_refs: Vec<String> = Vec::new();
 
             let (recv_secret_ref, submit_secret_ref) = match &effective_conn {

@@ -7,7 +7,9 @@ use crate::{
 fn var(key: &str, fallback: Option<&str>) -> String {
     match fallback {
         Some(fallback) => {
-            format!("<span data-unificamail-var=\"{key}\" data-fallback=\"{fallback}\">{key}</span>")
+            format!(
+                "<span data-unificamail-var=\"{key}\" data-fallback=\"{fallback}\">{key}</span>"
+            )
         }
         None => format!("<span data-unificamail-var=\"{key}\">{key}</span>"),
     }
@@ -88,10 +90,16 @@ async fn known_values_fill_in_and_recipients_wait_for_a_recipient() {
         "no original: fallback"
     );
     assert!(
-        draft.body_html.contains("data-unificamail-var=\"recipientName\""),
+        draft
+            .body_html
+            .contains("data-unificamail-var=\"recipientName\""),
         "still pending"
     );
-    assert!(draft.body_html.contains("data-unificamail-value=\"上次那封\""));
+    assert!(
+        draft
+            .body_html
+            .contains("data-unificamail-value=\"上次那封\"")
+    );
     assert!(draft.is_untouched());
     assert!(draft.is_blank());
 
@@ -597,7 +605,9 @@ async fn clearing_the_recipients_returns_the_value_to_a_chip() {
 
     let draft = with_to(&f, &draft, vec![]);
     assert!(
-        draft.body_html.contains("data-unificamail-var=\"recipientName\"")
+        draft
+            .body_html
+            .contains("data-unificamail-var=\"recipientName\"")
             && !draft.body_html.contains("data-unificamail-value"),
         "{}",
         draft.body_html

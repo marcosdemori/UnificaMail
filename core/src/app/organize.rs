@@ -2,7 +2,7 @@
 use std::collections::{BTreeSet, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
-use super::{FlagChange, UnificaMailCore, MessageFlag};
+use super::{FlagChange, MessageFlag, UnificaMailCore};
 use crate::events::{CoreEvent, MailChangeSource, MailStateChangeKind, MailStateChanged};
 use crate::storage::archives::{ArchiveEffects, ArchiveEntry, ArchiveKey};
 use crate::{AppError, ErrorCode};

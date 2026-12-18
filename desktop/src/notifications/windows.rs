@@ -67,7 +67,10 @@ pub(super) fn setup(app: &AppHandle, handler: CodeActionHandler) -> Result<(), (
     identity
         .set_value(
             "DisplayName",
-            &app.config().product_name.as_deref().unwrap_or("UnificaMail"),
+            &app.config()
+                .product_name
+                .as_deref()
+                .unwrap_or("UnificaMail"),
         )
         .map_err(|_| ())?;
 
@@ -336,7 +339,10 @@ mod tests {
         assert!(
             matches!(parse_launch(&scheme, &args(&undo)), Some(CodeAction::Undo(token)) if token == TOKEN)
         );
-        assert_ne!(scheme, super::scheme("com.unificamail.desktop.dev").unwrap());
+        assert_ne!(
+            scheme,
+            super::scheme("com.unificamail.desktop.dev").unwrap()
+        );
     }
 
     #[test]
@@ -393,7 +399,8 @@ mod tests {
     #[test]
     fn executable_and_uri_placeholder_are_independently_quoted() {
         assert_eq!(
-            registration_command(Path::new(r"C:\Program Files\UnificaMail\UnificaMail.exe")).unwrap(),
+            registration_command(Path::new(r"C:\Program Files\UnificaMail\UnificaMail.exe"))
+                .unwrap(),
             r#""C:\Program Files\UnificaMail\UnificaMail.exe" --unificamail-notification-action "%1""#
         );
         assert!(registration_command(Path::new("bad\"path")).is_none());

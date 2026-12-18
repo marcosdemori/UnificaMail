@@ -202,7 +202,9 @@ where
     if ack == b"{\"ok\":true}" {
         Ok(())
     } else {
-        Err(rejected("UnificaMail refused the token or has no free slot"))
+        Err(rejected(
+            "UnificaMail refused the token or has no free slot",
+        ))
     }
 }
 

@@ -116,7 +116,10 @@ mod tests {
         let long = PathBuf::from(format!("/{}", "a".repeat(120)));
         let (path, moved) = choose_socket_path(&long, &fallback(), 100);
         assert!(moved);
-        assert_eq!(path.parent().unwrap(), Path::new("/run/user/1000/unificamail"));
+        assert_eq!(
+            path.parent().unwrap(),
+            Path::new("/run/user/1000/unificamail")
+        );
         assert!(
             path.file_name()
                 .unwrap()

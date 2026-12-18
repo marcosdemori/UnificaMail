@@ -15,7 +15,9 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         let source = "src/trackpad/contacts.c";
         println!("cargo:rerun-if-changed={source}");
-        cc::Build::new().file(source).compile("unificamail_touchpad");
+        cc::Build::new()
+            .file(source)
+            .compile("unificamail_touchpad");
         for lib in ["hid", "comctl32", "user32"] {
             println!("cargo:rustc-link-lib={lib}");
         }
@@ -23,7 +25,9 @@ fn main() {
         // Windows's 1 MB default stack reserve.
         match std::env::var("CARGO_CFG_TARGET_ENV").as_deref() {
             Ok("msvc") => println!("cargo:rustc-link-arg-bin=unificamail-desktop=/STACK:8388608"),
-            Ok("gnu") => println!("cargo:rustc-link-arg-bin=unificamail-desktop=-Wl,--stack,8388608"),
+            Ok("gnu") => {
+                println!("cargo:rustc-link-arg-bin=unificamail-desktop=-Wl,--stack,8388608")
+            }
             _ => {}
         }
     }
@@ -87,6 +91,25 @@ fn main() {
             "emails_get",
             "emails_get_conversation",
             "emails_fetch_body",
+            "emails_security_inspect",
+            "follow_ups_upsert",
+            "follow_ups_list",
+            "follow_ups_set_status",
+            "follow_ups_delete",
+            "annotations_save",
+            "annotations_get",
+            "annotations_delete",
+            "invoices_create",
+            "invoices_extract_from_email",
+            "invoices_list",
+            "invoices_set_status",
+            "invoices_delete",
+            "tracking_register_message",
+            "tracking_list_messages",
+            "tracking_list_events",
+            "calendar_events_upsert",
+            "calendar_events_list",
+            "calendar_events_delete",
             "emails_verification_code_status",
             "emails_copy_verification_code",
             "emails_undo_verification_code_delete",

@@ -9,13 +9,13 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use unificamail_core::{
-    AiService, ApiResult, AppError, Assistant, Draft, UnificaMailCore, SenderIdentity, SettingsSnapshot,
-    SettingsStore, SignaturesState, TemplatesState,
-};
-use unificamail_host_rpc::{HostRpcContext, RpcScope};
 use serde_json::Value;
 use tauri::{AppHandle, Manager, WebviewWindow, ipc::InvokeBody};
+use unificamail_core::{
+    AiService, ApiResult, AppError, Assistant, Draft, SenderIdentity, SettingsSnapshot,
+    SettingsStore, SignaturesState, TemplatesState, UnificaMailCore,
+};
+use unificamail_host_rpc::{HostRpcContext, RpcScope};
 
 use crate::body_protocol::BodyProtocol;
 use crate::commands::{authorize, respond};
@@ -158,7 +158,10 @@ pub(crate) async fn invoke_shared(
                 state.clone(),
                 protocol.clone(),
             );
-            Box::pin(unificamail_host_rpc::dispatch(&ctx, scope, command, payload)).await
+            Box::pin(unificamail_host_rpc::dispatch(
+                &ctx, scope, command, payload,
+            ))
+            .await
         }
         Err(error) => Err(error),
     };

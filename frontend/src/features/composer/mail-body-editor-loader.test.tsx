@@ -39,7 +39,7 @@ describe('editor loading', () => {
     expect(screen.queryByText('Abrindo editor…')).not.toBeInTheDocument()
     expect(client.updateDraft).not.toHaveBeenCalled()
     // A fresh module graph (resetModules) imports the whole composer, which is slow on a busy machine.
-  }, 20_000)
+  }, 60_000)
 
   it('does not import at module load, and renders a preloaded editor without a loading frame', async () => {
     const importStarted = vi.fn(() => ({ default: PreviewEditor }))

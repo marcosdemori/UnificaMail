@@ -826,6 +826,7 @@ fn snapshot_serializes_as_camel_case_for_the_frontend() {
                 "mail": { "prefetchInboxBodies": false, "autoCopyVerificationCodes": false, "trashVerificationMailAfterCopy": false, "syncWindow": "days30", "detectActionItems": true, "swipeLeft": "archive", "swipeRight": "read", "autoMarkAsRead": true, "markReadOnArchiveOrDelete": false, "focusedInbox": true, "unreadCountsMainListOnly": false },
                 "appearance": {
                     "theme": "system",
+                    "themePreset": "default",
                     "accentColor": "",
                     "interfaceFont": "",
                     "mailFont": "",
@@ -844,7 +845,7 @@ fn snapshot_serializes_as_camel_case_for_the_frontend() {
                     "groupByDate": true,
                     "weekStartsOn": "monday"
                 },
-                "security": { "remoteImages": "ask", "senderAvatars": false, "trustedImageSenders": [], "trustedImageDomains": [] },
+                "security": { "remoteImages": "ask", "senderAvatars": false, "detectPhishing": true, "stripTrackingPixels": true, "trustedImageSenders": [], "trustedImageDomains": [] },
                 "layout": { "navWidth": 256, "navCollapsed": false, "listWidth": 420, "readerCollapsed": false, "readingMode": "split", "assistantWidth": 380, "accountOrder": [] },
                 "notifications": {
                     "enabled": true,

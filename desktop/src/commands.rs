@@ -1,8 +1,8 @@
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use tauri::{Emitter, EventTarget, Manager, State, WebviewWindow, ipc::InvokeBody};
 use unificamail_core::{
     Account, ApiResult, AppError, ErrorCode, LocalImportReport, SettingsSnapshot, SystemFont,
 };
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use tauri::{Emitter, EventTarget, Manager, State, WebviewWindow, ipc::InvokeBody};
 
 use crate::rpc_bridge::desktop_rpc_commands;
 use crate::state::{DesktopState, StartupStatus};
@@ -299,8 +299,9 @@ pub(crate) async fn accounts_oauth_reauthorize(
     request: tauri::ipc::Request<'_>,
 ) -> Result<ApiResult<unificamail_core::OAuthSessionHandle>, ()> {
     use tauri_plugin_opener::OpenerExt;
-    let args = authorize(&window, "accounts_oauth_reauthorize")
-        .and_then(|_| parse::<WriteArgs<unificamail_core::BeginOAuthReauthorization>>(request.body()));
+    let args = authorize(&window, "accounts_oauth_reauthorize").and_then(|_| {
+        parse::<WriteArgs<unificamail_core::BeginOAuthReauthorization>>(request.body())
+    });
     let result = async {
         let args = args?;
         let core = state.core()?;
@@ -1679,7 +1680,10 @@ pub(crate) fn window_set_theme(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use unificamail_core::{CancelDraftVerification, VerifyAccountConnection, VerifyDraftConnection};
+    use serde_json::json;
+    use unificamail_core::{
+        CancelDraftVerification, VerifyAccountConnection, VerifyDraftConnection,
+    };
     use unificamail_host_rpc::{
         AccountIdArgs as GetArgs,
         emails::{
@@ -1687,7 +1691,6 @@ mod tests {
             SetFlagsArgs,
         },
     };
-    use serde_json::json;
 
     #[test]
     fn only_plain_web_links_open_externally() {
@@ -1875,12 +1878,7 @@ mod tests {
                 AppError::validation("providerId")
             );
         }
-        for provider in [
-            "icloud",
-            "gmail",
-            "yahoo",
-            "yandex",
-        ] {
+        for provider in ["icloud", "gmail", "yahoo", "yandex"] {
             assert!(
                 parse::<ProviderHelpArgs>(&InvokeBody::Json(
                     json!({"providerId":provider, "url":"https://attacker.invalid"})
@@ -2055,8 +2053,9 @@ pub(crate) async fn e2ee_backup_export(
     use crate::attachment_save::{SaveOutcome, with_extension_if_missing, write_atomically};
     use tauri_plugin_dialog::DialogExt;
 
-    let args = authorize(&window, "e2ee_backup_export")
-        .and_then(|_| parse::<WriteArgs<unificamail_core::E2eeBackupExportRequest>>(request.body()));
+    let args = authorize(&window, "e2ee_backup_export").and_then(|_| {
+        parse::<WriteArgs<unificamail_core::E2eeBackupExportRequest>>(request.body())
+    });
     let result = async {
         let args = args?;
         let req = args.request;
@@ -2156,8 +2155,9 @@ pub(crate) async fn e2ee_backup_preview(
     state: State<'_, DesktopState>,
     request: tauri::ipc::Request<'_>,
 ) -> Result<ApiResult<unificamail_core::E2eeMergePreview>, ()> {
-    let args = authorize(&window, "e2ee_backup_preview")
-        .and_then(|_| parse::<WriteArgs<unificamail_core::E2eeBackupPreviewRequest>>(request.body()));
+    let args = authorize(&window, "e2ee_backup_preview").and_then(|_| {
+        parse::<WriteArgs<unificamail_core::E2eeBackupPreviewRequest>>(request.body())
+    });
     let result = async {
         let req = args?.request;
         let path = state
@@ -2193,8 +2193,9 @@ pub(crate) async fn e2ee_backup_import(
     state: State<'_, DesktopState>,
     request: tauri::ipc::Request<'_>,
 ) -> Result<ApiResult<unificamail_core::E2eeBackupImportOutcome>, ()> {
-    let args = authorize(&window, "e2ee_backup_import")
-        .and_then(|_| parse::<WriteArgs<unificamail_core::E2eeBackupImportRequest>>(request.body()));
+    let args = authorize(&window, "e2ee_backup_import").and_then(|_| {
+        parse::<WriteArgs<unificamail_core::E2eeBackupImportRequest>>(request.body())
+    });
     let result = async {
         let req = args?.request;
         let path = state

@@ -9,9 +9,9 @@ use std::{
 };
 
 #[cfg(target_os = "linux")]
-use unificamail_core::{AppError, ErrorCode};
-#[cfg(target_os = "linux")]
 use tauri::{AppHandle, Manager};
+#[cfg(target_os = "linux")]
+use unificamail_core::{AppError, ErrorCode};
 
 #[cfg(target_os = "linux")]
 use super::{Snapshot, failure};
@@ -340,8 +340,12 @@ mod tests {
             "[Desktop Entry]\nMimeType=text/plain;\n"
         ));
         assert!(matches_unificamail_desktop_id("UnificaMail.desktop\n"));
-        assert!(matches_unificamail_desktop_id("com.unificamail.desktop.desktop"));
-        assert!(matches_unificamail_desktop_id("unificamail-desktop.desktop"));
+        assert!(matches_unificamail_desktop_id(
+            "com.unificamail.desktop.desktop"
+        ));
+        assert!(matches_unificamail_desktop_id(
+            "unificamail-desktop.desktop"
+        ));
         assert!(!matches_unificamail_desktop_id("thunderbird.desktop"));
     }
 

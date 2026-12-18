@@ -1,11 +1,11 @@
 //! Email listing, reading, flags, deletion, moving, archiving, snoozing, avatars, and cache commands.
 
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use unificamail_core::{
     AppError, ArchiveInboxCategoryRequest, EmailListQuery, FlagChange, MailChangeSource,
     MailOverviewQuery, MarkReadScope, MessageFlag, SetEmailTagsRequest,
 };
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::{BatchIdArgs, EmailIdArgs, EmptyArgs, HostRpcContext, parse_args, to_json};
 

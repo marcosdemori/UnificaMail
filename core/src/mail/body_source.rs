@@ -9,8 +9,8 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use crate::{
-    AppError, AppearanceSettings, BodyBinding, DraftBodyBinding, ErrorCode, UnificaMailCore,
-    OpenPgpBodyBinding, mail::render::InlineImage, settings::mail_body_css,
+    AppError, AppearanceSettings, BodyBinding, DraftBodyBinding, ErrorCode, OpenPgpBodyBinding,
+    UnificaMailCore, mail::render::InlineImage, settings::mail_body_css,
 };
 
 /// Default lifetime of a single-reading isolated body document token.

@@ -36,7 +36,7 @@ fn registration(port: u16) -> ProviderRegistration {
     ProviderRegistration {
         id: "test".into(),
         client_id: "public-client".into(),
-            client_secret: None,
+        client_secret: None,
         registration_id: "test-registration".into(),
         mail_policy: MailEndpointPolicy::ImapSmtp {
             imap: MailProtocolPolicy {
@@ -587,7 +587,10 @@ async fn callback_page_is_script_free_and_differs_when_the_provider_reports_an_e
     let mut page = String::new();
     browser.read_to_string(&mut page).await.unwrap();
     receiver.await.unwrap().unwrap();
-    assert!(page.contains("Sign-in was not completed") && page.contains("Não foi possível concluir o login"));
+    assert!(
+        page.contains("Sign-in was not completed")
+            && page.contains("Não foi possível concluir o login")
+    );
     assert!(!page.contains("access_denied"));
     assert!(!page.to_lowercase().contains("<script"));
     assert!(page.contains("Content-Security-Policy: default-src 'none'"));

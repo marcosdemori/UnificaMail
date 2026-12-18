@@ -167,7 +167,9 @@ async fn live_provider_tls() {
                 .split_whitespace()
                 .map(|entry| {
                     let (host, port) = entry.rsplit_once(':').unwrap_or_else(|| {
-                        panic!("invalid UNIFICAMAIL_TLS_SURVEY entry (expected host:port): {entry:?}")
+                        panic!(
+                            "invalid UNIFICAMAIL_TLS_SURVEY entry (expected host:port): {entry:?}"
+                        )
                     });
                     assert!(
                         !host.is_empty(),

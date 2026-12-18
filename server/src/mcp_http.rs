@@ -24,9 +24,6 @@ use axum::response::{IntoResponse, Response};
 use bytes::Bytes;
 use futures_util::{StreamExt, stream};
 use http::{HeaderMap, StatusCode, header};
-use unificamail_core::tools::{Audience, Grant, Principal, RequestContext, Tools};
-use unificamail_mcp_server::TOOL_PREFIX;
-use unificamail_mcp_server::wire::to_tool;
 use rmcp::model::{
     CallToolResult, ContentBlock, Implementation, InitializeResult, ListToolsResult,
     ServerCapabilities, Tool,
@@ -34,6 +31,9 @@ use rmcp::model::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use tokio_stream::wrappers::BroadcastStream;
+use unificamail_core::tools::{Audience, Grant, Principal, RequestContext, Tools};
+use unificamail_mcp_server::TOOL_PREFIX;
+use unificamail_mcp_server::wire::to_tool;
 use uuid::Uuid;
 
 use crate::auth::mcp_oauth::{
@@ -752,7 +752,8 @@ async fn process_single_rpc(
                         result: None,
                         error: Some(JsonRpcErrorObj {
                             code: -32003,
-                            message: "UnificaMail MCP access is turned off in user settings".to_owned(),
+                            message: "UnificaMail MCP access is turned off in user settings"
+                                .to_owned(),
                         }),
                     },
                     None,
@@ -781,7 +782,10 @@ async fn process_single_rpc(
                     .enable_tool_list_changed()
                     .build(),
             )
-            .with_server_info(Implementation::new("unificamail", env!("CARGO_PKG_VERSION")))
+            .with_server_info(Implementation::new(
+                "unificamail",
+                env!("CARGO_PKG_VERSION"),
+            ))
             .with_instructions(INSTRUCTIONS);
 
             let mut val = serde_json::to_value(init_model).unwrap_or_else(|_| json!({}));
@@ -832,7 +836,8 @@ async fn process_single_rpc(
                         result: None,
                         error: Some(JsonRpcErrorObj {
                             code: -32003,
-                            message: "UnificaMail MCP access is turned off in user settings".to_owned(),
+                            message: "UnificaMail MCP access is turned off in user settings"
+                                .to_owned(),
                         }),
                     },
                     None,
@@ -877,7 +882,8 @@ async fn process_single_rpc(
                         result: None,
                         error: Some(JsonRpcErrorObj {
                             code: -32003,
-                            message: "UnificaMail MCP access is turned off in user settings".to_owned(),
+                            message: "UnificaMail MCP access is turned off in user settings"
+                                .to_owned(),
                         }),
                     },
                     None,
@@ -1208,9 +1214,9 @@ mod tests {
             "UNIFICAMAIL_MCP_OAUTH_MODE" => Some("external_oidc".to_owned()),
             "UNIFICAMAIL_OIDC_ISSUER" => issuer.clone(),
             "UNIFICAMAIL_OIDC_CLIENT_ID" => issuer.as_ref().map(|_| "unificamail-mcp".to_owned()),
-            "UNIFICAMAIL_MCP_OAUTH_SCOPES" => {
-                issuer.as_ref().map(|_| "unificamail.read unificamail.write".to_owned())
-            }
+            "UNIFICAMAIL_MCP_OAUTH_SCOPES" => issuer
+                .as_ref()
+                .map(|_| "unificamail.read unificamail.write".to_owned()),
             _ => None,
         })
         .unwrap();

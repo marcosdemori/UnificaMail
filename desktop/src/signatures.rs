@@ -3,14 +3,14 @@ use std::collections::{HashMap, VecDeque};
 use std::path::Path;
 use std::sync::Mutex;
 
-use unificamail_core::{
-    ApiResult, AppError, ErrorCode, MAX_SIGNATURE_IMAGE_BYTES, UnificaMailCore, SignaturesState,
-    StagedSignatureImage,
-};
 use serde::Deserialize;
 use tauri::http::HeaderMap;
 use tauri::ipc::{InvokeBody, Response};
 use tauri::{AppHandle, Emitter, EventTarget, Manager, State, WebviewWindow};
+use unificamail_core::{
+    ApiResult, AppError, ErrorCode, MAX_SIGNATURE_IMAGE_BYTES, SignaturesState,
+    StagedSignatureImage, UnificaMailCore,
+};
 
 use crate::commands::{authorize, parse, respond};
 use crate::rpc_bridge::desktop_rpc_commands;

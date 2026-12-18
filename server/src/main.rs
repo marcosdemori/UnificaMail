@@ -9,11 +9,11 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
+use tokio::net::TcpListener;
+use tokio::sync::watch;
 use unificamail_server::auth::AuthStore;
 use unificamail_server::config::ServerConfig;
 use unificamail_server::state::AppState;
-use tokio::net::TcpListener;
-use tokio::sync::watch;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -43,7 +43,8 @@ fn print_usage() {
 }
 
 fn run_healthcheck() -> ExitCode {
-    let bind_raw = std::env::var("UNIFICAMAIL_BIND").unwrap_or_else(|_| "127.0.0.1:8080".to_owned());
+    let bind_raw =
+        std::env::var("UNIFICAMAIL_BIND").unwrap_or_else(|_| "127.0.0.1:8080".to_owned());
     let port = bind_raw
         .rsplit_once(':')
         .and_then(|(_, p)| p.trim().parse::<u16>().ok())
@@ -74,7 +75,9 @@ fn run_healthcheck() -> ExitCode {
 }
 
 fn run_reset_local_admin(args: &[String]) -> ExitCode {
-    let mut data_dir: Option<PathBuf> = std::env::var("UNIFICAMAIL_DATA_DIR").ok().map(PathBuf::from);
+    let mut data_dir: Option<PathBuf> = std::env::var("UNIFICAMAIL_DATA_DIR")
+        .ok()
+        .map(PathBuf::from);
     let mut email: Option<String> = None;
 
     let mut i = 0;
@@ -107,7 +110,12 @@ fn run_reset_local_admin(args: &[String]) -> ExitCode {
     };
 
     let master_key = ServerConfig::optional_master_key_from_env();
-    match AuthStore::reset_local_admin_cli_with_key(&dir, &addr, "UnificaMail", master_key.as_deref()) {
+    match AuthStore::reset_local_admin_cli_with_key(
+        &dir,
+        &addr,
+        "UnificaMail",
+        master_key.as_deref(),
+    ) {
         Ok((temp_password, totp_secret, otpauth_uri, recovery_codes)) => {
             println!("Local administrator reset completed for {addr}.");
             println!("All existing web sessions have been revoked.");

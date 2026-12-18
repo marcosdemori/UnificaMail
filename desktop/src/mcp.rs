@@ -9,11 +9,13 @@
 
 use std::sync::{Arc, Mutex};
 
-use unificamail_core::{ApiResult, AppError};
-use unificamail_mcp_server::{McpConfig, McpFailureCode, McpHandle, McpServer, McpStatus, StderrAudit};
 use serde::Deserialize;
 use tauri::async_runtime::JoinHandle;
 use tauri::{Emitter, EventTarget, Manager, State, WebviewWindow};
+use unificamail_core::{ApiResult, AppError};
+use unificamail_mcp_server::{
+    McpConfig, McpFailureCode, McpHandle, McpServer, McpStatus, StderrAudit,
+};
 
 use crate::commands::{EmptyArgs, authorize, parse, respond};
 use crate::mcp_sidecar::McpClientConfig;
@@ -56,38 +58,39 @@ pub(crate) fn shared_tools(
     core: unificamail_core::UnificaMailCore,
 ) -> unificamail_core::tools::Tools {
     let default_state = state.clone();
-    let tools = unificamail_core::tools::Tools::new(core, move || default_state.default_account_id())
-        .with_undo_send_seconds({
-            let send_state = state.clone();
-            move || send_state.undo_send_seconds().map_err(Into::into)
-        })
-        .with_locale({
-            let locale_state = state.clone();
-            // The same locale the UI's reply command uses.
-            move || {
-                locale_state
-                    .notification_settings()
-                    .map(|(_, locale)| locale)
-                    .unwrap_or_else(crate::locale::system_locale)
-            }
-        })
-        // The user's switch for letting the assistant read HTML; read per call.
-        .with_read_mail_html({
-            let read_state = state.clone();
-            move || read_state.read_mail_html()
-        })
-        .with_draft_open_check({
-            let handle = app.clone();
-            move |draft_id| {
-                let inline = handle.state::<crate::compose::InlineComposerDraft>().get();
-                crate::window_access::draft_open_in(
-                    handle.webview_windows().into_keys(),
-                    inline,
-                    draft_id,
-                )
-            }
-        })
-        .with_audit(Arc::new(StderrAudit));
+    let tools =
+        unificamail_core::tools::Tools::new(core, move || default_state.default_account_id())
+            .with_undo_send_seconds({
+                let send_state = state.clone();
+                move || send_state.undo_send_seconds().map_err(Into::into)
+            })
+            .with_locale({
+                let locale_state = state.clone();
+                // The same locale the UI's reply command uses.
+                move || {
+                    locale_state
+                        .notification_settings()
+                        .map(|(_, locale)| locale)
+                        .unwrap_or_else(crate::locale::system_locale)
+                }
+            })
+            // The user's switch for letting the assistant read HTML; read per call.
+            .with_read_mail_html({
+                let read_state = state.clone();
+                move || read_state.read_mail_html()
+            })
+            .with_draft_open_check({
+                let handle = app.clone();
+                move |draft_id| {
+                    let inline = handle.state::<crate::compose::InlineComposerDraft>().get();
+                    crate::window_access::draft_open_in(
+                        handle.webview_windows().into_keys(),
+                        inline,
+                        draft_id,
+                    )
+                }
+            })
+            .with_audit(Arc::new(StderrAudit));
     match state.data_dir() {
         Ok(directory) => tools.with_attachment_export_dir(directory.join("mcp").join("exports")),
         Err(_) => tools,

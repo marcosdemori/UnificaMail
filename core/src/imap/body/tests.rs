@@ -181,7 +181,8 @@ fn bodystructure_keeps_related_inline_images_content_location_rfc2231_and_calend
     // and the Content-Location part is marked inline rather than stubbed as an attachment.
     let html = rendered.sanitized_html.as_deref().unwrap();
     assert!(
-        html.contains("data-unificamail-part=\"3\"") && html.contains("data-unificamail-part=\"4\""),
+        html.contains("data-unificamail-part=\"3\"")
+            && html.contains("data-unificamail-part=\"4\""),
         "both multipart/related filename and Content-Location must resolve to part slots: {html}"
     );
     let chart_part = rendered

@@ -695,7 +695,9 @@ mod tests {
         )
         .unwrap();
         assert_eq!(r2.region, "us-east-1");
-        let (r2_url, _, _) = r2.object_url("unificamail/unificamail-sync.v1.json").unwrap();
+        let (r2_url, _, _) = r2
+            .object_url("unificamail/unificamail-sync.v1.json")
+            .unwrap();
         // R2 must force path-style even when path_style=false to avoid TLS wildcard mismatch.
         assert_eq!(
             r2_url.as_str(),
@@ -716,7 +718,9 @@ mod tests {
             None,
         )
         .unwrap();
-        let (dot_url, _, _) = dotted.object_url("unificamail/unificamail-sync.v1.json").unwrap();
+        let (dot_url, _, _) = dotted
+            .object_url("unificamail/unificamail-sync.v1.json")
+            .unwrap();
         assert_eq!(
             dot_url.as_str(),
             "https://s3.us-east-1.amazonaws.com/my.dotted.bucket/unificamail/unificamail-sync.v1.json"
@@ -736,7 +740,9 @@ mod tests {
             None,
         )
         .unwrap();
-        let (pre_url, _, _) = pre.object_url("unificamail/unificamail-sync.v1.json").unwrap();
+        let (pre_url, _, _) = pre
+            .object_url("unificamail/unificamail-sync.v1.json")
+            .unwrap();
         assert_eq!(
             pre_url.as_str(),
             "https://my-bucket.oss-cn-hangzhou.aliyuncs.com/unificamail/unificamail-sync.v1.json"

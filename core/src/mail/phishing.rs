@@ -85,25 +85,23 @@ pub fn analyze_email(
                 domain: domain.to_owned(),
             });
         }
-        if let Some(name) = from_name {
-            if let Some(claimed) = extract_embedded_email_domain(name) {
-                if !domains_related(&claimed, domain) {
-                    reasons.push(PhishingReason::DisplayNameEmailSpoofing {
-                        claimed_domain: claimed,
-                        sender_domain: domain.to_owned(),
-                    });
-                }
-            }
+        if let Some(name) = from_name
+            && let Some(claimed) = extract_embedded_email_domain(name)
+            && !domains_related(&claimed, domain)
+        {
+            reasons.push(PhishingReason::DisplayNameEmailSpoofing {
+                claimed_domain: claimed,
+                sender_domain: domain.to_owned(),
+            });
         }
-        if let Some(reply) = reply_to {
-            if let Some(reply_domain) = email_domain(reply) {
-                if !domains_related(&reply_domain, domain) {
-                    reasons.push(PhishingReason::SuspiciousReplyTo {
-                        from_domain: domain.to_owned(),
-                        reply_to_domain: reply_domain,
-                    });
-                }
-            }
+        if let Some(reply) = reply_to
+            && let Some(reply_domain) = email_domain(reply)
+            && !domains_related(&reply_domain, domain)
+        {
+            reasons.push(PhishingReason::SuspiciousReplyTo {
+                from_domain: domain.to_owned(),
+                reply_to_domain: reply_domain,
+            });
         }
     }
 
@@ -137,10 +135,10 @@ pub fn analyze_email(
         }
     }
 
-    if let Some(html) = sanitized_html {
-        if reasons.len() < MAX_REASONS {
-            detect_html_link_mismatches(html, links, &mut seen_mismatch, &mut reasons);
-        }
+    if let Some(html) = sanitized_html
+        && reasons.len() < MAX_REASONS
+    {
+        detect_html_link_mismatches(html, links, &mut seen_mismatch, &mut reasons);
     }
 
     if reasons.is_empty() {
@@ -238,7 +236,9 @@ fn extract_url_domain_from_text(text: &str) -> Option<String> {
 }
 
 fn extract_embedded_email_domain(display_name: &str) -> Option<String> {
-    for token in display_name.split(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '"' | '\'' | '(' | ')' | ',')) {
+    for token in display_name
+        .split(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '"' | '\'' | '(' | ')' | ','))
+    {
         if let Some(domain) = email_domain(token) {
             return Some(domain);
         }
@@ -335,14 +335,8 @@ mod tests {
 
     #[test]
     fn detects_punycode_domain() {
-        let report = analyze_email(
-            Some("Support"),
-            "help@xn--pypal-4ve.com",
-            None,
-            None,
-            &[],
-        )
-        .expect("should flag punycode");
+        let report = analyze_email(Some("Support"), "help@xn--pypal-4ve.com", None, None, &[])
+            .expect("should flag punycode");
         assert_eq!(report.severity, PhishingSeverity::Medium);
     }
 }

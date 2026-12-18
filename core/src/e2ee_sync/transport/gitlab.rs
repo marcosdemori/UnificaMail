@@ -699,7 +699,9 @@ mod tests {
                             "403 Forbidden",
                             br#"{"error":"insufficient_scope"}"#.to_vec(),
                         )
-                    } else if path == "/alice/unificamail-backup.git/info/refs?service=git-receive-pack" {
+                    } else if path
+                        == "/alice/unificamail-backup.git/info/refs?service=git-receive-pack"
+                    {
                         let mut out = b"001f# service=git-receive-pack\n00000000".to_vec();
                         out.truncate(out.len());
                         ("200 OK", out)

@@ -1,10 +1,10 @@
 //! Email signature management and draft application commands.
 
+use serde_json::Value;
 use unificamail_core::{
     AppError, ApplyDraftSignatureRequest, SaveSignatureRequest, SetAccountSignatureRequest,
     SetDefaultSignatureRequest,
 };
-use serde_json::Value;
 
 use crate::{EmptyArgs, HostRpcContext, IdArgs, RpcScope, WriteArgs, parse_args, to_json};
 

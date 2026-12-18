@@ -16,21 +16,22 @@ use std::path::{Path, PathBuf};
 use std::slice;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use unificamail_core::secrets::SecretStore;
-use unificamail_core::tools::Tools;
-use unificamail_core::{
-    AiService, ApiResult, AppError, Assistant, CoreEvent, ErrorCode, EventSink, Events, UnificaMailCore,
-    SettingsStore, SupportedLocale,
-};
 use serde::Serialize;
 use serde_json::json;
 use tokio::runtime::{Builder as RuntimeBuilder, Handle, Runtime};
+use unificamail_core::secrets::SecretStore;
+use unificamail_core::tools::Tools;
+use unificamail_core::{
+    AiService, ApiResult, AppError, Assistant, CoreEvent, ErrorCode, EventSink, Events,
+    SettingsStore, SupportedLocale, UnificaMailCore,
+};
 use uuid::Uuid;
 
 pub use body_protocol::UnificaMailBodyResponse;
 pub use secrets::{
-    UnificaMailHostStringFreeCallback, UnificaMailSecretDeleteCallback, UnificaMailSecretGetCallback,
-    UnificaMailSecretSetCallback, SECRET_STATUS_LOCKED, SECRET_STATUS_OK, SECRET_STATUS_UNAVAILABLE,
+    SECRET_STATUS_LOCKED, SECRET_STATUS_OK, SECRET_STATUS_UNAVAILABLE,
+    UnificaMailHostStringFreeCallback, UnificaMailSecretDeleteCallback,
+    UnificaMailSecretGetCallback, UnificaMailSecretSetCallback,
 };
 
 use body_protocol::MobileBodyProtocol;
@@ -848,7 +849,8 @@ mod tests {
 
         let ptrs = [valid_der.as_ptr(), bogus.as_ptr()];
         let lens = [valid_der.len(), bogus.len()];
-        let installed = unsafe { unificamail_install_tls_root_certs(ptrs.as_ptr(), lens.as_ptr(), 2) };
+        let installed =
+            unsafe { unificamail_install_tls_root_certs(ptrs.as_ptr(), lens.as_ptr(), 2) };
         assert_eq!(installed, 1);
 
         // Clearing back to empty returns 0.
@@ -867,7 +869,8 @@ mod tests {
         assert_eq!(call_init(dir.path())["ok"], true);
 
         // Invalid/unregistered URL returns 404 with RESOURCE_CSP and frees cleanly.
-        let bad_url = CString::new("unificamail-body://localhost/document/missing?token=nope").unwrap();
+        let bad_url =
+            CString::new("unificamail-body://localhost/document/missing?token=nope").unwrap();
         let resp = unsafe { unificamail_body_fetch(bad_url.as_ptr()) };
         assert_eq!(resp.status, 404);
         assert_eq!(resp.body_len, 0);

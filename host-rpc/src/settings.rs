@@ -1,9 +1,9 @@
 //! Settings retrieval and patch commands with synchronized core/host side effects.
 
-use unificamail_core::secrets::SecretValue;
-use unificamail_core::{AccountAuthenticationSummary, AppError, SettingsPatch, SettingsSnapshot};
 use serde::Deserialize;
 use serde_json::Value;
+use unificamail_core::secrets::SecretValue;
+use unificamail_core::{AccountAuthenticationSummary, AppError, SettingsPatch, SettingsSnapshot};
 
 use crate::{EmptyArgs, HostRpcContext, WriteArgs, parse_args, to_json};
 
@@ -165,8 +165,8 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use unificamail_core::{
-        AiService, AppError, ErrorCode, UnificaMailCore, RemoteImagePolicy, SecuritySettings,
-        SettingsPatch, SettingsStore, assistant::Assistant,
+        AiService, AppError, ErrorCode, RemoteImagePolicy, SecuritySettings, SettingsPatch,
+        SettingsStore, UnificaMailCore, assistant::Assistant,
     };
 
     use super::*;
@@ -175,8 +175,10 @@ mod tests {
 
     impl TempDir {
         fn new() -> Self {
-            let path = std::env::temp_dir()
-                .join(format!("unificamail-host-rpc-settings-{}", uuid::Uuid::new_v4()));
+            let path = std::env::temp_dir().join(format!(
+                "unificamail-host-rpc-settings-{}",
+                uuid::Uuid::new_v4()
+            ));
             std::fs::create_dir_all(&path).unwrap();
             Self(path)
         }
@@ -242,6 +244,8 @@ mod tests {
                 security: Some(SecuritySettings {
                     remote_images: RemoteImagePolicy::Ask,
                     sender_avatars: false,
+                    detect_phishing: true,
+                    strip_tracking_pixels: true,
                     trusted_image_senders: vec!["alice@example.com".into()],
                     trusted_image_domains: vec!["news.example.com".into()],
                 }),
@@ -259,6 +263,8 @@ mod tests {
                 security: Some(SecuritySettings {
                     remote_images: RemoteImagePolicy::Ask,
                     sender_avatars: false,
+                    detect_phishing: true,
+                    strip_tracking_pixels: true,
                     trusted_image_senders: vec![],
                     trusted_image_domains: vec!["news.example.com".into()],
                 }),
@@ -276,6 +282,8 @@ mod tests {
                 security: Some(SecuritySettings {
                     remote_images: RemoteImagePolicy::Automatic,
                     sender_avatars: false,
+                    detect_phishing: true,
+                    strip_tracking_pixels: true,
                     trusted_image_senders: vec![],
                     trusted_image_domains: vec!["news.example.com".into()],
                 }),
@@ -292,6 +300,8 @@ mod tests {
                 security: Some(SecuritySettings {
                     remote_images: RemoteImagePolicy::Ask,
                     sender_avatars: false,
+                    detect_phishing: true,
+                    strip_tracking_pixels: true,
                     trusted_image_senders: vec![],
                     trusted_image_domains: vec!["news.example.com".into()],
                 }),
@@ -309,6 +319,8 @@ mod tests {
                 security: Some(SecuritySettings {
                     remote_images: RemoteImagePolicy::Never,
                     sender_avatars: false,
+                    detect_phishing: true,
+                    strip_tracking_pixels: true,
                     trusted_image_senders: vec![],
                     trusted_image_domains: vec!["news.example.com".into()],
                 }),

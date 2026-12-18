@@ -513,7 +513,8 @@ mod tests {
         let html = format!("<p>{}</p>", var("recipientName", "各位"));
         let pending = fill(&html, &values(vec![]));
         assert!(
-            pending.contains("data-unificamail-var=\"recipientName\"") && !pending.contains("filled"),
+            pending.contains("data-unificamail-var=\"recipientName\"")
+                && !pending.contains("filled"),
             "{pending}"
         );
         let one = fill(&html, &values(vec![who(Some("张三"), "z@x.cn")]));

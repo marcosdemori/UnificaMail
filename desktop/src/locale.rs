@@ -1,6 +1,6 @@
 //! Platform locale detection stays in the desktop host.
-use unificamail_core::SupportedLocale;
 use std::sync::OnceLock;
+use unificamail_core::SupportedLocale;
 
 pub(crate) fn system_locale() -> SupportedLocale {
     static LOCALE: OnceLock<SupportedLocale> = OnceLock::new();

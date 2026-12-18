@@ -2243,7 +2243,8 @@ fn accepted_sent_copy(fixture: &Fixture) -> String {
         .unwrap()
         .put(raw)
         .unwrap();
-    let db = rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3")).unwrap();
+    let db =
+        rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3")).unwrap();
     db.execute(
         "INSERT INTO outbox(id, account_id, client_mutation_id, queue_canonical, message_id,
          snapshot_hash, snapshot_size, envelope, subject, recipients_preview, recipient_count,
@@ -2312,7 +2313,8 @@ async fn cached_sent_identity_refreshes_despite_unchanged_status_then_stops() {
 
     // A migrated cache has the standard Message-ID and an empty policy stamp.
     // Keep the round's STATUS memory unchanged to exercise the skip guard.
-    let db = rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3")).unwrap();
+    let db =
+        rusqlite::Connection::open(fixture._directory.path().join("unificamail.sqlite3")).unwrap();
     db.execute("UPDATE messages SET sent_identity_policy = ''", [])
         .unwrap();
     let before: String = db

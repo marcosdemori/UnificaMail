@@ -3,12 +3,12 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use unificamail_core::{
-    ApiResult, AppError, CloseBehavior, ErrorCode, SettingsSnapshot, SupportedLocale,
-};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, EventTarget, Manager, State, WebviewWindow};
 use tauri_plugin_window_state::AppHandleExt;
+use unificamail_core::{
+    ApiResult, AppError, CloseBehavior, ErrorCode, SettingsSnapshot, SupportedLocale,
+};
 
 use crate::commands::{authorize, parse, respond};
 use crate::state::DesktopState;

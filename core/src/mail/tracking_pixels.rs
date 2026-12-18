@@ -86,10 +86,10 @@ pub fn is_tracking_pixel_element(
     if is_tiny_dimension(width) && is_tiny_dimension(height) {
         return true;
     }
-    if let Some(style) = style {
-        if is_hidden_or_tiny_style(style) {
-            return true;
-        }
+    if let Some(style) = style
+        && is_hidden_or_tiny_style(style)
+    {
+        return true;
     }
     false
 }
@@ -162,7 +162,9 @@ fn is_tiny_dimension(raw: Option<&str>) -> bool {
         .or_else(|| value.strip_suffix("PX"))
         .unwrap_or(value)
         .trim();
-    numeric.parse::<f32>().is_ok_and(|px| px >= 0.0 && px <= 1.0)
+    numeric
+        .parse::<f32>()
+        .is_ok_and(|px| (0.0..=1.0).contains(&px))
 }
 
 fn is_hidden_or_tiny_style(style: &str) -> bool {
@@ -209,9 +211,21 @@ mod tests {
         ];
         let report = strip_tracking_pixels(html, &urls);
         assert_eq!(report.removed_count, 2);
-        assert!(report.stripped_html.contains(r#"data-unificamail-remote="0""#));
-        assert!(!report.stripped_html.contains(r#"data-unificamail-remote="1""#));
-        assert!(!report.stripped_html.contains(r#"data-unificamail-remote="2""#));
+        assert!(
+            report
+                .stripped_html
+                .contains(r#"data-unificamail-remote="0""#)
+        );
+        assert!(
+            !report
+                .stripped_html
+                .contains(r#"data-unificamail-remote="1""#)
+        );
+        assert!(
+            !report
+                .stripped_html
+                .contains(r#"data-unificamail-remote="2""#)
+        );
         assert_eq!(
             report.tracker_domains,
             vec!["analytics.example.com", "track.hubspot.com"]

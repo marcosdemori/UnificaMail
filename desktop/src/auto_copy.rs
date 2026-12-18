@@ -8,9 +8,9 @@ use std::{
 };
 
 use chrono::{DateTime, Utc};
-use unificamail_core::mail::verification_code::is_candidate_subject;
-use unificamail_core::{AppError, ErrorCode, UnificaMailCore, NewMail, SettingsSnapshot};
 use tauri::{AppHandle, Manager};
+use unificamail_core::mail::verification_code::is_candidate_subject;
+use unificamail_core::{AppError, ErrorCode, NewMail, SettingsSnapshot, UnificaMailCore};
 
 use crate::{state::DesktopState, verification_codes};
 

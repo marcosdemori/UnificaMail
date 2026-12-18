@@ -396,7 +396,10 @@ mod tests {
         assert!(pt.contains("Brazilian Portuguese"));
         assert!(pt.contains("about 25 words"));
         assert!(pt.contains("Três dias fora e 12 novas mensagens"));
-        assert!(pt.contains("Você recebeu 42 e-mails nos últimos 7 dias"), "the bad example");
+        assert!(
+            pt.contains("Você recebeu 42 e-mails nos últimos 7 dias"),
+            "the bad example"
+        );
         assert!(!pt.contains("Three days away"));
         let en = summary_system(SupportedLocale::En);
         assert!(en.contains("about 25 words"));

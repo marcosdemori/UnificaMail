@@ -1,12 +1,12 @@
 //! AI provider connection, model selection, catalog, and test commands.
 
+use serde::Deserialize;
+use serde_json::Value;
 use unificamail_core::secrets::SecretValue;
 use unificamail_core::settings::ServiceRoute;
 use unificamail_core::{
     AiModelRef, AiModelSource, AppError, RemoveAiModel, SaveAiConnection, SaveAiModel,
 };
-use serde::Deserialize;
-use serde_json::Value;
 
 use crate::{EmptyArgs, HostRpcContext, IdArgs, WriteArgs, parse_args, to_json};
 
