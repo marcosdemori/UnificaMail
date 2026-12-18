@@ -6,7 +6,7 @@ import { UnificaMailClientError } from '@/lib/unificamail-client'
 import type { AccountDraft } from './account-draft'
 import { ConnectionForm } from './connection-form'
 import { exampleAccount } from './test-fixtures'
-import { ICLOUD_PROVIDER, MAIL_139_PROVIDER, NETEASE_126_PROVIDER, NETEASE_163_PROVIDER, NETEASE_YEAH_PROVIDER, QQ_PROVIDER, type MailProvider } from './providers'
+import { ICLOUD_PROVIDER, YAHOO_PROVIDER, type MailProvider } from './providers'
 
 type Submit = (connection: ConnectionInput, draft: AccountDraft) => Promise<void> | void
 
@@ -72,11 +72,11 @@ describe('connection form', () => {
     })
   })
 
-  it.each([QQ_PROVIDER, NETEASE_163_PROVIDER, NETEASE_126_PROVIDER, NETEASE_YEAH_PROVIDER, MAIL_139_PROVIDER, ICLOUD_PROVIDER])('keeps saved $id endpoints, login identities, credentials and proxy instead of reapplying its preset', async (provider) => {
+  it.each([YAHOO_PROVIDER, ICLOUD_PROVIDER])('keeps saved $id endpoints, login identities, credentials and proxy instead of reapplying its preset', async (provider) => {
     const account = exampleAccount({
       providerId: provider.id, emailAddress: `synthetic@${provider.preset!.domains[0]}`,
-      imap: { host: 'imap.custom.example', port: 1993, tls: 'implicit', username: 'receive-identity@qq.com' },
-      smtp: { host: 'smtp.custom.example', port: 1587, tls: 'startTls', username: 'send-identity@qq.com' },
+      imap: { host: 'imap.custom.example', port: 1993, tls: 'implicit', username: 'receive-identity@example.com' },
+      smtp: { host: 'smtp.custom.example', port: 1587, tls: 'startTls', username: 'send-identity@example.com' },
       route: { kind: 'custom', proxyKind: 'httpConnect', host: 'proxy.example.com', port: 8080, dns: 'proxy', imageProxyDns: false, authentication: null },
     })
     const { submit } = renderForm(account, vi.fn(), provider)
@@ -126,7 +126,7 @@ describe('connection form', () => {
     expect(screen.queryByLabelText('Código de autorização de entrada')).not.toBeInTheDocument()
   })
 
-  it.each([QQ_PROVIDER, NETEASE_163_PROVIDER, NETEASE_126_PROVIDER, NETEASE_YEAH_PROVIDER, MAIL_139_PROVIDER])('opens $id advanced settings and focuses a hidden field rejected by the backend', async (provider) => {
+  it.each([YAHOO_PROVIDER, ICLOUD_PROVIDER])('opens $id advanced settings and focuses a hidden field rejected by the backend', async (provider) => {
     const account = exampleAccount({ providerId: provider.id, emailAddress: `synthetic@${provider.preset!.domains[0]}` })
     renderForm(account, () => {
       throw new UnificaMailClientError({ code: 'validation', field: 'imap.host', message: 'Servidor inválido.' })
@@ -144,12 +144,10 @@ describe('connection form', () => {
     })
   })
 
-  it('lets a 139 user explicitly replace each login name without changing the mailbox address', async () => {
-    const { submit } = renderForm(null, vi.fn(), MAIL_139_PROVIDER)
-    expect(screen.getByText(MAIL_139_PROVIDER.setup!.emailHint)).toHaveTextContent('nas configurações Avançadas')
-    expect(screen.getByText(MAIL_139_PROVIDER.setup!.credentialHint)).toHaveTextContent('90 dias')
-    fireEvent.change(screen.getByLabelText('Endereço de e-mail'), { target: { value: 'synthetic@139.com' } })
-    fireEvent.change(screen.getByLabelText('Código de autorização'), { target: { value: 'synthetic-code' } })
+  it('lets a Yahoo user explicitly replace each login name without changing the mailbox address', async () => {
+    const { submit } = renderForm(null, vi.fn(), YAHOO_PROVIDER)
+    fireEvent.change(screen.getByLabelText('Endereço de e-mail'), { target: { value: 'synthetic@yahoo.com' } })
+    fireEvent.change(screen.getByLabelText('Senha específica de app'), { target: { value: 'synthetic-code' } })
     await userEvent.click(screen.getByText('Configurações avançadas'))
     expect(screen.getByLabelText('Nome de usuário de login de IMAP')).toHaveValue('')
     expect(screen.getByLabelText('Nome de usuário de login de SMTP')).toHaveValue('')
@@ -157,7 +155,7 @@ describe('connection form', () => {
     fireEvent.change(screen.getByLabelText('Nome de usuário de login de SMTP'), { target: { value: 'synthetic-outgoing-login' } })
     await userEvent.click(screen.getByRole('button', { name: 'Salvar conta' }))
     expect(submit.mock.calls[0][0]).toMatchObject({
-      emailAddress: 'synthetic@139.com', providerId: '139',
+      emailAddress: 'synthetic@yahoo.com', providerId: 'yahoo',
       imap: { username: 'synthetic-phone-login' }, smtp: { username: 'synthetic-outgoing-login' },
     })
   })
@@ -210,16 +208,16 @@ describe('connection form', () => {
     expect(submit.mock.calls[0][0].authentication).toEqual({ kind: 'password', mode: 'separate', imapPassword: { action: 'replace', value: 'receive-secret' }, smtpPassword: { action: 'replace', value: 'send-secret' } })
   })
 
-  it.each([NETEASE_163_PROVIDER, NETEASE_126_PROVIDER, NETEASE_YEAH_PROVIDER])('clears an in-flight $id authorization code and prevents duplicate submissions', async (provider) => {
+  it.each([YAHOO_PROVIDER])('clears an in-flight $id app password and prevents duplicate submissions', async (provider) => {
     let finish!: () => void
     const { submit } = renderForm(null, () => new Promise<void>((resolve) => { finish = resolve }), provider)
     fireEvent.change(screen.getByLabelText('Endereço de e-mail'), { target: { value: `synthetic@${provider.preset!.domains[0]}` } })
-    fireEvent.change(screen.getByLabelText('Código de autorização'), { target: { value: 'synthetic-authorization-code' } })
+    fireEvent.change(screen.getByLabelText('Senha específica de app'), { target: { value: 'synthetic-authorization-code' } })
     const save = screen.getByRole('button', { name: 'Salvar conta' })
     fireEvent.click(save)
     fireEvent.click(save)
     expect(submit).toHaveBeenCalledOnce()
-    expect(screen.getByLabelText('Código de autorização')).toHaveValue('')
+    expect(screen.getByLabelText('Senha específica de app')).toHaveValue('')
     expect(screen.getByRole('button', { name: 'Salvando…' })).toBeDisabled()
     expect(submit.mock.calls[0][0].authentication).toEqual({ kind: 'password', mode: 'shared', password: { action: 'replace', value: 'synthetic-authorization-code' } })
     await act(async () => { finish() })

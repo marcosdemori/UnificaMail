@@ -13,7 +13,7 @@ You do not need a UnificaMail account. Just add the email accounts you already u
 4. Give the mailbox a name, icon and color tag, then click **Finish**. UnificaMail starts syncing in the background right away and lets you optionally connect an AI model or skip straight to your mail.
 
 :::tip[Why can't I use my regular webmail password?]
-To protect your account, providers like Gmail, iCloud, QQ and 163 require a separate **app password** or **authorization code** for desktop mail apps. It is only used for sending and receiving mail, separate from your main password, and can be replaced anytime.
+To protect your account, providers like Gmail, iCloud and Yahoo require a separate **app password** for desktop mail apps. It is only used for sending and receiving mail, separate from your main password, and can be replaced anytime.
 :::
 
 ## Provider setup guides
@@ -57,44 +57,6 @@ Changing your Google Account password turns off existing app passwords; generate
 3. Choose **iCloud** in UnificaMail and enter your iCloud Mail address and that password.
 
 Changing or resetting your Apple Account password revokes app-specific passwords; create a new one and update it in UnificaMail.
-
-</details>
-
-<details>
-<summary><strong>QQ Mail, 163 / 126 / Yeah / 139 Mail</strong></summary>
-
-1. Sign in to your provider's webmail in a browser and open its settings.
-2. Turn on email client access and generate an **authorization code**.
-3. Choose the provider in UnificaMail, enter your full email address and paste the authorization code as the password.
-
-</details>
-
-<details>
-<summary><strong>Sina Mail</strong></summary>
-
-Choose **Sina Free Mail** for a free `@sina.com` or `@sina.cn` address. In Sina webmail, [turn on client access and generate an authorization code](https://help.sina.com.cn/comquestiondetail/view/1566/) (both steps are needed), then enter your address and code in UnificaMail. For Sina VIP mailboxes, use **Manual setup**.
-
-</details>
-
-<details>
-<summary><strong>Feishu Mail / Lark Mail</strong></summary>
-
-If Feishu or Lark hosts your company mailbox, choose **Feishu Mail (China)** or **Lark Mail (International)** even if your address uses your company's domain:
-
-1. Ask your administrator to allow third-party mail clients.
-2. In the Feishu or Lark desktop app, open **Settings → Mail → Third-party email client login** and generate a device-specific password.
-3. Enter your full member email address and that password in UnificaMail.
-
-</details>
-
-<details>
-<summary><strong>Alibaba Cloud Mail / Alibaba Mail (Enterprise)</strong></summary>
-
-Choose **Alibaba Cloud Mail** for an `@aliyun.com` address, or **Alibaba Mail (Enterprise)** for a custom organization domain hosted by Alibaba Mail:
-
-1. Sign in to webmail (`mail.aliyun.com` or `qiye.aliyun.com`) and make sure client access is enabled (for enterprise accounts, your administrator must allow third-party mail clients).
-2. If **third-party client security password** is turned on or enforced, open **Settings → Account & Security → Account Security** in webmail and generate a 16-character security password.
-3. Enter your full email address and password in UnificaMail (use the 16-character security password when enabled). If your enterprise tenant uses Hong Kong, Singapore, or legacy `mxhichina.com` servers, update the hosts in **Advanced settings**.
 
 </details>
 

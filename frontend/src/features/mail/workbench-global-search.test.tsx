@@ -67,7 +67,7 @@ describe('global cross-folder mail search', () => {
 
     // Server archive message.
     await userEvent.type(second.input, 'exame')
-    expect(await within(second.palette).findByRole('option', { name: /Aviso de agendamento do\s*exame\s*médico anual.*Notificações/ })).toBeInTheDocument()
+    expect(await within(second.palette).findByRole('option', { name: /Aviso de agendamento do\s*exame\s*médico anual.*Arquivados/ })).toBeInTheDocument()
 
     // Sent message (including local-only sent copy).
     await userEvent.clear(second.input)
@@ -79,7 +79,7 @@ describe('global cross-folder mail search', () => {
     await userEvent.clear(second.input)
     await userEvent.type(second.input, 'interrupção')
     await waitFor(() => {
-      const options = within(second.palette).getAllByRole('option', { name: /interrupção.*Notificações/ })
+      const options = within(second.palette).getAllByRole('option', { name: /Aviso de\s*interrupção/ })
       expect(options.some((node) => node.textContent?.includes('Material offline'))).toBe(true)
     })
 

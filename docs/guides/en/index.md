@@ -18,7 +18,7 @@ UnificaMail is a free, open-source email workspace for macOS, Windows and Linux.
 ## Start here
 
 - [Install and update](/en/docs/install/): install UnificaMail on macOS, Windows or Linux, and keep it up to date.
-- [Add an account](/en/docs/add-account/): connect your mailboxes, including how to get an app password or authorization code.
+- [Add an account](/en/docs/add-account/): connect your mailboxes, including how to get an app password.
 - [Reading and organizing](/en/docs/reading/): explore Now, the unified inbox, date grouping, one-click verification codes and search.
 - [Writing and sending](/en/docs/writing/): compose mail, add attachments, use local drafts, undo send and check the outbox.
 - [Translate emails](/en/docs/translation/): translate foreign-language mail in place while keeping its layout.

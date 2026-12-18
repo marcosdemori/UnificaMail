@@ -14,8 +14,8 @@ const PERSONAL = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const STUDIO = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
 const OUTLOOK = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
 const ICLOUD = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
-const QQ = 'ffffffff-ffff-4fff-8fff-ffffffffffff'
-const NETEASE = '16316316-3163-4163-8163-163163163163'
+const YAHOO = 'ffffffff-ffff-4fff-8fff-ffffffffffff'
+const SCHOOL = '16316316-3163-4163-8163-163163163163'
 const CAMPUS = '0e0e0e0e-0e0e-4e0e-8e0e-0e0e0e0e0e0e'
 
 const me = (address: string): MailAddress => ({ name: 'Alex Morgan', address })
@@ -24,8 +24,8 @@ const ME = {
   [PERSONAL]: me('alex.morgan.demo@gmail.com'),
   [OUTLOOK]: me('alex.morgan.demo@outlook.com'),
   [ICLOUD]: me('alex.morgan.demo@icloud.com'),
-  [QQ]: me('alex.morgan.demo@qq.com'),
-  [NETEASE]: me('alex_morgan_demo@163.com'),
+  [YAHOO]: me('alex.morgan.demo@yahoo.com'),
+  [SCHOOL]: me('alex.morgan.school.demo@gmail.com'),
   [CAMPUS]: me('alex.morgan@example.org'),
   [STUDIO]: me('alex@example.net'),
 } as Record<string, MailAddress>
@@ -51,14 +51,14 @@ export type ShowcaseAccount =
   | { id: string; config: AccountConfigInput }
   | { id: string; oauth: { providerId: 'microsoft-personal' | 'microsoft-work'; address: string; profile: ReturnType<typeof profile> } }
 
-/** One account per common sign-in kind: Microsoft OAuth, app passwords, authorization codes, Exchange EWS and plain IMAP. */
+/** One account per common sign-in kind: Microsoft OAuth, app passwords, Exchange EWS and plain IMAP. */
 const accounts: ShowcaseAccount[] = [
   { id: WORK, oauth: { providerId: 'microsoft-work', address: ME[WORK].address, profile: profile('Work') } },
   { id: PERSONAL, config: imap(PERSONAL, 'gmail', 'Gmail', ['imap.gmail.com', 'smtp.gmail.com', 465]) },
   { id: OUTLOOK, oauth: { providerId: 'microsoft-personal', address: ME[OUTLOOK].address, profile: profile('Outlook') } },
   { id: ICLOUD, config: imap(ICLOUD, 'icloud', 'iCloud', ['imap.mail.me.com', 'smtp.mail.me.com', 587]) },
-  { id: QQ, config: imap(QQ, 'qq', 'QQ', ['imap.qq.com', 'smtp.qq.com', 465]) },
-  { id: NETEASE, config: imap(NETEASE, 'netease163', '163', ['imap.163.com', 'smtp.163.com', 465]) },
+  { id: YAHOO, config: imap(YAHOO, 'yahoo', 'Yahoo', ['imap.mail.yahoo.com', 'smtp.mail.yahoo.com', 465]) },
+  { id: SCHOOL, config: imap(SCHOOL, 'gmail', 'School', ['imap.gmail.com', 'smtp.gmail.com', 465]) },
   {
     id: CAMPUS,
     config: {
@@ -80,7 +80,7 @@ const customFolders: CustomFolders = {
     ['projects/atlas', 'Atlas', 'projects', true],
   ],
   [PERSONAL]: [['travel', 'Travel', null, true]],
-  [NETEASE]: [['thesis', 'Tese', null, true]],
+  [SCHOOL]: [['thesis', 'Tese', null, true]],
 }
 
 const SUBJECTS = {
@@ -142,14 +142,14 @@ Sara`,
     attachments: [['onboarding-review.pdf', 'application/pdf', 2_140_000]],
   },
   {
-    account: QQ,
+    account: YAHOO,
     from: { name: 'Wang Lei', address: 'wang.lei@example.com' },
     subject: SUBJECTS.badminton,
     text: 'Sábado às dez da manhã, quadra 3 do ginásio, reservada por duas horas. O Zhou e o Jie também vêm, dá certinho para uma partida de duplas. Se puder, me responda para eu passar o número de pessoas à recepção. Eu levo as petecas, você só precisa da raquete.',
     hoursAgo: 1.5,
   },
   {
-    account: NETEASE,
+    account: SCHOOL,
     from: { name: 'Profa. Zhang', address: 'zhang.wen@example.org' },
     folder: 'thesis',
     subject: SUBJECTS.thesis,
@@ -220,7 +220,7 @@ Zhang Wen`,
     attachments: [['itinerary.pdf', 'application/pdf', 134_000]],
   },
   {
-    account: QQ,
+    account: YAHOO,
     from: { name: 'Entrega Expressa', address: 'notice@example.net' },
     subject: 'Sua encomenda chegou ao ponto de retirada',
     text: 'Sua encomenda chegou ao ponto de retirada da portaria leste. Código de retirada 6-2-1035; retire em até 3 dias. Horário de funcionamento: 08:00–21:00.',
@@ -351,7 +351,7 @@ Lena Fischer`,
     attachments: [['logo-round-2.png', 'image/png', 820_000]],
   },
   {
-    account: NETEASE,
+    account: SCHOOL,
     from: { name: 'Energia da Cidade', address: 'bill@example.net' },
     subject: 'Sua fatura de energia de outubro',
     text: 'Prezado cliente: seu consumo de energia em outubro foi de 186 kWh, com valor a pagar de R$ 98,40 e vencimento em 20 de novembro. A nota fiscal eletrônica segue em anexo.',
@@ -428,7 +428,7 @@ Lena Fischer`,
 
 /** The AI draft the first saved chat points to. */
 const REPLY_DRAFT = {
-  account: QQ,
+  account: YAHOO,
   source: SUBJECTS.badminton,
   to: { name: 'Wang Lei', address: 'wang.lei@example.com' },
   subject: `Re: ${SUBJECTS.badminton}`,
@@ -459,11 +459,11 @@ function chats(ptBr: boolean, refs: ChatRefs): SeedChat[] {
 
 1. **Decisões do roteiro** (Work · Microsoft 365) — Priscilla precisa de três respostas até sexta-feira: idiomas do lançamento, qual fluxo de integração manter e quem será responsável pelo guia de migração.
    ${card('Quarterly roadmap: what we need from you', SUBJECTS.roadmap)}
-2. **Comentários sobre a tese** (163) — a Profa. Zhang pediu três ajustes no capítulo 3, com prazo até a próxima quarta-feira.
+2. **Comentários sobre a tese** (School) — a Profa. Zhang pediu três ajustes no capítulo 3, com prazo até a próxima quarta-feira.
    ${card('Comentários sobre o capítulo 3 da tese', SUBJECTS.thesis)}
 3. **Horário da reunião da próxima semana** (Gmail) — Tanaka sugere terça-feira às 15:00 ou quarta-feira às 10:00. A mensagem está em japonês.
    ${card('来週の打ち合わせについて', SUBJECTS.tanaka)}
-4. **Badminton no sábado** (QQ) — Wang Lei está esperando você confirmar o número de pessoas.
+4. **Badminton no sábado** (Yahoo) — Wang Lei está esperando você confirmar o número de pessoas.
    ${card('Badminton no sábado, quadra reservada', SUBJECTS.badminton)}
 
 Além disso, a conta University terá manutenção do servidor no sábado, das 22:00 às 02:00. Não precisa responder, mas nenhum e-mail novo chegará nesse período.`
@@ -471,18 +471,18 @@ Além disso, a conta University terá manutenção do servidor no sábado, das 2
 
 1. **Roadmap decisions** (Work · Microsoft 365) — Priscilla needs three answers by Friday: launch languages, which onboarding flow to keep, and who owns the migration guide.
    ${card('Quarterly roadmap: what we need from you', SUBJECTS.roadmap)}
-2. **Thesis feedback** (163) — three changes to chapter 3, due next Wednesday.
+2. **Thesis feedback** (School) — three changes to chapter 3, due next Wednesday.
    ${card('Comentários sobre o capítulo 3 da tese', SUBJECTS.thesis)}
 3. **Meeting time next week** (Gmail) — Tanaka suggests Tuesday 15:00 or Wednesday 10:00. The message is in Japanese.
    ${card('来週の打ち合わせについて', SUBJECTS.tanaka)}
-4. **Saturday badminton** (QQ) — Wang Lei is waiting to confirm numbers.
+4. **Saturday badminton** (Yahoo) — Wang Lei is waiting to confirm numbers.
    ${card('Badminton no sábado, quadra reservada', SUBJECTS.badminton)}
 
 Also: the University account has server maintenance on Saturday from 22:00 to 02:00. No reply needed, but no new mail will arrive during that window.`
   const draftAsk = ptBr ? 'Responda primeiro ao Wang Lei: sábado dá certo, eu levo a raquete.' : "Reply to Wang Lei first: Saturday works, I'll bring my racket."
   const draftReply = ptBr
-    ? 'Aqui está o rascunho, da sua conta QQ. Abra para editar ou enviar:'
-    : "Here's the draft, from your QQ account. Open it to edit or send:"
+    ? 'Aqui está o rascunho, da sua conta Yahoo. Abra para editar ou enviar:'
+    : "Here's the draft, from your Yahoo account. Open it to edit or send:"
 
   const archiveAsk = ptBr ? 'Arquive as notificações de build que já li' : 'Archive the build notifications I have already read'
   const archiveReply = ptBr

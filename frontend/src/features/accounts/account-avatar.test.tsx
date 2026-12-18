@@ -2,14 +2,14 @@ import { render } from '@/test/render'
 import { describe, expect, it } from 'vitest'
 import { AccountAvatar } from './account-avatar'
 import { ACCOUNT_COLORS, accountTextColor } from './account-color'
-import { FEISHU_PROVIDER, ICLOUD_PROVIDER, SINA_PROVIDER, LARK_PROVIDER, MAIL_139_PROVIDER, NETEASE_126_PROVIDER, NETEASE_163_PROVIDER, NETEASE_YEAH_PROVIDER, QQ_PROVIDER } from './providers'
+import { ICLOUD_PROVIDER, YAHOO_PROVIDER, YANDEX_PROVIDER } from './providers'
 
 describe('account avatar', () => {
   it('defaults a known provider to its bundled logo with the account color as a thin border and requested size', () => {
-    const { container } = render(<AccountAvatar displayName="Trabalho" color="#2563eb" providerId="qq" className="size-[18px] text-[10px]" />)
+    const { container } = render(<AccountAvatar displayName="Trabalho" color="#2563eb" providerId="yahoo" className="size-[18px] text-[10px]" />)
     const avatar = container.querySelector('[data-slot="account-avatar"]')!
     const logo = avatar.querySelector('img')!
-    expect(logo).toHaveAttribute('src', QQ_PROVIDER.logo)
+    expect(logo).toHaveAttribute('src', YAHOO_PROVIDER.logo)
     expect(logo).toHaveAttribute('alt', '')
     expect(logo).toHaveAttribute('aria-hidden', 'true')
     expect(avatar).toHaveAttribute('aria-hidden', 'true')
@@ -23,24 +23,24 @@ describe('account avatar', () => {
 
   it('rounds only official launcher icons, which are published as full-bleed squares', () => {
     const { container } = render(<>
-      <AccountAvatar displayName="Sina" color={null} providerId="sina" />
-      <AccountAvatar displayName="QQ" color={null} providerId="qq" />
+      <AccountAvatar displayName="Yandex" color={null} providerId="yandex" />
+      <AccountAvatar displayName="Yahoo" color={null} providerId="yahoo" />
     </>)
-    const [sina, qq] = [...container.querySelectorAll('[data-slot="account-avatar"] img')]
-    expect(sina).toHaveAttribute('src', SINA_PROVIDER.logo)
-    expect(sina).toHaveClass('rounded-[22.5%]')
-    expect(qq).not.toHaveClass('rounded-[22.5%]')
+    const [yandex, yahoo] = [...container.querySelectorAll('[data-slot="account-avatar"] img')]
+    expect(yandex).toHaveAttribute('src', YANDEX_PROVIDER.logo)
+    expect(yandex).toHaveClass('rounded-[22.5%]')
+    expect(yahoo).not.toHaveClass('rounded-[22.5%]')
   })
 
   it('uses the original colored initial when the account disables its provider icon', () => {
-    const { container } = render(<AccountAvatar displayName=" mail" color="#16a34a" providerId="qq" useProviderIcon={false} />)
+    const { container } = render(<AccountAvatar displayName=" mail" color="#16a34a" providerId="yahoo" useProviderIcon={false} />)
     const avatar = container.querySelector('[data-slot="account-avatar"]')!
     expect(avatar.querySelector('img')).toBeNull()
     expect(avatar).toHaveTextContent(/^M$/)
     expect(avatar).toHaveStyle({ backgroundColor: '#16a34a' })
   })
 
-  it.each([NETEASE_163_PROVIDER, NETEASE_126_PROVIDER, NETEASE_YEAH_PROVIDER, MAIL_139_PROVIDER, ICLOUD_PROVIDER, FEISHU_PROVIDER, LARK_PROVIDER])('reuses the account icon preference for $id without a network logo lookup', (provider) => {
+  it.each([YAHOO_PROVIDER, YANDEX_PROVIDER, ICLOUD_PROVIDER])('reuses the account icon preference for $id without a network logo lookup', (provider) => {
     const { container, rerender } = render(<AccountAvatar displayName="Caixa" color="#2563eb" providerId={provider.id} />)
     const logo = container.querySelector('img')!
     expect(logo).toHaveAttribute('src', provider.logo)
@@ -62,15 +62,15 @@ describe('account avatar', () => {
 
   it('keeps preferences independent for two accounts from the same provider', () => {
     const { container, rerender } = render(<>
-      <AccountAvatar displayName="Trabalho" color="#2563eb" providerId="qq" useProviderIcon />
-      <AccountAvatar displayName="Pessoal" color="#16a34a" providerId="qq" useProviderIcon={false} />
+      <AccountAvatar displayName="Trabalho" color="#2563eb" providerId="yahoo" useProviderIcon />
+      <AccountAvatar displayName="Pessoal" color="#16a34a" providerId="yahoo" useProviderIcon={false} />
     </>)
     const avatars = () => container.querySelectorAll('[data-slot="account-avatar"]')
     expect(avatars()[0].querySelector('img')).not.toBeNull()
     expect(avatars()[1]).toHaveTextContent(/^P$/)
     rerender(<>
-      <AccountAvatar displayName="Trabalho" color="#2563eb" providerId="qq" useProviderIcon={false} />
-      <AccountAvatar displayName="Pessoal" color="#16a34a" providerId="qq" useProviderIcon={false} />
+      <AccountAvatar displayName="Trabalho" color="#2563eb" providerId="yahoo" useProviderIcon={false} />
+      <AccountAvatar displayName="Pessoal" color="#16a34a" providerId="yahoo" useProviderIcon={false} />
     </>)
     expect(avatars()[0]).toHaveTextContent(/^T$/)
     expect(avatars()[1]).toHaveTextContent(/^P$/)
@@ -87,9 +87,9 @@ describe('account avatar', () => {
   })
 
   it('omits the border ring around a provider logo when showColorRing is false', () => {
-    const { container } = render(<AccountAvatar displayName="Trabalho" color="#2563eb" providerId="qq" showColorRing={false} />)
+    const { container } = render(<AccountAvatar displayName="Trabalho" color="#2563eb" providerId="yahoo" showColorRing={false} />)
     const avatar = container.querySelector('[data-slot="account-avatar"]')!
-    expect(avatar.querySelector('img')).toHaveAttribute('src', QQ_PROVIDER.logo)
+    expect(avatar.querySelector('img')).toHaveAttribute('src', YAHOO_PROVIDER.logo)
     expect(avatar).not.toHaveAttribute('style')
     expect(avatar).not.toHaveClass('border-2', 'p-px')
   })

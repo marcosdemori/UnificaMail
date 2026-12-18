@@ -8,14 +8,14 @@ const strings = {
   nav: { home: 'Início', download: 'Download', docs: 'Documentação', changelog: 'Changelog', github: 'GitHub', darkMode: 'Modo escuro' },
   home: {
     title: 'UnificaMail: um cliente de e-mail local-first e nativo de IA',
-    headline: 'Um cliente de e-mail local‑first e nativo de IA',
+    headline: 'Um cliente de e‑mail local‑first e nativo de IA',
     tagline: 'Rápido, leve e com todas as suas caixas de entrada em um só lugar.',
     download: 'Baixar gratuitamente',
     docs: 'Ler o guia',
     platforms: 'Para macOS, Windows e Linux · Gratuito e de código aberto',
     screenshotAlt: 'A janela do UnificaMail: caixas de entrada à esquerda, lista de e-mails no centro e o assistente de IA à direita',
     providersTitle: 'Sua conta de e-mail provavelmente é compatível',
-    providers: ['Gmail', 'iCloud Mail', 'Outlook', 'Microsoft 365', 'Exchange', 'QQ Mail', '163 Mail', '126 Mail', 'Yeah Mail', '139 Mail', 'Sina Mail', 'Feishu Mail', 'Lark Mail', 'Alibaba Cloud Mail', 'Alibaba Mail', 'Yahoo Mail', 'Yandex Mail'],
+    providers: ['Gmail', 'iCloud Mail', 'Outlook', 'Microsoft 365', 'Exchange', 'Yahoo Mail', 'Yandex Mail', 'POP3', 'IMAP / SMTP'],
     providersNote: 'Não está na lista? A maioria das outras contas pode ser adicionada informando os dados do servidor.',
     featuresTitle: 'E-mail, um pouco mais simples',
     features: [

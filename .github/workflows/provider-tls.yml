@@ -59,7 +59,7 @@ jobs:
       - name: OpenSSL version
         if: runner.os == 'Linux'
         run: openssl version || true
-      - name: Windows TLS cipher suites and SChannel reference
+      - name: Windows TLS cipher suites
         if: runner.os == 'Windows'
         # Informational only; the live test below is the verdict.
         continue-on-error: true
@@ -67,8 +67,4 @@ jobs:
         run: |
           [System.Environment]::OSVersion.VersionString
           (Get-TlsCipherSuite) | Select-Object -ExpandProperty Name
-          foreach ($h in 'imap.sina.com', 'imap.sina.cn') {
-            Write-Output "== curl (SChannel) $h"
-            curl.exe -sS -v --max-time 15 "imaps://${h}/" 2>&1 | Select-String -Pattern 'schannel|SSL|TLS|OK|error' | Select-Object -First 12
-          }
       - run: cargo test -p unificamail-core live_provider_tls -- --ignored --nocapture

@@ -84,7 +84,7 @@ describe('release notes rendering', () => {
   it('localizes bilingual CHANGELOG sections for pt-BR and en, keeping PR links apart', () => {
     const sample = [
       '### 🚀 Feature',
-      '- 163 / 126 / yeah.net use `UnificaMail_<version>_app` icons. / 163 / 126 / yeah.net usam os ícones `UnificaMail_<version>_app`. ([#366](https://github.com/marcosdemori/UnificaMail/pull/366), [#373](https://github.com/marcosdemori/UnificaMail/pull/373))',
+      '- Yahoo / Yandex use `UnificaMail_<version>_app` icons. / Yahoo / Yandex usam os ícones `UnificaMail_<version>_app`. ([#366](https://github.com/marcosdemori/UnificaMail/pull/366), [#373](https://github.com/marcosdemori/UnificaMail/pull/373))',
       '### 🩹 Fixed',
       '- Fix export extension. / Corrige a extensão ausente na exportação. ([#377](https://github.com/marcosdemori/UnificaMail/pull/377))',
     ].join('\n')
@@ -97,14 +97,14 @@ describe('release notes rendering', () => {
         { text: '#373', url: 'https://github.com/marcosdemori/UnificaMail/pull/373' },
       ],
     ])
-    expect(JSON.stringify(pt[1])).toContain('163 / 126 / yeah.net usam os ícones')
+    expect(JSON.stringify(pt[1])).toContain('Yahoo / Yandex usam os ícones')
     expect(JSON.stringify(pt[1])).not.toContain('use `UnificaMail')
     expect(pt[2]).toEqual({ kind: 'heading', level: 3, children: [{ kind: 'text', text: '🩹 Correções' }] })
 
     const en = parseNotes(sample, 'en')
     expect(en[0]).toEqual({ kind: 'heading', level: 3, children: [{ kind: 'text', text: '🚀 New' }] })
     expect(en[1].kind === 'list' && en[1].references).toHaveLength(1)
-    expect(JSON.stringify(en[1])).toContain('163 / 126 / yeah.net use ')
+    expect(JSON.stringify(en[1])).toContain('Yahoo / Yandex use ')
     expect(JSON.stringify(en[1])).not.toContain('usam os ícones')
     expect(en[2]).toEqual({ kind: 'heading', level: 3, children: [{ kind: 'text', text: '🩹 Fixed' }] })
   })

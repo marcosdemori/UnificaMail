@@ -44,7 +44,6 @@ describe('translation settings: service and key', () => {
     await setup()
     expect(await screen.findByRole('combobox', { name: /^(?:Serviços|Serviço)$/ })).toHaveTextContent('Microsoft Translate')
     expect(screen.getByText('Não requer cadastro nem chave.')).toBeInTheDocument()
-    expect(screen.queryByText(/Geralmente precisa de proxy na China continental/)).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Chave')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Região')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Testar' })).toBeEnabled()
@@ -52,7 +51,7 @@ describe('translation settings: service and key', () => {
 
   it('tests a keyless service without any saved key', async () => {
     const { client } = await setup({ provider: 'googleFree' })
-    expect(await screen.findByText(/Geralmente precisa de proxy na China continental/)).toBeInTheDocument()
+    expect(await screen.findByText('Não requer cadastro nem chave.')).toBeInTheDocument()
     client.testTranslation.mockResolvedValue({ translated: 'Olá' })
     await userEvent.click(await screen.findByRole('button', { name: 'Testar' }))
     expect(await screen.findByText('Funciona: Olá')).toBeInTheDocument()
@@ -297,7 +296,7 @@ describe('keyless services in English', () => {
     await setup({ provider: 'googleFree' })
     const select = await screen.findByRole('combobox', { name: 'Service' })
     expect(select).toHaveTextContent('Google Translate')
-    expect(screen.getByText('No sign-up or key needed. Usually needs a proxy in mainland China.')).toBeInTheDocument()
+    expect(screen.getByText('No sign-up or key needed.')).toBeInTheDocument()
     await userEvent.click(select)
     const listbox = await screen.findByRole('listbox')
     expect(within(listbox).getByText('No setup needed')).toBeInTheDocument()

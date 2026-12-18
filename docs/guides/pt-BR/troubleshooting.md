@@ -8,7 +8,7 @@ description: Resolva problemas de conexão, entenda a busca local, faça backup 
 Se uma conta exibir um ponto de exclamação vermelho, abra **Contas** na barra lateral, selecione a caixa de e-mail e clique em **Verificar conexão** na parte inferior. O UnificaMail mostrará qual etapa falhou. Causas comuns:
 
 1. **Senha de aplicativo ou código expirado**: alterar sua senha do webmail no Gmail ou iCloud revoga senhas de aplicativo antigas. Gere uma nova e atualize no UnificaMail.
-2. **Acesso por cliente não ativado**: provedores como QQ, 163 e Sina exigem ativar o acesso por cliente nas configurações do webmail; contas corporativas (Feishu, Lark, Microsoft 365) podem exigir aprovação do administrador.
+2. **Acesso por cliente não ativado**: provedores como Yahoo e Yandex exigem ativar o acesso por cliente nas configurações do webmail; contas corporativas (Microsoft 365, Google Workspace) podem exigir aprovação do administrador.
 3. **Problema de rede ou proxy**: se a conta usa um proxy, verifique se ele está acessível. O UnificaMail nunca volta para conexão direta quando um proxy falha.
 4. **Certificado do servidor não pode ser verificado**: comum em servidores de e-mail corporativos cujo certificado usa outro endereço ou é autoassinado. Clique em **Ver certificado** no resultado e, depois de conferir, confie nele apenas para esta conta. Veja [Adicionar uma conta](/pt-BR/docs/add-account/).
 

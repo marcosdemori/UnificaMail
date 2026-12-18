@@ -334,14 +334,14 @@ describe('desktop provider help', () => {
   it('forwards only the provider ID to the fixed-help command', async () => {
     vi.mocked(invoke).mockResolvedValue({ ok: true, data: null, requestId: 'help' })
     const client = createDesktopClient()
-    const providers = ['qq', '139', 'sina', 'feishu', 'lark', 'aliyun', 'aliyun-qiye', 'yahoo', 'yandex']
+    const providers = ['icloud', 'gmail', 'yahoo', 'yandex']
     for (const providerId of providers) await client.openProviderHelp(providerId)
     expect(vi.mocked(invoke).mock.calls).toEqual(providers.map((providerId) => [
       'accounts_open_provider_help', { providerId },
     ]))
   })
 
-  it.each(['fastmail', 'feishu-intl', 'lark-cn', 'https://help.sina.com.cn/comquestiondetail/view/1566/'])(
+  it.each(['fastmail', 'qq', 'https://help.yahoo.com/kb/generate-third-party-passwords-sln15241.html'])(
     'does not fall back to a URL opener when the host rejects %s', async (providerId) => {
       const open = vi.spyOn(window, 'open').mockReturnValue(null)
       try {
@@ -356,9 +356,9 @@ describe('desktop provider help', () => {
 
 describe('unsaved connection verification boundary', () => {
   const connection: ConnectionInput = {
-    emailAddress: 'synthetic@163.com', providerId: 'netease163',
-    imap: { host: 'imap.163.com', port: 993, tls: 'implicit', username: 'synthetic@163.com' },
-    smtp: { host: 'smtp.163.com', port: 465, tls: 'implicit', username: 'synthetic@163.com' },
+    emailAddress: 'synthetic@yahoo.com', providerId: 'yahoo',
+    imap: { host: 'imap.mail.yahoo.com', port: 993, tls: 'implicit', username: 'synthetic@yahoo.com' },
+    smtp: { host: 'smtp.mail.yahoo.com', port: 465, tls: 'implicit', username: 'synthetic@yahoo.com' },
     authentication: { kind: 'password', mode: 'shared', password: { action: 'replace', value: 'synthetic-authorization-code' } },
     route: { kind: 'custom', proxyKind: 'socks5', host: 'proxy.example.com', port: 1080, dns: 'proxy', imageProxyDns: false, confirmImageProxyDns: false,
       authentication: { username: 'proxy-user', password: { action: 'replace', value: 'synthetic-proxy-secret' } } },

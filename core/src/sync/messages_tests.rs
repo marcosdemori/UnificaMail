@@ -356,7 +356,7 @@ async fn initial_incremental_flags_deletion_and_generation_replacement() {
 
 #[tokio::test]
 async fn zero_uid_validity_syncs_as_an_ordinary_generation() {
-    // Some servers (Sina's category folders) report UIDVALIDITY 0.
+    // Some servers (some category folders) report UIDVALIDITY 0.
     let fixture = fixture();
     let mut first = commands(0, &[2, 3]);
     add_headers(&mut first, &[(2, "First"), (3, "Kept")]);
@@ -2228,17 +2228,17 @@ async fn an_unchanged_folder_skips_the_full_round_and_reports_no_change() {
     assert!(!changed, "nothing changed, so readers need not refetch");
 }
 
-fn qq_sent_fixture() -> Fixture {
+fn original_id_sent_fixture() -> Fixture {
     let mut account = config(json!({"kind":"direct"}));
-    account["imap"]["host"] = json!("imap.qq.com");
-    account["emailAddress"] = json!("lin@vip.qq.com");
+    account["imap"]["host"] = json!("imap.original-id.example.test");
+    account["emailAddress"] = json!("lin@mail.example.test");
     fixture_with(account, FolderRole::Sent)
 }
 
 fn accepted_sent_copy(fixture: &Fixture) -> String {
     let id = uuid::Uuid::new_v4().to_string();
     let timestamp = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
-    let raw = b"From: lin@vip.qq.com\r\nTo: friend@example.com\r\nSubject: Sent copy\r\nMessage-ID: <original@vip.qq.com>\r\n\r\nbody";
+    let raw = b"From: lin@mail.example.test\r\nTo: friend@example.com\r\nSubject: Sent copy\r\nMessage-ID: <original@mail.example.test>\r\n\r\nbody";
     let snapshot = crate::storage::bodies::BlobStore::open(fixture._directory.path())
         .unwrap()
         .put(raw)
@@ -2249,8 +2249,8 @@ fn accepted_sent_copy(fixture: &Fixture) -> String {
          snapshot_hash, snapshot_size, envelope, subject, recipients_preview, recipient_count,
          state, accepted_at, not_before, first_queued_at, created_at, updated_at, preview,
          attachment_count)
-         VALUES (?1, ?2, ?3, '{}', '<original@vip.qq.com>', ?4, ?5,
-         '{\"from\":\"lin@vip.qq.com\",\"recipients\":[\"friend@example.com\"]}',
+         VALUES (?1, ?2, ?3, '{}', '<original@mail.example.test>', ?4, ?5,
+         '{\"from\":\"lin@mail.example.test\",\"recipients\":[\"friend@example.com\"]}',
          'Sent copy', '[\"friend@example.com\"]', 1, 'accepted', ?6, ?6, ?6, ?6, ?6, 'body', 0)",
         rusqlite::params![
             id,
@@ -2265,15 +2265,15 @@ fn accepted_sent_copy(fixture: &Fixture) -> String {
     id
 }
 
-fn add_qq_sent_header(script: &mut Script, include_original: bool) {
-    let fields = "DATE SUBJECT FROM TO CC REPLY-TO MESSAGE-ID CONTENT-TYPE CONTENT-DISPOSITION IN-REPLY-TO REFERENCES LIST-UNSUBSCRIBE LIST-ID PRECEDENCE AUTO-SUBMITTED X-AUTO-RESPONSE-SUPPRESS X-OQ-MSGID";
+fn add_original_id_sent_header(script: &mut Script, include_original: bool) {
+    let fields = "DATE SUBJECT FROM TO CC REPLY-TO MESSAGE-ID CONTENT-TYPE CONTENT-DISPOSITION IN-REPLY-TO REFERENCES LIST-UNSUBSCRIBE LIST-ID PRECEDENCE AUTO-SUBMITTED X-AUTO-RESPONSE-SUPPRESS X-Test-Original-Msgid";
     let original = if include_original {
-        "X-OQ-MSGID: <original@vip.qq.com>\r\n"
+        "X-Test-Original-Msgid: <original@mail.example.test>\r\n"
     } else {
         ""
     };
     let header = format!(
-        "From: lin@vip.qq.com\r\nTo: friend@example.com\r\nSubject: Sent copy\r\nMessage-ID: <rewritten@qq.com>\r\n{original}\r\n"
+        "From: lin@mail.example.test\r\nTo: friend@example.com\r\nSubject: Sent copy\r\nMessage-ID: <rewritten@example.test>\r\n{original}\r\n"
     );
     let date = chrono::Utc::now()
         .format("%d-%b-%Y %H:%M:%S +0000")
@@ -2299,11 +2299,11 @@ fn sent_page(fixture: &Fixture) -> crate::mail::EmailPage {
 
 #[tokio::test]
 async fn cached_sent_identity_refreshes_despite_unchanged_status_then_stops() {
-    let fixture = qq_sent_fixture();
+    let fixture = original_id_sent_fixture();
     let outbox = accepted_sent_copy(&fixture);
     let mut memory = FolderMemory::new();
     let mut first = commands(21, &[2]);
-    add_qq_sent_header(&mut first, false);
+    add_original_id_sent_header(&mut first, false);
     run_with(&fixture, first, true, &mut memory)
         .await
         .0
@@ -2321,7 +2321,7 @@ async fn cached_sent_identity_refreshes_despite_unchanged_status_then_stops() {
         })
         .unwrap();
     let mut repair = commands(21, &[2]);
-    add_qq_sent_header(&mut repair, true);
+    add_original_id_sent_header(&mut repair, true);
     repair.push((
         "UID FETCH 2 (UID FLAGS)".into(),
         "* 1 FETCH (UID 2 FLAGS (\\Seen))\r\n{tag} OK flags\r\n".into(),
@@ -2356,10 +2356,10 @@ async fn cached_sent_identity_refreshes_despite_unchanged_status_then_stops() {
 
 #[tokio::test]
 async fn new_sent_header_uses_provider_identity_without_a_second_fetch() {
-    let fixture = qq_sent_fixture();
+    let fixture = original_id_sent_fixture();
     let outbox = accepted_sent_copy(&fixture);
     let mut script = commands(21, &[2]);
-    add_qq_sent_header(&mut script, true);
+    add_original_id_sent_header(&mut script, true);
     run(&fixture, script, true).await.unwrap();
     let page = sent_page(&fixture);
     assert_eq!(page.items.len(), 1);

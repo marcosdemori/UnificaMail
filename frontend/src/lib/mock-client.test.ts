@@ -138,20 +138,9 @@ describe('mock provider help', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
     try {
       const client = createMockClient()
-      const neteaseHelp = 'https://help.mail.163.com/faqDetail.do?code=d7a5dc8471cd0c0e8b4b8f4f8e49998b374173cfe9171305fa1ce630d7f67ac2a5feb28b66796d3b'
       const helpUrls = {
-        qq: 'https://help.mail.qq.com/detail/0/1087',
-        '139': 'https://help.mail.10086.cn/statichtml/22/Content/1234606.html',
         icloud: 'https://support.apple.com/en-us/102654',
         gmail: 'https://support.google.com/accounts/answer/185833',
-        netease163: neteaseHelp,
-        netease126: neteaseHelp,
-        neteaseYeah: neteaseHelp,
-        sina: 'https://help.sina.com.cn/comquestiondetail/view/1566/',
-        feishu: 'https://www.feishu.cn/hc/zh-CN/articles/902478147400',
-        lark: 'https://www.larksuite.com/hc/en-US/articles/378111206512-log-in-to-lark-mail-through-a-third-party-email-client',
-        aliyun: 'https://help.aliyun.com/zh/document_detail/36576.html',
-        'aliyun-qiye': 'https://help.aliyun.com/zh/document_detail/36576.html',
         yahoo: 'https://help.yahoo.com/kb/generate-third-party-passwords-sln15241.html',
         yandex: 'https://yandex.com/support/yandex-360/customers/mail/en/mail-clients/others',
       }
@@ -160,13 +149,12 @@ describe('mock provider help', () => {
         expect(open).toHaveBeenLastCalledWith(url, '_blank', 'noopener,noreferrer')
       }
       for (const providerId of [
-        'https://example.com', 'constructor', 'netease', '139.com', '139/../', 'icloud.com', 'icloud/../', 'ICLOUD', 'gmail.com', 'GMAIL', 'google', '',
-        'SINA', 'sina.com', 'fastmail', 'Fastmail', 'fastmail.com', 'fastmail ',
-        'FEISHU', 'feishu/../', 'feishu-intl', 'lark-cn', 'LARK', 'larksuite',
-        'ALIYUN', 'aliyun.com', 'qiye.aliyun.com', 'aliyun_qiye',
+        'https://example.com', 'constructor', 'icloud.com', 'icloud/../', 'ICLOUD', 'gmail.com', 'GMAIL', 'google', '',
+        'fastmail', 'Fastmail', 'fastmail.com', 'fastmail ',
+        'qq', 'netease163', '139', 'sina', 'feishu', 'lark', 'aliyun', 'aliyun-qiye',
         'YAHOO', 'yahoo.com', 'yahoo.co.jp', 'ymail.com',
         'YANDEX', 'yandex.com', 'yandex.ru', 'ya.ru',
-        helpUrls.sina, helpUrls.feishu, helpUrls.lark, helpUrls.aliyun, helpUrls.yahoo, helpUrls.yandex,
+        helpUrls.icloud, helpUrls.yahoo, helpUrls.yandex,
       ]) {
         await expect(client.openProviderHelp(providerId)).rejects.toMatchObject({ failure: { code: 'validation', field: 'providerId' } })
       }
@@ -178,9 +166,9 @@ describe('mock provider help', () => {
 describe('mock unsaved connection verification', () => {
   function connection(): ConnectionInput {
     return {
-      emailAddress: 'synthetic@yeah.net', providerId: 'neteaseYeah',
-      imap: { host: 'imap.yeah.net', port: 993, tls: 'implicit', username: 'synthetic@yeah.net' },
-      smtp: { host: 'smtp.yeah.net', port: 465, tls: 'implicit', username: 'synthetic@yeah.net' },
+      emailAddress: 'synthetic@yahoo.com', providerId: 'yahoo',
+      imap: { host: 'imap.mail.yahoo.com', port: 993, tls: 'implicit', username: 'synthetic@yahoo.com' },
+      smtp: { host: 'smtp.mail.yahoo.com', port: 465, tls: 'implicit', username: 'synthetic@yahoo.com' },
       authentication: { kind: 'password', mode: 'shared', password: { action: 'replace', value: 'synthetic-authorization-code' } },
       route: { kind: 'direct' },
     }
@@ -465,10 +453,10 @@ describe('showcase seed', () => {
     const client = createMockClient({ seed: 'showcase' })
     const accounts = await client.listAccounts()
     expect(accounts.map((account) => account.displayName)).toEqual([
-      'Work', 'Gmail', 'Outlook', 'iCloud', 'QQ', '163', 'University', 'Studio',
+      'Work', 'Gmail', 'Outlook', 'iCloud', 'Yahoo', 'School', 'University', 'Studio',
     ])
     expect(accounts.map((account) => account.providerId))
-      .toEqual(['microsoft-work', 'gmail', 'microsoft-personal', 'icloud', 'qq', 'netease163', 'exchange-self-hosted', null])
+      .toEqual(['microsoft-work', 'gmail', 'microsoft-personal', 'icloud', 'yahoo', 'gmail', 'exchange-self-hosted', null])
     expect(accounts.map((account) => account.authentication.kind)).toEqual([
       'oauth2', 'password', 'oauth2', 'password', 'password', 'password', 'ewsNtlm', 'password',
     ])
@@ -497,7 +485,7 @@ describe('showcase seed', () => {
       addresses.push(...detail.to.map((to) => to.address))
     }
     // Reserved domains anywhere; on real providers only this demo identity, so no real mailbox is on screen.
-    const demo = /^alex([._]morgan)?[._]demo@(gmail|outlook|icloud|qq)\.com$|^alex_morgan_demo@163\.com$/
+    const demo = /^alex([._]morgan)?([._]school)?[._]demo@(gmail|outlook|icloud|yahoo)\.com$/
     for (const address of addresses) expect(address).toMatch(new RegExp(`${demo.source}|@example\\.(com|org|net)$`))
   })
 

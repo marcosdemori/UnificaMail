@@ -177,7 +177,7 @@ describe('Workbench Focused Inbox category navigation and batch actions', () => 
     })
     const pop3NewNotif = makeEmail('n3', {
       subject: 'Novo aviso POP3',
-      from: { name: 'Sina', address: 'service@sina.com' },
+      from: { name: 'Service', address: 'service@example.net' },
       category: 'notifications',
     })
     let notificationsRows = [initialNotif]

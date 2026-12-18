@@ -200,9 +200,9 @@ describe('synced inbox headers', () => {
   })
 
   it('uses the saved owning provider for policy help and waits for an explicit body retry', async () => {
-    const item = email('policy', { bodyState: 'failed', from: { name: null, address: 'sender@163.com' } })
+    const item = email('policy', { bodyState: 'failed', from: { name: null, address: 'sender@example.net' } })
     const { client } = setup([item])
-    client.listAccounts.mockResolvedValue([exampleAccount({ providerId: 'netease126', emailAddress: 'synthetic@126.com' })])
+    client.listAccounts.mockResolvedValue([exampleAccount({ providerId: 'yahoo', emailAddress: 'synthetic@yahoo.com' })])
     client.getEmail.mockResolvedValue({ ...detail(item), bodyFailure: 'providerPolicy' })
     client.fetchBody.mockResolvedValue({ ...detail({ ...item, bodyState: 'ready' }), body: { text: 'after explicit retry', hasHtml: false, truncated: false, remoteImagesBlocked: 0 } })
     render(withTitleBar(<Workbench client={client} />))
@@ -211,7 +211,7 @@ describe('synced inbox headers', () => {
     expect(await screen.findByText(/bloqueou este download/)).toBeInTheDocument()
     expect(client.fetchBody).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Ver ajuda oficial' }))
-    expect(client.openProviderHelp).toHaveBeenCalledWith('netease126')
+    expect(client.openProviderHelp).toHaveBeenCalledWith('yahoo')
     await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }))
     expect(await screen.findByText('after explicit retry')).toBeInTheDocument()
     expect(client.fetchBody).toHaveBeenCalledExactlyOnceWith(item.id)
@@ -1013,7 +1013,8 @@ describe('single-pane reading', () => {
     await screen.findByRole('list', { name: 'Lista de mensagens' })
     await user.click(screen.getByRole('button', { name: 'Buscar mensagens' }))
     await user.type(await screen.findByRole('combobox'), 'Boletim trimestral')
-    await user.click((await screen.findAllByRole('option', { name: /Boletim\s*trimestral/ })).at(-1)!)
+    // The message result arrives after the debounced preview; the two "Buscar em ..." options are there at once.
+    await user.click(await screen.findByRole('option', { name: (name) => /Boletim\s*trimestral/.test(name) && !name.startsWith('Buscar') }))
 
     expect(await screen.findByRole('heading', { name: item.subject })).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Lista de mensagens' })).not.toBeInTheDocument()

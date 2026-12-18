@@ -18,7 +18,7 @@ O UnificaMail é um espaço de trabalho de e-mail gratuito e de código aberto p
 ## Comece por aqui
 
 - [Instalar e atualizar](/pt-BR/docs/install/): instale o UnificaMail no macOS, Windows ou Linux e mantenha-o atualizado.
-- [Adicionar uma conta](/pt-BR/docs/add-account/): conecte suas caixas de e-mail, incluindo como obter uma senha de aplicativo ou código de autorização.
+- [Adicionar uma conta](/pt-BR/docs/add-account/): conecte suas caixas de e-mail, incluindo como obter uma senha de aplicativo.
 - [Leitura e organização](/pt-BR/docs/reading/): conheça o Agora, a caixa de entrada unificada, o agrupamento por data, os códigos de verificação com um clique e a busca.
 - [Escrevendo e enviando](/pt-BR/docs/writing/): redija e-mails, adicione anexos, use rascunhos locais, desfaça envios e acompanhe a Caixa de Saída.
 - [Traduzir e-mails](/pt-BR/docs/translation/): traduza mensagens em outros idiomas no próprio leitor mantendo o layout original.

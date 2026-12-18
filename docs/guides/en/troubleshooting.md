@@ -8,7 +8,7 @@ description: Fix connection issues, understand local search, back up your data a
 If an account shows a red exclamation mark, open **Accounts** in the sidebar, pick the mailbox and click **Verify connection** at the bottom. UnificaMail will show which step failed. Common causes:
 
 1. **Expired app password or code**: changing your webmail password on Gmail or iCloud revokes old app passwords. Generate a new one and update it in UnificaMail.
-2. **Client access not enabled**: providers like QQ, 163 and Sina require turning on client access in webmail settings; work mailboxes (Feishu, Lark, Microsoft 365) may require administrator approval.
+2. **Client access not enabled**: providers like Yahoo and Yandex require turning on client access in webmail settings; work mailboxes (Microsoft 365, Google Workspace) may require administrator approval.
 3. **Network or proxy issue**: if the account uses a proxy, make sure the proxy is reachable. UnificaMail never falls back to a direct connection when a proxy fails.
 4. **Server certificate can't be verified**: common with company mail servers whose certificate names another address or is self-signed. Click **View certificate** in the result and, once you're sure, trust it for this account only. See [Add an account](/en/docs/add-account/).
 

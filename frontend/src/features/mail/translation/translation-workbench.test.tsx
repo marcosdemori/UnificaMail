@@ -23,7 +23,7 @@ describe('translation in the workbench', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Abrir configurações' }))
     const dialog = await screen.findByRole('dialog', { name: 'Configurações' })
     expect(await within(dialog).findByRole('combobox', { name: /^(?:Serviços|Serviço)$/ })).toHaveTextContent('Não traduzir')
-    expect(within(dialog).getByRole('heading', { level: 2, name: 'Traduzir' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('heading', { level: 2, name: 'Tradução' })).toBeInTheDocument()
   })
 
   it('offers the palette commands for the open message and flips between translation and original', async () => {
@@ -36,7 +36,7 @@ describe('translation in the workbench', () => {
     await userEvent.type(await screen.findByRole('combobox'), 'Tradução')
     await userEvent.click(await screen.findByRole('option', { name: 'Traduzir esta mensagem' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Traduzir' })).toHaveAttribute('aria-pressed', 'true'), { timeout: 3000 })
-    expect(screen.getByRole('status', { name: 'Tradução' })).toHaveTextContent('Traduzido de chinês')
+    expect(screen.getByRole('status', { name: 'Tradução' })).toHaveTextContent('Traduzido · DeepL')
     await userEvent.click(screen.getByRole('button', { name: 'Buscar mensagens' }))
     await userEvent.type(await screen.findByRole('combobox'), 'original')
     await userEvent.click(await screen.findByRole('option', { name: 'Mostrar original' }))

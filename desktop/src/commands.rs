@@ -1822,14 +1822,6 @@ mod tests {
         let forged = json!({"request": {"accountId":"account", "expectedRevision":1, "verificationId":"attempt", "password":"secret", "host":"attacker"}});
         assert!(parse::<WriteArgs<VerifyAccountConnection>>(&InvokeBody::Json(forged)).is_err());
         assert_eq!(
-            provider_help_url("qq").unwrap(),
-            "https://help.mail.qq.com/detail/0/1087"
-        );
-        assert_eq!(
-            provider_help_url("139").unwrap(),
-            "https://help.mail.10086.cn/statichtml/22/Content/1234606.html"
-        );
-        assert_eq!(
             provider_help_url("icloud").unwrap(),
             "https://support.apple.com/en-us/102654"
         );
@@ -1837,33 +1829,7 @@ mod tests {
             provider_help_url("gmail").unwrap(),
             "https://support.google.com/accounts/answer/185833"
         );
-        for provider in ["netease163", "netease126", "neteaseYeah"] {
-            assert_eq!(
-                provider_help_url(provider).unwrap(),
-                "https://help.mail.163.com/faqDetail.do?code=d7a5dc8471cd0c0e8b4b8f4f8e49998b374173cfe9171305fa1ce630d7f67ac2a5feb28b66796d3b"
-            );
-        }
         for (provider, url) in [
-            (
-                "sina",
-                "https://help.sina.com.cn/comquestiondetail/view/1566/",
-            ),
-            (
-                "feishu",
-                "https://www.feishu.cn/hc/zh-CN/articles/902478147400",
-            ),
-            (
-                "lark",
-                "https://www.larksuite.com/hc/en-US/articles/378111206512-log-in-to-lark-mail-through-a-third-party-email-client",
-            ),
-            (
-                "aliyun",
-                "https://help.aliyun.com/zh/document_detail/36576.html",
-            ),
-            (
-                "aliyun-qiye",
-                "https://help.aliyun.com/zh/document_detail/36576.html",
-            ),
             (
                 "yahoo",
                 "https://help.yahoo.com/kb/generate-third-party-passwords-sln15241.html",
@@ -1883,15 +1849,7 @@ mod tests {
         }
         for provider in [
             "https://attacker.invalid",
-            "foxmail",
-            "qq/../",
             "",
-            "netease",
-            "netease163/../",
-            "NETEASE126",
-            "yeah",
-            "139.com",
-            "139/../",
             "icloud.com",
             "icloud/../",
             "ICLOUD",
@@ -1899,22 +1857,10 @@ mod tests {
             "gmail/../",
             "GMAIL",
             "google",
-            "SINA",
-            "sina.com",
             "fastmail",
             "Fastmail",
             "fastmail.com",
             "fastmail ",
-            "FEISHU",
-            "feishu/../",
-            "feishu-intl",
-            "lark-cn",
-            "LARK",
-            "larksuite",
-            "ALIYUN",
-            "aliyun.com",
-            "qiye.aliyun.com",
-            "aliyun_qiye",
             "YAHOO",
             "yahoo.com",
             "yahoo.co.jp",
@@ -1930,14 +1876,8 @@ mod tests {
             );
         }
         for provider in [
-            "139",
             "icloud",
             "gmail",
-            "sina",
-            "feishu",
-            "lark",
-            "aliyun",
-            "aliyun-qiye",
             "yahoo",
             "yandex",
         ] {
@@ -1953,9 +1893,9 @@ mod tests {
     #[test]
     fn draft_verification_accepts_only_the_supplied_connection_and_attempt_id() {
         let connection = json!({
-            "emailAddress":"fixture@example.test", "providerId":"neteaseYeah",
-            "imap":{"host":"imap.yeah.net","port":993,"tls":"implicit","username":"fixture@example.test"},
-            "smtp":{"host":"smtp.yeah.net","port":465,"tls":"implicit","username":"fixture@example.test"},
+            "emailAddress":"fixture@example.test", "providerId":"yahoo",
+            "imap":{"host":"imap.mail.yahoo.com","port":993,"tls":"implicit","username":"fixture@example.test"},
+            "smtp":{"host":"smtp.mail.yahoo.com","port":465,"tls":"implicit","username":"fixture@example.test"},
             "authentication":{"kind":"password","mode":"shared","password":{"action":"replace","value":"synthetic-secret"}},
             "route":{"kind":"direct"}
         });

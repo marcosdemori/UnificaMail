@@ -57,11 +57,10 @@ describe('reader toolbar tooltips', () => {
 
 describe('body failure guidance', () => {
   it.each([
-    ['providerPolicy', 'netease163', /bloqueou este download/],
-    ['providerPolicy', 'netease126', /bloqueou este download/],
-    ['providerPolicy', 'neteaseYeah', /bloqueou este download/],
+    ['providerPolicy', 'yahoo', /bloqueou este download/],
+    ['providerPolicy', 'yandex', /bloqueou este download/],
     ['providerPolicy', null, /bloqueou este download/],
-    ['authentication', 'netease163', /Não foi possível entrar na sua caixa de correio/],
+    ['authentication', 'yahoo', /Não foi possível entrar na sua caixa de correio/],
   ] as const)('explains %s for %s and retries only when the reader asks', async (bodyFailure, providerId, expectedHint) => {
     const account = exampleAccount({ providerId })
     const email: EmailDetail = {

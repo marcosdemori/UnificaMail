@@ -30,9 +30,10 @@ describe('mail sidebar', () => {
 
     await expandAccount('Trabalho')
     const work = accountRow(nav, 'Trabalho')
-    for (const name of ['Caixa de entrada', 'Arquivados', 'Enviados', 'Spam', 'Lixeira', 'UnificaMail', 'Leste']) expect(within(work).getByRole('button', { name })).toBeInTheDocument()
-    // The server's own archive and drafts folders keep their names: the top's Arquivados and Rascunhos are local.
-    expect(within(work).getByRole('button', { name: /^Arquivados$/ })).toBeInTheDocument()
+    for (const name of ['Caixa de entrada', 'Enviados', 'Spam', 'Lixeira', 'UnificaMail', 'Leste']) expect(within(work).getByRole('button', { name })).toBeInTheDocument()
+    // The server's own archive and drafts folders keep their names: the top's Arquivar and Rascunhos are local.
+    // The mock's server archive folder is also called Arquivados, like the account's local archived row (listed first).
+    expect(within(work).getAllByRole('button', { name: /^Arquivados$/ })).toHaveLength(2)
     expect(within(work).getByRole('button', { name: /^Rascunhos$/ })).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem('unificamail.sidebar.expanded') ?? '[]')).toEqual([expect.stringMatching(/^account:/)])
   })
@@ -153,8 +154,8 @@ describe('sidebar unread numbers follow read changes', () => {
   it('lists locally archived mail under Arquivados, per account too, and keeps it out of the inbox', async () => {
     const nav = await renderSidebar()
     await userEvent.click(nav.getByRole('button', { name: 'Mais' }))
-    const archive = () => topRow(nav, 'Arquivados')
-    await userEvent.click(within(archive()).getByRole('button', { name: 'Expandir Arquivados por conta' }))
+    const archive = () => topRow(nav, 'Arquivar')
+    await userEvent.click(within(archive()).getByRole('button', { name: 'Expandir Arquivar por conta' }))
 
     await userEvent.click(nav.getByRole('button', { name: 'Caixa de entrada' }))
     const rows = () => within(screen.getByRole('list', { name: 'Lista de mensagens' })).getAllByRole('listitem')
@@ -169,11 +170,11 @@ describe('sidebar unread numbers follow read changes', () => {
     await userEvent.click(within(archive()).getByRole('button', { name: 'Trabalho' }))
     expect(screen.getByRole('heading', { name: /^Arquivados$/ })).toBeInTheDocument()
     await waitFor(() => expect(rows()).toHaveLength(1))
-    expect(within(rows()[0]).getByText(/^Arquivados$/)).toBeInTheDocument()
+    expect(within(rows()[0]).getByText(/^Arquivada$/)).toBeInTheDocument()
     await userEvent.click(rows()[0])
     expect(within(screen.getByRole('toolbar', { name: 'Ações da mensagem' })).getByRole('button', { name: /^Mover de volta para a Caixa de entrada$/ })).toBeInTheDocument()
 
-    await userEvent.click(within(archive()).getByRole('button', { name: /^Arquivados$/ }))
+    await userEvent.click(within(archive()).getByRole('button', { name: /^Arquivar$/ }))
     expect(screen.getByRole('heading', { name: /^Arquivados$/ })).toBeInTheDocument()
     expect(within(screen.getByRole('heading', { name: /^Arquivados$/ }).parentElement!).getByText('Todas as contas')).toBeInTheDocument()
   })
@@ -198,7 +199,8 @@ describe('sidebar unread numbers follow read changes', () => {
     expect(within(work).queryByText('—')).not.toBeInTheDocument()
 
     await expandAccount('Trabalho')
-    const folderRow = (name: string) => within(work).getByRole('button', { name }).closest('li')!
+    // The account's local archived row comes first, the server's own Arquivados folder second.
+    const folderRow = (name: string) => within(work).getAllByRole('button', { name })[name === 'Arquivados' ? 1 : 0].closest('li')!
     expect(numberIn(folderRow('Caixa de entrada'))).toBe(2)
     expect(numberIn(folderRow('Arquivados'))).toBe(3)
     expect(numberIn(folderRow('UnificaMail'))).toBe(1)
@@ -207,7 +209,7 @@ describe('sidebar unread numbers follow read changes', () => {
       expect(numberIn(folderRow(name))).toBeNull()
       expect(within(folderRow(name)).queryByText('—')).not.toBeInTheDocument()
     }
-    expect(within(folderRow('Spam')).queryByLabelText(/Não lidas/)).not.toBeInTheDocument()
+    expect(within(folderRow('Spam')).queryByLabelText(/Há mensagens não lidas/)).not.toBeInTheDocument()
   })
 
   it('renders unknown dash on inbox, archive and custom folders and rolls it up to collapsed parents and accounts', async () => {
@@ -223,7 +225,8 @@ describe('sidebar unread numbers follow read changes', () => {
     expect(within(work).getByText('—')).toBeInTheDocument()
 
     await expandAccount('Trabalho')
-    const folderRow = (name: string) => within(work).getByRole('button', { name }).closest('li')!
+    // The account's local archived row comes first, the server's own Arquivados folder second.
+    const folderRow = (name: string) => within(work).getAllByRole('button', { name })[name === 'Arquivados' ? 1 : 0].closest('li')!
     expect(within(folderRow('Arquivados')).getByText('—')).toBeInTheDocument()
     expect(within(folderRow('UnificaMail')).getByText('—')).toBeInTheDocument()
 
@@ -316,7 +319,7 @@ describe('sidebar unread numbers follow read changes', () => {
     const workNode = accountRow(nav, 'Trabalho')
 
     // Per-account Archived row marks archived unread immediately when <= 50.
-    fireEvent.contextMenu(within(workNode).getByRole('button', { name: /^Arquivados$/ }))
+    fireEvent.contextMenu(within(workNode).getAllByRole('button', { name: /^Arquivados$/ })[0])
     const archivedMenu = await screen.findByRole('menu', { name: 'Menu da pasta Arquivados' })
     await user.click(within(archivedMenu).getByRole('menuitem', { name: /^Marcar todas como lidas$/ }))
     await waitFor(() => expect(markScopeRead).toHaveBeenCalledWith({ kind: 'archived', accountId: work.id }))
