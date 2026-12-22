@@ -8,6 +8,13 @@ export const SUGGEST_LIMIT = 8
 
 export type SuggestContacts = (query: string, limit?: number) => Promise<ContactSuggestion[]>
 
+function isSuggestionAvailable(item: ContactSuggestion, exclude: ReadonlySet<string>) {
+  if (item.groupId) {
+    return item.groupMembers?.some((member) => !exclude.has(member.address.toLowerCase())) ?? false
+  }
+  return !exclude.has(item.address.toLowerCase())
+}
+
 /**
  * The suggestion state for one recipient input. `request(text)` schedules a
  * query; only the newest request's answer is ever shown, so a slow early answer
@@ -15,6 +22,7 @@ export type SuggestContacts = (query: string, limit?: number) => Promise<Contact
  */
 export function useContactSuggestions(suggest: SuggestContacts | undefined, exclude: ReadonlySet<string>) {
   const [items, setItems] = useState<ContactSuggestion[]>([])
+  const [resolvedQuery, setResolvedQuery] = useState('')
   const [active, setActive] = useState(0)
   const latest = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -25,6 +33,7 @@ export function useContactSuggestions(suggest: SuggestContacts | undefined, excl
     latest.current += 1
     clearTimeout(timer.current)
     setItems([])
+    setResolvedQuery('')
     setActive(0)
   }, [])
   useEffect(() => () => {
@@ -38,25 +47,31 @@ export function useContactSuggestions(suggest: SuggestContacts | undefined, excl
     clearTimeout(timer.current)
     if (!suggest || !query) {
       setItems([])
+      setResolvedQuery('')
       setActive(0)
       return
     }
     timer.current = setTimeout(() => {
       suggest(query, SUGGEST_LIMIT + excluded.current.size).then((found) => {
         if (id !== latest.current) return
-        const next = found.filter((item) => !excluded.current.has(item.address.toLowerCase())).slice(0, SUGGEST_LIMIT)
+        const next = found.filter((item) => isSuggestionAvailable(item, excluded.current)).slice(0, SUGGEST_LIMIT)
         setItems(next)
+        setResolvedQuery(query)
         setActive(0)
       }, () => {
-        if (id === latest.current) setItems([])
+        if (id === latest.current) {
+          setItems([])
+          setResolvedQuery('')
+        }
       })
     }, SUGGEST_DELAY_MS)
   }, [suggest])
 
   // An address added to any row meanwhile leaves the open list too.
-  const visible = items.filter((item) => !exclude.has(item.address.toLowerCase()))
+  const visible = items.filter((item) => isSuggestionAvailable(item, exclude))
   return {
     items: visible,
+    resolvedQuery,
     active: Math.min(active, Math.max(visible.length - 1, 0)),
     open: visible.length > 0,
     request,

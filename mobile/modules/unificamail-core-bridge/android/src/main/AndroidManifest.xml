@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <provider
+      android:name="com.unificamail.mobile.bridge.UnificaMailAttachmentFileProvider"
+      android:authorities="${applicationId}.unificamail.fileprovider"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/unificamail_file_paths" />
+    </provider>
+  </application>
+</manifest>

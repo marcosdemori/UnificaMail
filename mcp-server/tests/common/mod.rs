@@ -12,7 +12,7 @@ use unificamail_core::secrets::{SecretStore, SecretStoreError, SecretValue};
 use unificamail_core::tools::Tools;
 use unificamail_mcp_server::McpConfig;
 
-pub const DEFAULT_TOOL_COUNT: usize = 29;
+pub const DEFAULT_TOOL_COUNT: usize = 30;
 
 #[derive(Default)]
 struct MemorySecrets(Mutex<HashMap<String, SecretValue>>);

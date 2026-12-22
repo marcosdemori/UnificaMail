@@ -7,8 +7,10 @@ pub mod mcp_oauth;
 pub mod oidc;
 pub mod totp;
 
+use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -29,12 +31,15 @@ use url::Url;
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
-use crate::config::AuthMode;
+use crate::config::{AuthMode, ServerConfig};
 
 pub const SESSION_COOKIE_NAME: &str = "unificamail_web_session";
 pub const OIDC_TX_COOKIE_NAME: &str = "unificamail_oidc_tx";
 const SESSION_TTL_SECS: i64 = 12 * 3600;
 const OIDC_TX_TTL_SECS: i64 = 300;
+const PENDING_SETUP_TTL_SECS: i64 = 15 * 60;
+const MAX_PENDING_SETUPS: usize = 16;
+const MAX_PENDING_SETUP_TOTP_ATTEMPTS: u8 = 5;
 const AUTH_ACTIVITY_WRITE_INTERVAL_SECS: i64 = 60;
 const AUDIT_LOG_RETENTION_SECS: i64 = 90 * 86_400;
 const RATE_LIMIT_BASE_SECS: i64 = 2;
@@ -72,6 +77,16 @@ pub struct CreatedSession {
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct PreparedLocalSetup {
+    pub prepare_token: String,
+    pub email: String,
+    pub display_name: String,
+    pub totp_secret: String,
+    pub otpauth_uri: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LocalSetupResult {
     pub session: AuthSessionResponse,
     pub totp_secret: String,
@@ -101,6 +116,8 @@ pub struct AuthSessionResponse {
     pub body_origin: String,
     pub csrf_token: Option<String>,
     pub user: Option<AuthUser>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub branding: Option<crate::web_branding::WebBrandingDto>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -182,11 +199,22 @@ impl AuthError {
     }
 }
 
+struct PendingAdminSetup {
+    email: String,
+    display_name: String,
+    password_hash: String,
+    totp_secret: Zeroizing<String>,
+    otpauth_uri: String,
+    expires_at: i64,
+    failed_attempts: u8,
+}
+
 pub struct AuthStore {
     auth_dir: PathBuf,
     db_path: PathBuf,
     totp_master_key: Option<Zeroizing<[u8; 32]>>,
     conn: Mutex<Connection>,
+    pending_setups: Mutex<HashMap<String, PendingAdminSetup>>,
 }
 
 impl AuthStore {
@@ -236,6 +264,7 @@ impl AuthStore {
             db_path,
             totp_master_key: master_key.map(|k| Zeroizing::new(*k)),
             conn: Mutex::new(conn),
+            pending_setups: Mutex::new(HashMap::new()),
         };
         store.reconcile_setup_token(auth_mode, oidc_configured)?;
         Ok(store)
@@ -289,15 +318,218 @@ impl AuthStore {
             && let Ok(existing) = fs::read_to_string(&token_path)
             && existing.trim().len() >= 32
         {
+            print_setup_token_banner(existing.trim(), &token_path);
             return Ok(());
         }
         let token = random_url_token(32)?;
         write_private_file_atomic(&token_path, format!("{token}\n").as_bytes())?;
-        eprintln!(
-            "[unificamail-server] Local auth initialized without an admin account. One-time setup token written to {}",
-            token_path.display()
-        );
+        print_setup_token_banner(&token, &token_path);
         Ok(())
+    }
+
+    /// Step 1 of anti-lockout local admin bootstrap: verifies the one-time setup token
+    /// without consuming it yet, generates a TOTP secret & URI, and stages the pending
+    /// admin creation until the user proves they scanned the QR code with a live 6-digit code.
+    pub fn prepare_local_admin_setup(
+        &self,
+        setup_token: &str,
+        email: &str,
+        display_name: &str,
+        password: &str,
+        issuer_label: &str,
+    ) -> Result<PreparedLocalSetup, AuthError> {
+        let normalized_email = normalize_email(email)?;
+        validate_password(password)?;
+        let clean_name = normalize_display_name(display_name, &normalized_email);
+
+        if self.has_local_admin()? {
+            let _ = fs::remove_file(self.setup_token_path());
+            return Err(AuthError::SetupUnavailable);
+        }
+
+        let token_path = self.setup_token_path();
+        let expected_raw =
+            fs::read_to_string(&token_path).map_err(|_| AuthError::SetupUnavailable)?;
+        let expected_trimmed = expected_raw.trim();
+        if expected_trimmed.is_empty() {
+            return Err(AuthError::SetupUnavailable);
+        }
+        if !bool::from(
+            sha256_hex(expected_trimmed)
+                .as_bytes()
+                .ct_eq(sha256_hex(setup_token.trim()).as_bytes()),
+        ) {
+            return Err(AuthError::InvalidSetupToken);
+        }
+
+        let password_hash = hash_password_argon2id(password)?;
+        let totp_secret = totp::generate_totp_secret_base32().map_err(AuthError::Internal)?;
+        let otpauth_uri = totp::build_otpauth_uri(issuer_label, &normalized_email, &totp_secret);
+        let prepare_token = random_url_token(32).map_err(AuthError::Internal)?;
+        let now = Utc::now().timestamp();
+
+        let mut pending = self
+            .pending_setups
+            .lock()
+            .map_err(|_| AuthError::Internal("pending setups mutex poisoned".to_owned()))?;
+        pending.retain(|_, item| item.expires_at > now);
+        while pending.len() >= MAX_PENDING_SETUPS {
+            if let Some(oldest_key) = pending
+                .iter()
+                .min_by_key(|(_, item)| item.expires_at)
+                .map(|(k, _)| k.clone())
+            {
+                pending.remove(&oldest_key);
+            } else {
+                break;
+            }
+        }
+        pending.insert(
+            prepare_token.clone(),
+            PendingAdminSetup {
+                email: normalized_email.clone(),
+                display_name: clean_name.clone(),
+                password_hash,
+                totp_secret: Zeroizing::new(totp_secret.clone()),
+                otpauth_uri: otpauth_uri.clone(),
+                expires_at: now + PENDING_SETUP_TTL_SECS,
+                failed_attempts: 0,
+            },
+        );
+
+        Ok(PreparedLocalSetup {
+            prepare_token,
+            email: normalized_email,
+            display_name: clean_name,
+            totp_secret,
+            otpauth_uri,
+        })
+    }
+
+    /// Step 2 of anti-lockout local admin bootstrap: verifies a live 6-digit TOTP code
+    /// against the staged secret before atomically creating the admin account, consuming
+    /// `local-setup.token`, and issuing the first authenticated session.
+    pub fn complete_local_admin_setup(
+        &self,
+        prepare_token: &str,
+        totp_code: &str,
+    ) -> Result<(CreatedSession, String, String, Vec<String>), AuthError> {
+        let trimmed_prepare = prepare_token.trim();
+        let trimmed_code = totp_code.trim();
+        if trimmed_prepare.is_empty() {
+            return Err(AuthError::InvalidSetupToken);
+        }
+        if trimmed_code.is_empty() {
+            return Err(AuthError::TotpRequired);
+        }
+
+        let now = Utc::now().timestamp();
+        let (email, display_name, password_hash, totp_secret, otpauth_uri, matched_step) = {
+            let mut pending = self
+                .pending_setups
+                .lock()
+                .map_err(|_| AuthError::Internal("pending setups mutex poisoned".to_owned()))?;
+            pending.retain(|_, item| item.expires_at > now);
+            let Some(entry) = pending.get_mut(trimmed_prepare) else {
+                return Err(AuthError::InvalidSetupToken);
+            };
+            let Some(step) =
+                totp::verify_totp_step(&entry.totp_secret, trimmed_code, now.max(0) as u64, None)
+            else {
+                entry.failed_attempts = entry.failed_attempts.saturating_add(1);
+                if entry.failed_attempts >= MAX_PENDING_SETUP_TOTP_ATTEMPTS {
+                    pending.remove(trimmed_prepare);
+                }
+                return Err(AuthError::InvalidTotp);
+            };
+            let removed = pending
+                .remove(trimmed_prepare)
+                .ok_or(AuthError::InvalidSetupToken)?;
+            (
+                removed.email,
+                removed.display_name,
+                removed.password_hash,
+                removed.totp_secret.to_string(),
+                removed.otpauth_uri,
+                step,
+            )
+        };
+
+        let token_path = self.setup_token_path();
+        if !token_path.is_file() {
+            return Err(AuthError::SetupUnavailable);
+        }
+
+        let recovery_codes = totp::generate_recovery_codes().map_err(AuthError::Internal)?;
+        let user_id = Uuid::new_v4().hyphenated().to_string();
+
+        {
+            let mut conn = self.lock_conn()?;
+            let tx = conn
+                .transaction()
+                .map_err(|e| AuthError::Internal(e.to_string()))?;
+
+            let existing_count: i64 = tx
+                .query_row("SELECT COUNT(1) FROM local_credentials", [], |r| r.get(0))
+                .map_err(|e| AuthError::Internal(e.to_string()))?;
+            if existing_count > 0 {
+                let _ = fs::remove_file(&token_path);
+                return Err(AuthError::SetupUnavailable);
+            }
+
+            tx.execute(
+                "INSERT INTO users (id, email, display_name, role, status, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, 'admin', 'active', ?4, ?4)",
+                params![user_id, email, display_name, now],
+            )
+            .map_err(|e| AuthError::Internal(e.to_string()))?;
+
+            tx.execute(
+                "INSERT INTO auth_identities (provider, subject, user_id, email, created_at, updated_at)
+                 VALUES ('local', ?1, ?2, ?1, ?3, ?3)",
+                params![email, user_id, now],
+            )
+            .map_err(|e| AuthError::Internal(e.to_string()))?;
+
+            let stored_totp_secret = self.encrypt_totp_secret(&user_id, &totp_secret)?;
+            tx.execute(
+                "INSERT INTO local_credentials (user_id, email, password_hash, totp_secret, totp_enabled, last_totp_step, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, 1, ?5, ?6, ?6)",
+                params![
+                    user_id,
+                    email,
+                    password_hash,
+                    stored_totp_secret,
+                    matched_step,
+                    now
+                ],
+            )
+            .map_err(|e| AuthError::Internal(e.to_string()))?;
+
+            for code in &recovery_codes {
+                let code_hash = sha256_hex(&totp::normalize_recovery_code(code));
+                tx.execute(
+                    "INSERT INTO totp_recovery_codes (user_id, code_hash, created_at)
+                     VALUES (?1, ?2, ?3)",
+                    params![user_id, code_hash, now],
+                )
+                .map_err(|e| AuthError::Internal(e.to_string()))?;
+            }
+
+            record_audit_tx(&tx, Some(&user_id), "local_admin_setup", "{}")?;
+            tx.commit()
+                .map_err(|e| AuthError::Internal(e.to_string()))?;
+        }
+
+        if let Ok(mut pending) = self.pending_setups.lock() {
+            pending.clear();
+        }
+        let _ = fs::remove_file(&token_path);
+        if let Ok(mut pending) = self.pending_setups.lock() {
+            pending.clear();
+        }
+        let session = self.issue_session(&user_id, "local")?;
+        Ok((session, totp_secret, otpauth_uri, recovery_codes))
     }
 
     pub fn setup_local_admin(
@@ -387,6 +619,9 @@ impl AuthStore {
         }
 
         let _ = fs::remove_file(&token_path);
+        if let Ok(mut pending) = self.pending_setups.lock() {
+            pending.clear();
+        }
         let session = self.issue_session(&user_id, "local")?;
         Ok((session, totp_secret, otpauth_uri, recovery_codes))
     }
@@ -663,9 +898,10 @@ impl AuthStore {
 
         let conn = self.lock_conn()?;
         let _ = conn.execute(
-            "DELETE FROM sessions WHERE expires_at <= ?1 OR revoked_at IS NOT NULL",
+            "DELETE FROM sessions WHERE expires_at <= ?1",
             params![now - 3600],
         );
+        let _ = conn.execute("DELETE FROM sessions WHERE revoked_at IS NOT NULL", []);
         conn.execute(
             "INSERT INTO sessions (session_hash, user_id, provider, csrf_token, expires_at, created_at, last_seen_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
@@ -765,8 +1001,12 @@ impl AuthStore {
             .map(sha256_hex);
         let conn = self.lock_conn()?;
         let _ = conn.execute(
-            "DELETE FROM oidc_tx_states WHERE expires_at <= ?1 OR consumed_at IS NOT NULL",
+            "DELETE FROM oidc_tx_states WHERE expires_at <= ?1",
             params![now - 60],
+        );
+        let _ = conn.execute(
+            "DELETE FROM oidc_tx_states WHERE consumed_at IS NOT NULL",
+            [],
         );
         conn.execute(
             "INSERT INTO oidc_tx_states (state_hash, nonce, code_verifier, return_to, browser_hash, expires_at, created_at)
@@ -1352,6 +1592,7 @@ fn init_schema(conn: &Connection) -> Result<(), String> {
         );
         CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
         CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
+        CREATE INDEX IF NOT EXISTS idx_sessions_revoked_at ON sessions(revoked_at) WHERE revoked_at IS NOT NULL;
 
         CREATE TABLE IF NOT EXISTS login_rate_limits (
             rate_key TEXT PRIMARY KEY,
@@ -1371,6 +1612,7 @@ fn init_schema(conn: &Connection) -> Result<(), String> {
             created_at INTEGER NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_oidc_tx_states_expires_at ON oidc_tx_states(expires_at);
+        CREATE INDEX IF NOT EXISTS idx_oidc_tx_states_consumed_at ON oidc_tx_states(consumed_at) WHERE consumed_at IS NOT NULL;
 
         CREATE TABLE IF NOT EXISTS mcp_tokens (
             id TEXT PRIMARY KEY,
@@ -1431,6 +1673,7 @@ fn init_schema(conn: &Connection) -> Result<(), String> {
         CREATE INDEX IF NOT EXISTS idx_mcp_oauth_access_user ON mcp_oauth_access_tokens(user_id);
         CREATE INDEX IF NOT EXISTS idx_mcp_oauth_access_family ON mcp_oauth_access_tokens(family_id);
         CREATE INDEX IF NOT EXISTS idx_mcp_oauth_access_tokens_expires_at ON mcp_oauth_access_tokens(expires_at);
+        CREATE INDEX IF NOT EXISTS idx_mcp_oauth_access_tokens_revoked_at ON mcp_oauth_access_tokens(revoked_at) WHERE revoked_at IS NOT NULL;
 
         CREATE TABLE IF NOT EXISTS mcp_oauth_refresh_tokens (
             id TEXT PRIMARY KEY,
@@ -1447,6 +1690,7 @@ fn init_schema(conn: &Connection) -> Result<(), String> {
         CREATE INDEX IF NOT EXISTS idx_mcp_oauth_refresh_user ON mcp_oauth_refresh_tokens(user_id);
         CREATE INDEX IF NOT EXISTS idx_mcp_oauth_refresh_family ON mcp_oauth_refresh_tokens(family_id);
         CREATE INDEX IF NOT EXISTS idx_mcp_oauth_refresh_tokens_expires_at ON mcp_oauth_refresh_tokens(expires_at);
+        CREATE INDEX IF NOT EXISTS idx_mcp_oauth_refresh_tokens_revoked_at ON mcp_oauth_refresh_tokens(revoked_at) WHERE revoked_at IS NOT NULL;
 
         CREATE TABLE IF NOT EXISTS audit_log (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1570,9 +1814,26 @@ fn validate_password(password: &str) -> Result<(), AuthError> {
     Ok(())
 }
 
+#[cfg(not(test))]
+fn password_hasher() -> Argon2<'static> {
+    Argon2::default()
+}
+
+/// Fast Argon2id parameters for unit tests only; production builds always use
+/// `Argon2::default()`, and `production_argon2id_default_params_roundtrip`
+/// verifies the production default directly.
+#[cfg(test)]
+fn password_hasher() -> Argon2<'static> {
+    Argon2::new(
+        argon2::Algorithm::Argon2id,
+        argon2::Version::V0x13,
+        argon2::Params::new(1024, 1, 1, None).expect("valid test argon2 params"),
+    )
+}
+
 fn hash_password_argon2id(password: &str) -> Result<String, AuthError> {
     let salt = SaltString::generate(&mut OsRng);
-    Argon2::default()
+    password_hasher()
         .hash_password(password.as_bytes(), &salt)
         .map(|h| h.to_string())
         .map_err(|e| AuthError::Internal(format!("argon2 hash failed: {e}")))
@@ -1634,10 +1895,30 @@ pub fn extract_cookie(headers: &HeaderMap, name: &str) -> Option<String> {
     None
 }
 
+fn print_setup_token_banner(token: &str, token_path: &Path) {
+    eprintln!("[unificamail-server] ================================================================");
+    eprintln!("[unificamail-server] First-time administrator setup required.");
+    eprintln!("[unificamail-server] One-time setup token: {token}");
+    eprintln!(
+        "[unificamail-server] (Also saved at {}; deleted automatically after setup.)",
+        token_path.display()
+    );
+    eprintln!("[unificamail-server] ================================================================");
+}
+
 pub fn build_session_set_cookie(cookie_value: &str, secure: bool, max_age_secs: i64) -> String {
+    build_session_cookie_for_path(cookie_value, "/api", secure, max_age_secs)
+}
+
+fn build_session_cookie_for_path(
+    cookie_value: &str,
+    path: &str,
+    secure: bool,
+    max_age_secs: i64,
+) -> String {
     let mut parts = vec![
         format!("{SESSION_COOKIE_NAME}={cookie_value}"),
-        "Path=/".to_owned(),
+        format!("Path={path}"),
         "HttpOnly".to_owned(),
         "SameSite=Lax".to_owned(),
         format!("Max-Age={}", max_age_secs.max(0)),
@@ -1650,6 +1931,11 @@ pub fn build_session_set_cookie(cookie_value: &str, secure: bool, max_age_secs: 
 
 pub fn build_clear_session_cookie(secure: bool) -> String {
     build_session_set_cookie("", secure, 0)
+}
+
+/// Clears any legacy `Path=/` session cookie set by older server versions on logout.
+pub fn build_clear_legacy_root_session_cookie(secure: bool) -> String {
+    build_session_cookie_for_path("", "/", secure, 0)
 }
 
 pub fn build_oidc_tx_set_cookie(cookie_value: &str, secure: bool) -> String {
@@ -1672,6 +1958,145 @@ fn build_oidc_tx_cookie_internal(cookie_value: &str, secure: bool, max_age_secs:
         parts.push("Secure".to_owned());
     }
     parts.join("; ")
+}
+
+/// Determines whether cookies issued for this request should carry the `Secure` attribute.
+/// When explicit `UNIFICAMAIL_PUBLIC_ORIGIN(S)` are all HTTPS, `Secure` is always enforced.
+/// In zero-config mode or mixed HTTP+HTTPS `UNIFICAMAIL_PUBLIC_ORIGINS`, HTTPS origins or
+/// trusted-proxy `X-Forwarded-Proto: https` enable `Secure` while plain LAN HTTP stays usable.
+pub fn effective_cookie_secure(
+    headers: &HeaderMap,
+    peer: Option<SocketAddr>,
+    config: &ServerConfig,
+) -> bool {
+    if config.public_origin_explicit
+        && !config.allowed_public_origins.is_empty()
+        && config
+            .allowed_public_origins
+            .iter()
+            .all(|origin| origin.starts_with("https://"))
+    {
+        return true;
+    }
+    if let Some(origin) = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok())
+        && origin.trim().starts_with("https://")
+    {
+        return true;
+    }
+    if let Some(peer_addr) = peer
+        && config.is_trusted_proxy(peer_addr.ip())
+        && let Some(proto) = headers
+            .get("x-forwarded-proto")
+            .and_then(|v| v.to_str().ok())
+        && proto
+            .split(',')
+            .next()
+            .is_some_and(|first| first.trim().eq_ignore_ascii_case("https"))
+    {
+        return true;
+    }
+    false
+}
+
+fn origin_matches_request_host(parsed_origin: &Url, raw_host: &str) -> bool {
+    if !matches!(parsed_origin.scheme(), "http" | "https") {
+        return false;
+    }
+    let host_trimmed = raw_host.trim();
+    if host_trimmed.is_empty()
+        || host_trimmed.contains('/')
+        || host_trimmed.contains('@')
+        || host_trimmed.contains('?')
+        || host_trimmed.contains('#')
+        || host_trimmed.chars().any(char::is_whitespace)
+    {
+        return false;
+    }
+    let Ok(parsed_host) = Url::parse(&format!("{}://{host_trimmed}", parsed_origin.scheme()))
+    else {
+        return false;
+    };
+    if parsed_host.path() != "/"
+        || parsed_host.query().is_some()
+        || parsed_host.fragment().is_some()
+    {
+        return false;
+    }
+    parsed_origin.host_str() == parsed_host.host_str()
+        && parsed_origin.port_or_known_default() == parsed_host.port_or_known_default()
+}
+
+/// Validates Origin / Sec-Fetch-Site and constant-time `X-CSRF-Token` using the active
+/// `ServerConfig` policy (explicit allowed origins list or zero-config same-Host matching).
+pub fn verify_csrf_and_origin_for_config(
+    method: &Method,
+    headers: &HeaderMap,
+    config: &ServerConfig,
+    expected_csrf_token: Option<&str>,
+) -> Result<(), AuthError> {
+    if matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS) {
+        return Ok(());
+    }
+
+    let has_sec_fetch_site = if let Some(raw_sec) = headers.get("sec-fetch-site") {
+        let sec_site = raw_sec.to_str().map_err(|_| AuthError::CsrfInvalid)?.trim();
+        if !sec_site.eq_ignore_ascii_case("same-origin") && !sec_site.eq_ignore_ascii_case("none") {
+            return Err(AuthError::CsrfInvalid);
+        }
+        true
+    } else {
+        false
+    };
+
+    let check_candidate = |raw: &str| -> Result<(), AuthError> {
+        let parsed = Url::parse(raw.trim()).map_err(|_| AuthError::CsrfInvalid)?;
+        if config.public_origin_explicit {
+            let serialized = parsed.origin().ascii_serialization();
+            if !config
+                .allowed_public_origins
+                .iter()
+                .any(|allowed| allowed == &serialized)
+            {
+                return Err(AuthError::CsrfInvalid);
+            }
+            Ok(())
+        } else {
+            let host_header = headers
+                .get(header::HOST)
+                .and_then(|v| v.to_str().ok())
+                .ok_or(AuthError::CsrfInvalid)?;
+            if !origin_matches_request_host(&parsed, host_header) {
+                return Err(AuthError::CsrfInvalid);
+            }
+            Ok(())
+        }
+    };
+
+    if let Some(raw_origin) = headers.get(header::ORIGIN) {
+        let origin_str = raw_origin.to_str().map_err(|_| AuthError::CsrfInvalid)?;
+        check_candidate(origin_str)?;
+    } else if !has_sec_fetch_site && let Some(raw_referer) = headers.get(header::REFERER) {
+        let referer_str = raw_referer.to_str().map_err(|_| AuthError::CsrfInvalid)?;
+        check_candidate(referer_str)?;
+    }
+
+    if let Some(expected) = expected_csrf_token {
+        let supplied = headers
+            .get("x-csrf-token")
+            .and_then(|v| v.to_str().ok())
+            .map(str::trim)
+            .unwrap_or("");
+        if supplied.is_empty()
+            || !bool::from(
+                sha256_hex(supplied)
+                    .as_bytes()
+                    .ct_eq(sha256_hex(expected).as_bytes()),
+            )
+        {
+            return Err(AuthError::CsrfInvalid);
+        }
+    }
+    Ok(())
 }
 
 /// Validates Origin / Sec-Fetch-Site and constant-time `X-CSRF-Token` for state-changing requests.
@@ -1744,6 +2169,13 @@ pub struct LocalSetupRequest {
     #[serde(default)]
     pub display_name: String,
     pub password: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LocalSetupCompleteRequest {
+    pub prepare_token: String,
+    pub totp_code: String,
 }
 
 #[derive(Deserialize)]
@@ -2242,5 +2674,184 @@ mod tests {
             verify_csrf_and_origin(&Method::POST, &same_site, "https://mail.example.test", None),
             Err(AuthError::CsrfInvalid)
         );
+    }
+
+    #[test]
+    fn cleanup_queries_use_indexes_without_table_scans() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = AuthStore::open_with_key(dir.path(), AuthMode::Oidc, false, None).unwrap();
+        let uid = store
+            .resolve_or_provision_oidc_user("sub-cleanup-idx", "c@example.test", "C", "user", false)
+            .unwrap();
+        let expired_sess = store.issue_session(&uid, "oidc").unwrap();
+        let revoked_sess = store.issue_session(&uid, "oidc").unwrap();
+        let keep_sess = store.issue_session(&uid, "oidc").unwrap();
+
+        let conn = store.lock_conn().unwrap();
+        let now = Utc::now().timestamp();
+        conn.execute(
+            "UPDATE sessions SET expires_at = ?1 WHERE session_hash = ?2",
+            params![now - 7200, sha256_hex(&expired_sess.cookie_value)],
+        )
+        .unwrap();
+        conn.execute(
+            "UPDATE sessions SET revoked_at = ?1 WHERE session_hash = ?2",
+            params![now - 10, sha256_hex(&revoked_sess.cookie_value)],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO oidc_tx_states (state_hash, nonce, code_verifier, return_to, expires_at, consumed_at, created_at)
+             VALUES ('st-exp', 'n1', 'v1', '/', ?1, NULL, ?1),
+                    ('st-cons', 'n2', 'v2', '/', ?2, ?3, ?3),
+                    ('st-live', 'n3', 'v3', '/', ?2, NULL, ?3)",
+            params![now - 120, now + 300, now - 10],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO mcp_oauth_clients (client_id, name, redirect_uris_json, grant_types_json, token_endpoint_auth_method, registration_source, owner_user_id, created_at)
+             VALUES ('cli-1', 'Cli', '[\"https://client.example/cb\"]', '[\"authorization_code\"]', 'none', 'manual', ?1, ?2)",
+            params![uid, now - 100],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO mcp_oauth_access_tokens (id, token_hash, family_id, client_id, user_id, scope, expires_at, revoked_at, created_at)
+             VALUES ('at-exp', 'ath-1', 'fam-1', 'cli-1', ?1, 'mail', ?2, NULL, ?2),
+                    ('at-rev', 'ath-2', 'fam-1', 'cli-1', ?1, 'mail', ?3, ?2, ?2),
+                    ('at-live', 'ath-3', 'fam-1', 'cli-1', ?1, 'mail', ?3, NULL, ?2)",
+            params![uid, now - 1000, now + 3600],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO mcp_oauth_refresh_tokens (id, token_hash, family_id, client_id, user_id, scope, expires_at, revoked_at, created_at)
+             VALUES ('rt-exp', 'rth-1', 'fam-1', 'cli-1', ?1, 'mail', ?2, NULL, ?2),
+                    ('rt-rev', 'rth-2', 'fam-1', 'cli-1', ?1, 'mail', ?3, ?2, ?2),
+                    ('rt-live', 'rth-3', 'fam-1', 'cli-1', ?1, 'mail', ?3, NULL, ?2)",
+            params![uid, now - 1000, now + 3600],
+        )
+        .unwrap();
+
+        let queries = [
+            "EXPLAIN QUERY PLAN DELETE FROM sessions WHERE expires_at <= 100",
+            "EXPLAIN QUERY PLAN DELETE FROM sessions WHERE revoked_at IS NOT NULL",
+            "EXPLAIN QUERY PLAN DELETE FROM oidc_tx_states WHERE expires_at <= 100",
+            "EXPLAIN QUERY PLAN DELETE FROM oidc_tx_states WHERE consumed_at IS NOT NULL",
+            "EXPLAIN QUERY PLAN DELETE FROM mcp_oauth_access_tokens WHERE expires_at < 100",
+            "EXPLAIN QUERY PLAN DELETE FROM mcp_oauth_access_tokens WHERE revoked_at IS NOT NULL AND revoked_at < 100",
+            "EXPLAIN QUERY PLAN DELETE FROM mcp_oauth_refresh_tokens WHERE expires_at < 100",
+            "EXPLAIN QUERY PLAN DELETE FROM mcp_oauth_refresh_tokens WHERE revoked_at IS NOT NULL AND revoked_at < 100",
+        ];
+        for sql in queries {
+            let mut stmt = conn.prepare(sql).unwrap();
+            let details: Vec<String> = stmt
+                .query_map([], |row| row.get::<_, String>(3))
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap();
+            let plan = details.join(" | ");
+            assert!(
+                plan.contains("USING INDEX") || plan.contains("USING COVERING INDEX"),
+                "expected index scan for `{sql}`, got: {plan}"
+            );
+            assert!(
+                !plan.contains("SCAN "),
+                "unexpected full table scan for `{sql}`: {plan}"
+            );
+        }
+        drop(conn);
+
+        // Functional cleanup verification: invoking issue_session & save_oidc_tx_bound
+        // clears expired and revoked/consumed rows while preserving active rows.
+        let _extra = store.issue_session(&uid, "oidc").unwrap();
+        store
+            .save_oidc_tx_bound("st-new", "n-new", "v-new", "/", Some("b"))
+            .unwrap();
+        assert!(
+            store
+                .validate_session(&keep_sess.cookie_value)
+                .unwrap()
+                .is_some()
+        );
+        let conn = store.lock_conn().unwrap();
+        let sess_remaining: Vec<String> = conn
+            .prepare("SELECT session_hash FROM sessions")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert!(!sess_remaining.contains(&sha256_hex(&expired_sess.cookie_value)));
+        assert!(!sess_remaining.contains(&sha256_hex(&revoked_sess.cookie_value)));
+        let tx_remaining: Vec<String> = conn
+            .prepare("SELECT state_hash FROM oidc_tx_states")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert_eq!(
+            tx_remaining
+                .into_iter()
+                .filter(|h| h == "st-exp" || h == "st-cons")
+                .count(),
+            0
+        );
+    }
+
+    #[test]
+    fn mixed_public_origins_cookie_secure_and_host_port_matching_behave_safely() {
+        let dir = tempfile::tempdir().unwrap();
+        let data_dir = dir.path().to_string_lossy().into_owned();
+        let cfg = crate::config::ServerConfig::from_lookup(|k| match k {
+            "UNIFICAMAIL_DATA_DIR" => Some(data_dir.clone()),
+            "UNIFICAMAIL_PUBLIC_ORIGINS" => {
+                Some("https://my-nas.fnid.5ddd.com,http://192.168.1.50:8080".to_owned())
+            }
+            _ => None,
+        })
+        .unwrap();
+
+        let mut lan_headers = HeaderMap::new();
+        lan_headers.insert(header::ORIGIN, "http://192.168.1.50:8080".parse().unwrap());
+        assert!(!effective_cookie_secure(&lan_headers, None, &cfg));
+
+        let mut https_headers = HeaderMap::new();
+        https_headers.insert(
+            header::ORIGIN,
+            "https://my-nas.fnid.5ddd.com".parse().unwrap(),
+        );
+        assert!(effective_cookie_secure(&https_headers, None, &cfg));
+
+        let mut proxy_headers = HeaderMap::new();
+        proxy_headers.insert("x-forwarded-proto", "https".parse().unwrap());
+        let trusted_peer: SocketAddr = "127.0.0.1:43210".parse().unwrap();
+        assert!(effective_cookie_secure(
+            &proxy_headers,
+            Some(trusted_peer),
+            &cfg
+        ));
+
+        // HTTPS origin must not match explicit HTTP port :80 in Host header.
+        let https_origin = Url::parse("https://example.com").unwrap();
+        assert!(!origin_matches_request_host(
+            &https_origin,
+            "example.com:80"
+        ));
+        assert!(origin_matches_request_host(&https_origin, "example.com"));
+        assert!(origin_matches_request_host(
+            &https_origin,
+            "example.com:443"
+        ));
+    }
+
+    #[test]
+    fn production_argon2id_default_params_roundtrip() {
+        let salt = SaltString::generate(&mut OsRng);
+        let encoded = Argon2::default()
+            .hash_password(b"prod-baseline-secret", &salt)
+            .expect("production argon2 hash")
+            .to_string();
+        assert!(encoded.starts_with("$argon2id$"));
+        assert!(verify_password_argon2id("prod-baseline-secret", &encoded));
+        assert!(!verify_password_argon2id("wrong-secret", &encoded));
     }
 }

@@ -37,3 +37,5 @@ bun tauri build --config '{"bundle":{"createUpdaterArtifacts":false}}'
 ```sh
 cargo test -p unificamail-desktop --locked native_secret_store_roundtrip -- --ignored
 ```
+
+On macOS, text provided by the system and WebKit (input context menus, file dialogs, permission prompts) follows the **operating system** language, not the in-app language setting. `desktop/Info.plist` declares `CFBundleLocalizations` for `en` and `pt-BR`; unlisted system languages fall back to English (matching the UI fallback). Without this declaration macOS treats the whole bundle as English-only. Calendar and Reminders permission descriptions are localized by `desktop/InfoPlist/<language>.lproj/InfoPlist.strings` and copied to `Contents/Resources` through `bundle.macOS.files`.

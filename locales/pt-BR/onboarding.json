@@ -73,7 +73,20 @@
         "sampleTime": "10:24",
         "fallbackName": "Minha caixa de correio"
       }
-    }
+    },
+    "importBackupHint": "Já tem um backup criptografado do UnificaMail Desktop ou de outra instância?",
+    "importBackupAction": "Restaurar de um backup .unificamailbak",
+    "importBackupTitle": "Restaurar de um backup .unificamailbak",
+    "importBackupDescription": "Escolha um backup criptografado exportado anteriormente para restaurar suas contas de e-mail, assinaturas, tags, regras e preferências de uma só vez.",
+    "importBackupNoFile": "Nenhum arquivo de backup selecionado",
+    "importBackupChooseFile": "Escolher arquivo…",
+    "importBackupChangeFile": "Trocar arquivo",
+    "importBackupUnlocking": "Desbloqueando backup…",
+    "importBackupPreview": "Desbloquear e visualizar",
+    "importBackupMergeHint": "As contas e configurações do backup serão mescladas sem sobrescrever alterações locais mais recentes.",
+    "importBackupCancel": "Cancelar",
+    "importBackupImporting": "Restaurando…",
+    "importBackupConfirm": "Restaurar backup"
   },
   "syncPill": {
     "connected": "{{account}} conectada",

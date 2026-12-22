@@ -52,5 +52,6 @@
   "sourceGithub": "GitHub",
   "sourceCnb": "CNB",
   "installFailed": "Não foi possível instalar a atualização. Tente novamente para prepará-la ou baixe o instalador no GitHub.",
-  "indicatorFailed": "A atualização para {{version}} precisa de atenção"
+  "indicatorFailed": "A atualização para {{version}} precisa de atenção",
+  "webInstallUnavailable": "Você está usando uma instância self-hosted do UnificaMail Web. As atualizações do servidor são gerenciadas pelo administrador da instância por meio de upgrades de imagem de contêiner ou de binário."
 }

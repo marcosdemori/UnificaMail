@@ -1,6 +1,6 @@
 // Generated from Rust by `cargo run -p unificamail-core --example export_types`. Do not edit.
 
-export type ErrorCode = "validation" | "notFound" | "conflict" | "idempotencyConflict" | "draftLocked" | "senderUnavailable" | "forbidden" | "alreadySending" | "confirmationRequired" | "authoritativeDestroyConfirmationRequired" | "alreadyDeleting" | "alreadyMoving" | "bodyNotCached" | "bodyFetchFailed" | "attachmentTooLarge" | "tooManyAttachments" | "unsupportedImage" | "unsupported" | "network" | "proxy" | "tls" | "certificate" | "timeout" | "authentication" | "signInRequired" | "providerPolicy" | "credentialUntrusted" | "credentialMissing" | "protocol" | "folderUnavailable" | "folderAlreadyExists" | "folderRejected" | "oauthNetwork" | "oauthProxy" | "oauthTls" | "oauthRateLimited" | "oauthServerUnavailable" | "oauthTimeout" | "oauthAuthorizationDenied" | "oauthSessionExpired" | "oauthInvalidResponse" | "oauthReauthorizationRequired" | "oauthMailboxRefused" | "oauthUsePersonalEntry" | "oauthUseOrganizationEntry" | "translationNotConfigured" | "translationConsentRequired" | "translationKeyRejected" | "translationQuotaExceeded" | "translationRateLimited" | "translationNetwork" | "translationProxy" | "translationTimeout" | "translationUnavailable" | "translationInvalidResponse" | "translationLanguageUnsupported" | "translationTooLarge" | "translationCancelled" | "aiNotConfigured" | "aiKeyRejected" | "aiQuotaExceeded" | "aiModelNotFound" | "aiRateLimited" | "aiRequestRejected" | "aiUnavailable" | "aiNetwork" | "aiProxy" | "aiTimeout" | "aiInvalidResponse" | "assistantDisabled" | "assistantBusy" | "assistantContextFull" | "syncNotConfigured" | "syncLocked" | "syncPassphraseInvalid" | "syncRecoveryKeyInvalid" | "syncRecoveryKeyVaultMismatch" | "syncVaultIncompatible" | "syncCorruptData" | "syncRemoteConflict" | "syncAuthFailed" | "syncResourceNotFound" | "syncDirectoryMissing" | "syncNetwork" | "syncProxy" | "syncTls" | "syncCertificate" | "syncTimeout" | "syncUnavailable" | "openPgpNoKeys" | "openPgpKeyTooLarge" | "openPgpPassphraseRequired" | "openPgpWrongPassphrase" | "openPgpNoSecretKey" | "openPgpDecryptFailed" | "openPgpLookupFailed" | "openPgpRecipientKeyMissing" | "openPgpSenderKeyMissing" | "storageUnavailable" | "storageIncompatible" | "alreadyOpen" | "secretStoreLocked" | "secretStoreUnavailable" | "secretMissing" | "coreNotReady" | "internal";
+export type ErrorCode = "validation" | "notFound" | "conflict" | "idempotencyConflict" | "draftLocked" | "senderUnavailable" | "forbidden" | "alreadySending" | "confirmationRequired" | "authoritativeDestroyConfirmationRequired" | "alreadyDeleting" | "alreadyMoving" | "bodyNotCached" | "bodyFetchFailed" | "attachmentTooLarge" | "tooManyAttachments" | "unsupportedImage" | "attachmentOpenFailed" | "unsupported" | "network" | "proxy" | "tls" | "certificate" | "timeout" | "authentication" | "signInRequired" | "providerPolicy" | "credentialUntrusted" | "credentialMissing" | "protocol" | "folderUnavailable" | "folderAlreadyExists" | "folderRejected" | "oauthNetwork" | "oauthProxy" | "oauthTls" | "oauthRateLimited" | "oauthServerUnavailable" | "oauthTimeout" | "oauthAuthorizationDenied" | "oauthSessionExpired" | "oauthInvalidResponse" | "oauthReauthorizationRequired" | "oauthMailboxRefused" | "oauthUsePersonalEntry" | "oauthUseOrganizationEntry" | "translationNotConfigured" | "translationConsentRequired" | "translationKeyRejected" | "translationQuotaExceeded" | "translationRateLimited" | "translationNetwork" | "translationProxy" | "translationTimeout" | "translationUnavailable" | "translationInvalidResponse" | "translationLanguageUnsupported" | "translationTooLarge" | "translationCancelled" | "aiNotConfigured" | "aiKeyRejected" | "aiQuotaExceeded" | "aiModelNotFound" | "aiRateLimited" | "aiRequestRejected" | "aiUnavailable" | "aiNetwork" | "aiProxy" | "aiTimeout" | "aiInvalidResponse" | "assistantDisabled" | "assistantBusy" | "assistantContextFull" | "syncNotConfigured" | "syncLocked" | "syncPassphraseInvalid" | "syncRecoveryKeyInvalid" | "syncRecoveryKeyVaultMismatch" | "syncVaultIncompatible" | "syncCorruptData" | "syncRemoteConflict" | "syncAuthFailed" | "syncResourceNotFound" | "syncDirectoryMissing" | "syncNetwork" | "syncProxy" | "syncTls" | "syncCertificate" | "syncTimeout" | "syncUnavailable" | "openPgpNoKeys" | "openPgpKeyTooLarge" | "openPgpPassphraseRequired" | "openPgpWrongPassphrase" | "openPgpNoSecretKey" | "openPgpDecryptFailed" | "openPgpLookupFailed" | "openPgpRecipientKeyMissing" | "openPgpSenderKeyMissing" | "storageUnavailable" | "storageIncompatible" | "alreadyOpen" | "secretStoreLocked" | "secretStoreUnavailable" | "secretMissing" | "coreNotReady" | "internal";
 
 export type AppError = { code: ErrorCode, message: string, field: string | null,
 /**
@@ -8,7 +8,9 @@ export type AppError = { code: ErrorCode, message: string, field: string | null,
  */
 affectedCount?: number, };
 
-export type StartupStatus = { "state": "initializing", revision: number, } | { "state": "ready", revision: number, } | { "state": "failed", revision: number, error: AppError, canRetry: boolean, };
+export type StartupMigrationStatus = { fromVersion: number, toVersion: number, currentVersion: number, };
+
+export type StartupStatus = { "state": "initializing", revision: number, migration?: StartupMigrationStatus, } | { "state": "ready", revision: number, } | { "state": "failed", revision: number, error: AppError, canRetry: boolean, };
 
 export type ApiSuccess<T> = { ok: true, data: T, requestId: string, };
 
@@ -403,6 +405,10 @@ hidden?: boolean,
  */
 syncPaused?: boolean,
 /**
+ * `true` when the user asked UnificaMail to keep the folder's bodies available offline.
+ */
+keepOffline?: boolean,
+/**
  * Optional zero-based local display order among siblings under the same parent.
  */
 sortOrder?: number, };
@@ -435,7 +441,7 @@ preview: string,
 /**
  * RFC 3339 timestamp.
  */
-receivedAt: string, isRead: boolean, isStarred: boolean, hasAttachment: boolean, bodyState: BodyState, previewState: PreviewState,
+receivedAt: string, isRead: boolean, isStarred: boolean, isReplied?: boolean, isForwarded?: boolean, hasAttachment: boolean, bodyState: BodyState, previewState: PreviewState,
 /**
  * Derived offline availability (`offlineReady | headersOnly | bodyUnavailable`).
  */
@@ -623,16 +629,103 @@ export type SetEmailTagsRequest = { emailIds: Array<string>, addTagIds: Array<st
 
 export type SetEmailTagsOutcome = { processedCount: number, changedCount: number, skippedIds: Array<string>, };
 
+export type ContactSource = "manual" | "autoSent" | "import" | "remote";
+
+export type ContactEmail = {
+/**
+ * Normalized ASCII-lowercased exact email address.
+ */
+address: string,
+/**
+ * Optional short label (`work`, `personal`, `other`, or custom).
+ */
+label: string, isPrimary: boolean, };
+
+export type ContactEmailInput = { address: string, label: string, isPrimary: boolean, };
+
+export type Contact = { id: string, bookId: string, displayName: string, emails: Array<ContactEmail>, company: string, title: string, phone: string, notes: string, isStarred: boolean, source: ContactSource, groupIds: Array<string>, createdAt: string, updatedAt: string, };
+
+export type UpsertContactInput = { id?: string | null, displayName: string, emails: Array<ContactEmailInput>, company: string, title: string, phone: string, notes: string, isStarred: boolean, groupIds: Array<string>, };
+
+export type ContactGroup = { id: string, bookId: string, name: string, sortOrder: number, memberCount: number, memberContactIds: Array<string>, createdAt: string, updatedAt: string, };
+
+export type UpsertContactGroupInput = { id?: string | null, name: string,
+/**
+ * When `Some`, replaces the group's membership with these contact IDs.
+ */
+memberContactIds?: Array<string> | null, };
+
+export type CollectedContact = {
+/**
+ * ASCII-lowercased email address.
+ */
+address: string,
+/**
+ * Newest non-empty display name seen in correspondence, if any.
+ */
+name: string | null, sentCount: number, receivedCount: number,
+/**
+ * RFC 3339 timestamp of the newest exchange with this address.
+ */
+lastInteractionAt: string, };
+
+export type VcardImportResult = { imported: number, updated: number, skipped: number, };
+
+export type VcardExportResult = { vcardText: string, count: number, };
+
+export type MergeContactsInput = { targetId: string, sourceIds: Array<string>, displayName: string, primaryAddress?: string | null, company: string, title: string, phone: string, notes: string, isStarred: boolean, };
+
+export type CsvImportResult = { imported: number, updated: number, skipped: number, };
+
+export type CsvExportResult = { csvText: string, count: number, };
+
+export type ContactInteractionStats = { address: string, sentCount: number, receivedCount: number, lastInteractionAt: string, };
+
+export type CorrespondentAttachment = { emailId: string, accountId: string, attachment: AttachmentSummary, subject: string, from: MailAddress, receivedAt: string, isOutbound: boolean, };
+
+export type CorrespondentAttachmentsPage = { items: Array<CorrespondentAttachment>, uncachedMessageCount: number, };
+
+export type OrganizationPeer = { contactId: string | null, displayName: string, address: string, company: string, title: string, isSaved: boolean, };
+
+export type ContextParticipantRole = "from" | "to" | "cc";
+
+export type ContextParticipant = { key: string, contactId: string | null, displayName: string, primaryAddress: string, addresses: Array<string>, role: ContextParticipantRole, isSelf: boolean, isStarred: boolean, isPriority: boolean, company: string, title: string, notes: string, };
+
+export type EmailContextSnapshot = { anchorEmailId: string, focusAddress: string | null, focusName: string | null, participants: Array<ContextParticipant>, coRecipientEmails: Array<EmailSummary>, fromCorrespondent: Array<EmailSummary>, toCorrespondent: Array<EmailSummary>, sharedAttachments: Array<CorrespondentAttachment>, sameOrgPeers: Array<OrganizationPeer>, };
+
+export type ExtractedContactProfile = { displayName: string | null, company: string | null, title: string | null, phone: string | null, sourceEmailId: string | null, sourceReceivedAt: string | null, };
+
+export type AiContactSignatureResult = { needsConsent: boolean, profile: ExtractedContactProfile | null, };
+
 export type ContactSuggestion = {
 /**
- * The newest non-empty display name seen with the address, trimmed.
- * Untrusted text.
+ * Display name: saved contact display name, group name, or newest mail display name.
  */
 name: string | null,
 /**
- * ASCII-lowercased.
+ * UTF-16 `[start, end)` code-unit span in `name` matched by the query, when `name` matched.
  */
-address: string, };
+nameMatch?: [number, number],
+/**
+ * ASCII-lowercased address (empty for contact-group suggestions).
+ */
+address: string,
+/**
+ * Saved contact ID when backed by a formal contact.
+ */
+contactId?: string,
+/**
+ * Contact group ID when this suggestion expands a mailing group.
+ */
+groupId?: string,
+/**
+ * Primary email addresses of members when `group_id` is set.
+ */
+groupMembers?: Array<MailAddress>,
+/**
+ * True when this entry comes from a saved contact (rather than mail history).
+ */
+isSaved?: boolean, };
 
 export type SnippetSegment = { text: string, hit: boolean, };
 
@@ -681,6 +774,12 @@ fromAddress: string | null,
  * ASCII case-insensitive). Rejected when `from_address` is `None`.
  */
 fromSenderName?: string | null,
+/**
+ * Bidirectional correspondence filter: matches messages received from OR sent
+ * to any of these normalized email addresses (including local Sent copies).
+ * Mutually exclusive with `from_address` / `from_sender_name`.
+ */
+correspondentAddresses?: Array<string>,
 /**
  * Collapse messages of aggregated senders into one row each. Ignored in
  * a text search and together with `from_address`.
@@ -766,7 +865,18 @@ export type RecentAttachment = { email: EmailSummary,
  * Names of the non-inline attachments, known once the body has been
  * downloaded; empty before that. Untrusted text from the sender.
  */
-fileNames: Array<string>, };
+fileNames: Array<string>,
+/**
+ * Metadata of the non-inline attachments (`id`, `filename`, `mimeType`,
+ * `size`), known once the body has been downloaded; empty before that.
+ */
+attachments?: Array<AttachmentSummary>, };
+
+export type OverviewSnoozes = { awakened: Array<EmailSummary>, dueTodayCount: number, activeCount: number, nextDueAt: string | null, };
+
+export type OverviewActionItem = { email: EmailSummary, item: DetectedActionItem, };
+
+export type AwaitingReplyItem = { email: EmailSummary, draftId?: string, };
 
 export type DayActivity = {
 /**
@@ -794,7 +904,17 @@ address: string,
  * The most recent non-empty display name among the counted messages.
  * Untrusted text.
  */
-name: string | null, count: number, };
+name: string | null, count: number,
+/**
+ * Validated `List-Unsubscribe` targets from the newest matching message
+ * that carries them, when available in SQLite.
+ */
+unsubscribe?: EmailUnsubscribe,
+/**
+ * Owning account id of a recent matching message (preferring the one that
+ * carries `unsubscribe`), used when opening a `mailto:` unsubscribe draft.
+ */
+sampleAccountId?: string, };
 
 export type TodayActivity = {
 /**
@@ -892,6 +1012,18 @@ codeCandidates: Array<CodeCandidate>,
  */
 recentAttachments: Array<RecentAttachment>,
 /**
+ * Awakened snoozed messages awaiting acknowledgement and today's upcoming snooze summary.
+ */
+snoozes?: OverviewSnoozes,
+/**
+ * Up to six pending calendar invitations (`.ics`) and extracted action items from recent inbox mail.
+ */
+actionItems?: Array<OverviewActionItem>,
+/**
+ * Up to five recent read personal messages addressed directly to the user with no reply yet.
+ */
+awaitingReplies?: Array<AwaitingReplyItem>,
+/**
  * Received, sent and contact statistics of the last two weeks; present
  * only when the query sent `dayStarts`.
  */
@@ -908,7 +1040,7 @@ export type ConversationPage = { messages: Array<EmailSummary>,
  */
 possiblyIncomplete: boolean, };
 
-export type SelectedEmail = { id: string, accountId: string, folderId: string, isRead: boolean, isStarred: boolean, archived: boolean, localOnly: boolean, snoozed?: boolean, tagIds?: Array<string>, };
+export type SelectedEmail = { id: string, accountId: string, folderId: string, isRead: boolean, isStarred: boolean, archived: boolean, localOnly: boolean, snoozed?: boolean, tagIds?: Array<string>, senderAddress?: string, };
 
 export type EmailSelection = { items: Array<SelectedEmail>, truncated: boolean, };
 
@@ -1177,11 +1309,19 @@ readingMode: ReadingMode,
  */
 assistantWidth: number,
 /**
+ * Width of the contacts list pane beside the contact detail pane, `260..=800`.
+ */
+contactsListWidth: number,
+/**
+ * Whether the reader's email context & participants inspector is open.
+ */
+contextInspectorOpen: boolean,
+/**
  * Display order only; unknown account ids are ignored by the UI.
  */
 accountOrder: Array<string>, };
 
-export type LayoutSettingsPatch = { navWidth?: number, navCollapsed?: boolean, listWidth?: number, readerCollapsed?: boolean, readingMode?: ReadingMode, assistantWidth?: number, accountOrder?: Array<string>, };
+export type LayoutSettingsPatch = { navWidth?: number, navCollapsed?: boolean, listWidth?: number, readerCollapsed?: boolean, readingMode?: ReadingMode, assistantWidth?: number, contactsListWidth?: number, contextInspectorOpen?: boolean, accountOrder?: Array<string>, };
 
 export type AttachmentDisplay = "full" | "compact" | "hover";
 
@@ -1192,6 +1332,8 @@ export type ListDensity = "compact" | "default" | "comfortable";
 export type PreviewLines = "none" | "one" | "two" | "three";
 
 export type MailboxLabel = "name" | "bar" | "icon";
+
+export type NotificationAction = "star" | "read" | "archive" | "delete";
 
 export type NotificationScope = "all" | "mainList" | "priorityOnly";
 
@@ -1228,7 +1370,12 @@ priorityOnly?: boolean,
 /**
  * Scope of new-mail notifications (`all`, `mainList`, `priorityOnly`).
  */
-scope?: NotificationScope, };
+scope?: NotificationScope,
+/**
+ * Quick-action buttons shown on single-message Windows notifications
+ * (and previewed on test notifications). Defaults to star, read, archive.
+ */
+actions?: Array<NotificationAction>, };
 
 export type BadgeSettings = { enabled: boolean,
 /**
@@ -1248,7 +1395,7 @@ order: Array<string>,
  */
 hidden: Array<string>, };
 
-export type ComposeOpenMode = "window" | "inline";
+export type ComposeOpenMode = "window" | "floating" | "inline";
 
 export type ComposeSettings = {
 /**
@@ -1265,7 +1412,17 @@ undoSendSeconds: number,
  * Where new mail, replies and continued drafts open. Files written
  * before the setting existed open a composer window.
  */
-openMode: ComposeOpenMode, };
+openMode: ComposeOpenMode,
+/**
+ * Automatically add newly messaged UI recipients to the default local
+ * contact book once the undo-send window completes. Off by default.
+ */
+autoSaveContacts?: boolean,
+/**
+ * True once the user dismissed the in-composer reminder to enable
+ * `auto_save_contacts`.
+ */
+autoSaveContactsPromptDismissed?: boolean, };
 
 export type McpSettings = {
 /**
@@ -1369,13 +1526,17 @@ httpStatus: number | null, };
 
 export type NetworkRouteTestResult = { ok: boolean, targetHost: string, targetPort: number, checkedSystemProxy: boolean, detectedSystemProxy: DetectedSystemProxy | null, steps: Array<NetworkTestStepResult>, };
 
+export type InboxView = "focused" | "simple";
+
+export type OfflineWindow = "off" | "days7" | "days30" | "days90" | "year1" | "all";
+
 export type SwipeAction = "none" | "read" | "archive" | "snooze" | "delete" | "star" | "summary" | "aiTranslate";
 
 export type MailSettings = {
 /**
- * Fetch small, recently synced inbox messages before they are opened.
+ * Background full-message offline download window across regular remote folders.
  */
-prefetchInboxBodies: boolean,
+offlineWindow?: OfflineWindow,
 /**
  * Copy newly arrived, unambiguous verification codes to the system clipboard.
  * Independent of notification delivery; never cleans up the email.
@@ -1395,6 +1556,10 @@ syncWindow: SyncWindow,
  */
 detectActionItems: boolean,
 /**
+ * Show the reply / reply all / forward strip at the bottom of a message card in the reader.
+ */
+quickReplyBar: boolean,
+/**
  * Action for a left swipe on a message in the mail list. Defaults to archive.
  */
 swipeLeft: SwipeAction,
@@ -1411,9 +1576,9 @@ autoMarkAsRead: boolean,
  */
 markReadOnArchiveOrDelete: boolean,
 /**
- * Fold Notifications and Newsletters into summary rows in Inbox views.
+ * Inbox list presentation mode (`focused`, `simple`).
  */
-focusedInbox?: boolean,
+inboxView?: InboxView,
 /**
  * Exclude folded non-main-list categories from Inbox folder unread counts and badge.
  */
@@ -1534,7 +1699,79 @@ export type FolderPreferencePatch = { folderId: string, pinned?: boolean,
 /**
  * `Some("")` (or whitespace) clears the alias; non-empty sets a trimmed 1..=120 char alias.
  */
-pinnedAlias?: string, hidden?: boolean, syncPaused?: boolean, };
+pinnedAlias?: string, hidden?: boolean, syncPaused?: boolean, keepOffline?: boolean, };
+
+export type FolderOfflinePhase = "idle" | "downloading" | "paused" | "complete";
+
+export type OfflinePauseReason = "syncPaused" | "network" | "authentication" | "providerPolicy" | "protocol" | "storage";
+
+export type OfflineFailureCount = { code: BodyFailureCode, count: number, };
+
+export type FolderOfflineStatus = { folderId: string, accountId: string, keepOffline: boolean,
+/**
+ * True when this folder is only participating because of the global
+ * `offlineWindow` setting (not an explicit per-folder `keep_offline` or
+ * one-shot download). Hidden from the sidebar folder tree.
+ */
+windowOnly?: boolean, phase: FolderOfflinePhase, pauseReason?: OfflinePauseReason,
+/**
+ * Messages whose complete RFC 5322 payload is stored locally.
+ */
+done: number,
+/**
+ * Known linked messages in the folder considered for offline download.
+ */
+total: number,
+/**
+ * Messages permanently skipped (oversized, corrupt, or stale).
+ */
+failed: number,
+/**
+ * Bytes of complete bodies kept for offline use in this folder.
+ */
+bytes: number,
+/**
+ * Estimated bytes still to download (sum of known sizes of pending messages).
+ */
+estimatedBytes: number, failureReasons?: Array<OfflineFailureCount>, };
+
+export type OfflineDownload = { accountId: string, folders: Array<FolderOfflineStatus>,
+/**
+ * Message IDs newly cached/pinned since the previous event for this account.
+ */
+cachedEmailIds?: Array<string>, };
+
+export type FolderOfflineStorage = { folderId: string, accountId: string, folderName: string, accountName: string, keepOffline?: boolean, bytes: number, messages: number, };
+
+export type OfflineStorageSummary = { totalBytes: number, totalMessages: number, folders: Array<FolderOfflineStorage>, };
+
+export type FolderOfflineEstimate = { folderId: string, accountId: string, keepOffline?: boolean, total: number, ready: number, pending: number, failed: number, estimatedBytes: number,
+/**
+ * Free space on the volume that holds the local data directory, when known.
+ */
+diskFreeBytes: number | null,
+/**
+ * `false` when the folder still has unsynced remote history to backfill.
+ */
+historyComplete: boolean, };
+
+export type FolderTransferKind = "export" | "backup";
+
+export type FolderTransferPhase = "preparing" | "downloading" | "writing" | "complete" | "cancelled" | "failed";
+
+export type FolderTransferProgress = { jobId: string, folderId: string, kind: FolderTransferKind, phase: FolderTransferPhase, done: number, total: number, skipped: number, bytes: number, };
+
+export type FolderExportStatus = "saved" | "ready" | "cancelled";
+
+export type FolderExportOutcome = { status: FolderExportStatus, filename: string, totalCount: number, exportedCount: number, skippedCount: number, bytesWritten: number, failureReasons?: Array<OfflineFailureCount>, };
+
+export type FolderBackupStatus = "complete" | "cancelled";
+
+export type FolderBackupOutcome = { status: FolderBackupStatus,
+/**
+ * Target local folder created for this backup (`None` if cancelled before any batch committed).
+ */
+targetFolder: Folder | null, totalCount: number, backedUpCount: number, skippedCount: number, failureReasons?: Array<OfflineFailureCount>, };
 
 export type LocalFolderSave = {
 /**
@@ -1688,7 +1925,12 @@ templateId: string | null,
  * templates needs no confirmation. `null` once nothing app-made is left
  * to compare with, e.g. drafts created with text by MCP.
  */
-untouchedFingerprint: string | null, };
+untouchedFingerprint: string | null,
+/**
+ * Lowercased addresses in `to`, `cc`, and `bcc` added by the currently
+ * applied template so switching or clearing templates replaces only them.
+ */
+templateRecipients?: DraftTemplateRecipients, };
 
 export type DraftSummary = { id: string, accountId: string,
 /**
@@ -1723,7 +1965,7 @@ template?: DraftTemplateSelection, };
 
 export type CreateDraftFromRequest = { emailId: string,
 /**
- * `reply`, `replyAll` or `forward`.
+ * `reply`, `replyAll`, `forward` or `new` (edit the message as a brand-new mail).
  */
 kind: DraftKind, clientMutationId: string,
 /**
@@ -2164,6 +2406,18 @@ export type Template = { id: string, name: string,
  */
 subject: string,
 /**
+ * Optional preset To recipients merged when this template is applied.
+ */
+to: Array<MailAddress>,
+/**
+ * Optional preset Cc recipients merged when this template is applied.
+ */
+cc: Array<MailAddress>,
+/**
+ * Optional preset Bcc recipients merged when this template is applied.
+ */
+bcc: Array<MailAddress>,
+/**
  * Sanitized composer-whitelist HTML fragment.
  */
 bodyHtml: string,
@@ -2184,7 +2438,7 @@ export type AccountTemplateDefault = { accountId: string, kind: DraftKind, selec
 
 export type TemplatesState = { templates: Array<Template>, defaults: Array<TemplateDefault>, accountDefaults: Array<AccountTemplateDefault>, };
 
-export type SaveTemplateRequest = { id: string | null, name: string, subject: string, bodyHtml: string, stagedImages: Array<StagedSignatureImage>,
+export type SaveTemplateRequest = { id: string | null, name: string, subject: string, to?: Array<MailAddress>, cc?: Array<MailAddress>, bcc?: Array<MailAddress>, bodyHtml: string, stagedImages: Array<StagedSignatureImage>,
 /**
  * Ids of the template's current attachments to keep; omitted keeps all.
  */
@@ -2194,7 +2448,11 @@ export type SaveTemplateFromDraftRequest = { draftId: string, name: string,
 /**
  * Also keep the draft's attachments (its inline images always come along).
  */
-includeAttachments: boolean, };
+includeAttachments: boolean,
+/**
+ * Also keep the draft's To, Cc and Bcc recipients on the template.
+ */
+includeRecipients?: boolean, };
 
 export type SetDefaultTemplateRequest = { kind: DraftKind, templateId: string | null, };
 
@@ -2207,6 +2465,8 @@ export type ApplyDraftTemplateRequest = { draftId: string, expectedRevision: num
 templateId: string | null, };
 
 export type DraftTemplateSelection = { "mode": "default" } | { "mode": "none" } | { "mode": "specific", templateId: string, };
+
+export type DraftTemplateRecipients = { to: Array<string>, cc: Array<string>, bcc: Array<string>, };
 
 export type AttachmentOrigin = "user" | "forwarded" | "mcp" | "ai";
 
@@ -2734,11 +2994,16 @@ export type CachedEmailActionItems = { items: Array<DetectedActionItem>,
  */
 updatedAt: string, };
 
-export type UiArea = "app" | "readingPane" | "summary" | "actionItems" | "verificationCode" | "translation" | "imageStatus" | "providerHelp" | "assistant" | "contactCard" | "e2eeSync" | "openPgp";
+export type UiArea = "app" | "readingPane" | "summary" | "actionItems" | "verificationCode" | "translation" | "imageStatus" | "providerHelp" | "assistant" | "contactCard" | "contextInspector" | "e2eeSync" | "openPgp";
 
 export type StartRun = { kind: RunKind, };
 
 export type RunKind = { "type": "nowSummary", since: string | null, dayStarts?: Array<string>,
+/**
+ * Optional profile/account scope. Omitted or null includes all
+ * assistant-visible accounts.
+ */
+accountIds?: Array<string> | null,
 /**
  * Skip the cached answer and ask the model again (the refresh
  * button); the new answer replaces the cached one.
@@ -2749,7 +3014,16 @@ fresh: boolean,
  * interface works it out the same way as for the preset line. A closed
  * list, never free text, so it cannot carry anything into the prompt.
  */
-occasion?: Occasion, } | { "type": "chat", conversationId?: string, message: string,
+occasion?: Occasion, } | { "type": "nowBriefing", since: string | null, dayStarts?: Array<string>,
+/**
+ * Optional profile/account scope. Omitted or null includes all
+ * assistant-visible accounts.
+ */
+accountIds?: Array<string> | null,
+/**
+ * Skip the cached briefing and ask the model again.
+ */
+fresh: boolean, occasion?: Occasion, } | { "type": "chat", conversationId?: string, message: string,
 /**
  * What the user is looking at as they write. The core reads it
  * itself, within the assistant's accounts, for this run only.
@@ -2803,7 +3077,7 @@ service: string, };
 
 export type Occasion = "newYear" | "springFestival" | "lantern" | "dragonBoat" | "qixi" | "midAutumn" | "xiaohan" | "dahan" | "lichun" | "yushui" | "jingzhe" | "chunfen" | "qingming" | "guyu" | "lixia" | "xiaoman" | "mangzhong" | "xiazhi" | "xiaoshu" | "dashu" | "liqiu" | "chushu" | "bailu" | "qiufen" | "hanlu" | "shuangjiang" | "lidong" | "xiaoxue" | "daxue" | "dongzhi";
 
-export type RunKindTag = "nowSummary" | "chat" | "emailSummary" | "composeAssist" | "extractActionItems";
+export type RunKindTag = "nowSummary" | "nowBriefing" | "chat" | "emailSummary" | "composeAssist" | "extractActionItems";
 
 export type CachedEmailSummary = { style: SummaryStyle,
 /**

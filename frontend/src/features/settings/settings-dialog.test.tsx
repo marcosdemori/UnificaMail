@@ -107,10 +107,10 @@ describe('settings dialog', () => {
   it('shows a visible title and keeps navigation on narrow windows', () => {
     const { dialog } = renderDialog()
     expect(within(dialog).getByRole('heading', { name: /^(?:Configurações|Configurar)$/ })).toBeVisible()
-    for (const name of ['Aparência', 'Recebimento', 'Envio', 'Aprimoramentos', 'Tradução', 'Contatos', 'Etiquetas', 'Armazenamento local', 'Privacidade e segurança', 'Sobre']) expect(within(dialog).getByRole('button', { name })).toBeInTheDocument()
+    for (const name of ['Aparência', 'Recebimento', 'Envio', 'Aprimoramentos', 'Tradução', 'Regras', 'Etiquetas', 'Armazenamento local', 'Armazenamento offline', 'Privacidade e segurança', 'Sobre']) expect(within(dialog).getByRole('button', { name })).toBeInTheDocument()
     const mailGroup = within(dialog).getByTestId('settings-nav-group-mail')
     const mailNavLabels = within(mailGroup).getAllByRole('button').map((button) => button.textContent)
-    expect(mailNavLabels).toEqual(['Recebimento', 'Envio', 'Aprimoramentos', 'Tradução', 'Contatos', 'Etiquetas', 'Armazenamento local', 'Privacidade e segurança', 'Criptografia de e-mail'])
+    expect(mailNavLabels).toEqual(['Recebimento', 'Envio', 'Aprimoramentos', 'Tradução', 'Regras', 'Etiquetas', 'Armazenamento local', 'Armazenamento offline', 'Privacidade e segurança', 'Criptografia de e-mail'])
     // Signatures live on the Compose page, and About is the entry at the foot of the navigation.
     expect(within(dialog).queryByRole('button', { name: /^(?:Assinatura|Assinar|Assinaturas)$/ })).not.toBeInTheDocument()
     expect(within(dialog).queryByRole('button', { name: 'Segurança' })).not.toBeInTheDocument()
@@ -149,8 +149,8 @@ describe('settings dialog', () => {
     const { client } = renderDialog(testClient(), { section: 'compose' })
     const group = await screen.findByRole('radiogroup', { name: 'Abrir editor em' })
     expect(within(group).getByRole('radio', { name: 'Nova janela' })).toBeChecked()
-    await userEvent.click(within(group).getByRole('radio', { name: 'Janela principal' }))
-    await waitFor(() => expect(client.updateSettings).toHaveBeenLastCalledWith({ compose: { defaultAccountId: '', undoSendSeconds: 0, openMode: 'inline' } }))
+    await userEvent.click(within(group).getByRole('radio', { name: 'Painel de leitura' }))
+    await waitFor(() => expect(client.updateSettings).toHaveBeenLastCalledWith({ compose: { defaultAccountId: '', undoSendSeconds: 0, openMode: 'inline', autoSaveContacts: false, autoSaveContactsPromptDismissed: false } }))
   })
 
   it('places verification-code cleanup on the mail enhancements page in the mail group', async () => {
@@ -173,18 +173,18 @@ describe('settings dialog', () => {
     expect(sender).toHaveTextContent('Automático')
     await userEvent.click(sender)
     await userEvent.click(await screen.findByRole('option', { name: /Pessoal/ }))
-    await waitFor(() => expect(client.updateSettings).toHaveBeenLastCalledWith({ compose: { defaultAccountId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', undoSendSeconds: 0, openMode: 'window' } }))
+    await waitFor(() => expect(client.updateSettings).toHaveBeenLastCalledWith({ compose: { defaultAccountId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', undoSendSeconds: 0, openMode: 'window', autoSaveContacts: false, autoSaveContactsPromptDismissed: false } }))
 
     await userEvent.click(sender)
     await userEvent.click(await screen.findByRole('option', { name: 'Automático' }))
-    await waitFor(() => expect(client.updateSettings).toHaveBeenLastCalledWith({ compose: { defaultAccountId: '', undoSendSeconds: 0, openMode: 'window' } }))
+    await waitFor(() => expect(client.updateSettings).toHaveBeenLastCalledWith({ compose: { defaultAccountId: '', undoSendSeconds: 0, openMode: 'window', autoSaveContacts: false, autoSaveContactsPromptDismissed: false } }))
 
     const undo = within(dialog).getByRole('combobox', { name: 'Desfazer envio' })
     expect(undo).toHaveTextContent('Desativado (enviar imediatamente)')
     await userEvent.click(undo)
     for (const name of ['5 segundos', '10 segundos', '20 segundos', '30 segundos']) expect(await screen.findByRole('option', { name })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('option', { name: '20 segundos' }))
-    await waitFor(() => expect(client.updateSettings).toHaveBeenLastCalledWith({ compose: { defaultAccountId: '', undoSendSeconds: 20, openMode: 'window' } }))
+    await waitFor(() => expect(client.updateSettings).toHaveBeenLastCalledWith({ compose: { defaultAccountId: '', undoSendSeconds: 20, openMode: 'window', autoSaveContacts: false, autoSaveContactsPromptDismissed: false } }))
     await waitFor(() => expect(undo).toHaveTextContent('20 segundos'))
   })
 
@@ -435,7 +435,7 @@ describe('settings dialog', () => {
   it('lets the user configure the global default history sync window', async () => {
     const client = testClient()
     renderDialog(client, { section: 'receiving' })
-    const select = await screen.findByRole('combobox', { name: 'Intervalo padrão de sincronização' })
+    const select = await screen.findByRole('combobox', { name: 'Intervalo de sincronização da lista de e-mails' })
     expect(select).toHaveTextContent('Últimos 30 dias')
     await userEvent.click(select)
     await userEvent.click(await screen.findByRole('option', { name: 'Últimos 90 dias' }))

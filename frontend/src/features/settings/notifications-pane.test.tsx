@@ -159,7 +159,33 @@ describe('notification settings', () => {
     const { dialog } = renderPane(testClient([work, home]), { platform: 'macos', trayFlashAvailable: false })
     await within(dialog).findByRole('switch', { name: 'Mostrar emblema' })
     expect(within(dialog).queryByRole('switch', { name: 'Piscar o ícone na bandeja' })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('group', { name: 'Ações rápidas de notificação' })).not.toBeInTheDocument()
     expect(within(dialog).getByText('Mostra a contagem de não lidos no ícone do aplicativo.')).toBeInTheDocument()
+  })
+
+  it('configures Windows notification quick actions with star, read, and archive enabled by default', async () => {
+    const { client, dialog } = renderPane(testClient([work, home]), { platform: 'windows' })
+    const group = await within(dialog).findByRole('group', { name: 'Ações rápidas de notificação' })
+    const star = within(group).getByRole('checkbox', { name: 'Estrela' })
+    const read = within(group).getByRole('checkbox', { name: 'Lida' })
+    const archive = within(group).getByRole('checkbox', { name: 'Arquivar' })
+    const del = within(group).getByRole('checkbox', { name: 'Excluir' })
+
+    expect(star).toBeChecked()
+    expect(read).toBeChecked()
+    expect(archive).toBeChecked()
+    expect(del).not.toBeChecked()
+
+    await userEvent.click(del)
+    expect(lastNotifications(client)).toEqual({ ...DEFAULT_NOTIFICATIONS, actions: ['star', 'read', 'archive', 'delete'] })
+    await waitFor(() => expect(del).toBeChecked())
+
+    await userEvent.click(archive)
+    expect(lastNotifications(client)).toEqual({ ...DEFAULT_NOTIFICATIONS, actions: ['star', 'read', 'delete'] })
+    await waitFor(() => expect(archive).not.toBeChecked())
+
+    await userEvent.click(within(dialog).getByRole('switch', { name: 'Notificar sobre novos e-mails' }))
+    await waitFor(() => expect(star).toHaveAttribute('aria-disabled', 'true'))
   })
 
   it('sends a test notification and says whether it went out', async () => {
@@ -173,15 +199,16 @@ describe('notification settings', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(/(?:Falha no envio|Falha ao enviar)/)
   })
 
-  it('offers no notification sample in a browser, which raises none of its own', async () => {
+  it('adapts notification controls for the Web host without desktop sound selectors', async () => {
     hostSupports.mockImplementation(() => false)
     try {
       const { dialog } = renderPane()
       await within(dialog).findByRole('switch', { name: 'Mostrar conteúdo da notificação' })
+      expect(within(dialog).getByText('Permissão de notificações do navegador')).toBeInTheDocument()
+      expect(within(dialog).getByText('Indicador de não lidas na aba')).toBeInTheDocument()
       expect(within(dialog).queryByRole('button', { name: 'Enviar notificação de teste' })).not.toBeInTheDocument()
       expect(within(dialog).queryByRole('button', { name: 'Ouvir som' })).not.toBeInTheDocument()
-      // The sound choice itself stays: it is what a desktop host would play later.
-      expect(within(dialog).getByRole('combobox', { name: 'Som' })).toBeInTheDocument()
+      expect(within(dialog).queryByRole('combobox', { name: 'Som' })).not.toBeInTheDocument()
       expect(within(dialog).getByRole('combobox', { name: 'Escopo de notificações de novos e-mails' })).toBeInTheDocument()
     } finally {
       hostSupports.mockImplementation(() => true)
@@ -232,7 +259,7 @@ describe('notification settings', () => {
     expect(await within(dialog).findByText('2 remetentes silenciados.')).toBeInTheDocument()
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Gerenciar remetentes silenciados' }))
-    expect(await within(dialog).findByRole('heading', { name: 'Contatos' })).toBeInTheDocument()
+    expect(await within(dialog).findByRole('heading', { name: 'Regras' })).toBeInTheDocument()
     expect(await within(dialog).findByRole('tab', { name: /Silenciados/ })).toHaveAttribute('aria-selected', 'true')
 
     // Switch away to Priority while ContactsPane remains mounted, then re-target muted externally.

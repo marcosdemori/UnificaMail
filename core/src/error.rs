@@ -36,6 +36,7 @@ pub enum ErrorCode {
     /// The draft already carries as many attachments as allowed.
     TooManyAttachments,
     UnsupportedImage,
+    AttachmentOpenFailed,
     Unsupported,
     Network,
     Proxy,
@@ -245,6 +246,9 @@ impl AppError {
             }
             ErrorCode::Tls => {
                 "Não foi possível estabelecer uma conexão segura. Verifique a configuração de criptografia do servidor."
+            }
+            ErrorCode::AttachmentOpenFailed => {
+                "Não foi possível abrir este anexo com o programa padrão do sistema."
             }
             ErrorCode::Certificate => {
                 "Não foi possível verificar o certificado do servidor de e-mail. Verifique a conexão nas configurações da conta, examine o certificado e decida se confia nele."

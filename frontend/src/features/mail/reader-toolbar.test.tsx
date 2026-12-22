@@ -1,10 +1,12 @@
-import { act, render, screen } from '@/test/render'
+import { act, fireEvent, render, screen } from '@/test/render'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { EmailSummary } from '@/generated/accounts'
+import { i18n } from '@/i18n'
 import { ReaderToolbar } from './reader-toolbar'
+import { labelTextPx, labelledSlotPx, pickLabelMode } from './reader-toolbar-metrics'
 import type { EmailSummaryState } from './summary/use-email-summary'
 import type { EmailTranslation } from './translation/use-email-translation'
 
@@ -108,13 +110,17 @@ describe('ReaderToolbar responsive overflow', () => {
       </TooltipProvider>,
     )
 
-    // Default (width 0 in jsdom): all buttons inline, no overflow trigger.
-    expect(screen.queryByRole('button', { name: 'Mais ações' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Arquivar$/ })).toBeInTheDocument()
+    // Default (width 0 in jsdom): all buttons inline. The more menu stays for
+    // "Edit as New", which received mail offers only there.
+    expect(screen.getByRole('button', { name: 'Mais ações' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Arquivar' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Adiar' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Adicionar estrela' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Expandir tudo' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Fechar mensagem' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Mais ações' }))
+    expect(await screen.findByRole('menuitem', { name: 'Editar como novo' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
 
     // Shrink available action width to 210px: Tier 4 (Arquivar, Adiar, Excluir, Responder) stays inline,
     // lower tiers fold into `···`, while Close and Single/Thread tabs stay pinned.
@@ -245,6 +251,192 @@ describe('ReaderToolbar responsive overflow', () => {
         />
       </TooltipProvider>,
     )
-    expect(screen.queryByRole('button', { name: 'Mais ações' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Mais ações' }))
+    expect(screen.queryByRole('menuitem', { name: 'Recarregar conteúdo da mensagem' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: 'Editar como novo' })).toBeInTheDocument()
+  })
+
+  it('offers Edit as New inline for sent-like mail and inside the more menu for other mail', async () => {
+    const user = userEvent.setup()
+    const onRespond = vi.fn()
+    const { rerender } = render(
+      <TooltipProvider>
+        <ReaderToolbar
+          summary={sampleSummary()}
+          onClose={vi.fn()}
+          onFlag={vi.fn()}
+          onRespond={onRespond}
+          report={vi.fn()}
+        />
+      </TooltipProvider>,
+    )
+    // Received mail: no inline button, only the more menu.
+    expect(screen.queryByRole('button', { name: 'Editar como novo' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Mais ações' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Editar como novo' }))
+    expect(onRespond).toHaveBeenCalledWith('editAsNew', undefined)
+
+    // Shift-click inside the more menu flips the compose open mode.
+    await user.click(screen.getByRole('button', { name: 'Mais ações' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Editar como novo' }), { shiftKey: true, detail: 1 })
+    expect(onRespond).toHaveBeenLastCalledWith('editAsNew', { flip: true })
+
+    rerender(
+      <TooltipProvider>
+        <ReaderToolbar
+          summary={sampleSummary({ localOnly: true })}
+          onClose={vi.fn()}
+          onFlag={vi.fn()}
+          onRespond={onRespond}
+          editAsNewProminent
+          report={vi.fn()}
+        />
+      </TooltipProvider>,
+    )
+    const inline = screen.getByRole('button', { name: 'Editar como novo' })
+    await user.click(inline)
+    expect(onRespond).toHaveBeenLastCalledWith('editAsNew', undefined)
+  })
+
+
+  it('labels only the reply group once the row is wide enough, keeping triage actions icon-only', () => {
+    const onRespond = vi.fn()
+    render(
+      <TooltipProvider>
+        <ReaderToolbar
+          summary={sampleSummary()}
+          onClose={vi.fn()}
+          onFlag={vi.fn()}
+          onRespond={onRespond}
+          onArchive={vi.fn()}
+          onSnooze={vi.fn()}
+          onDelete={vi.fn()}
+          threadControls={{
+            canExpandAll: true,
+            allExpanded: false,
+            onToggleExpandAll: vi.fn(),
+          }}
+          report={vi.fn()}
+        />
+      </TooltipProvider>,
+    )
+    const text = (name: string) => screen.getByRole('button', { name }).textContent
+
+    // Width 0 (before layout / jsdom): icons only.
+    expect(text('Responder')).toBe('')
+    expect(text('Arquivar')).toBe('')
+
+    // 588px of icons + reply labels plus the 40px `···` trigger: reply / reply all /
+    // forward carry names, everything else stays icon-only.
+    fireToolbarWidth(628)
+    expect(text('Responder')).toBe('Responder')
+    expect(text('Responder a todos')).toBe('Responder a todos')
+    expect(text('Encaminhar')).toBe('Encaminhar')
+    expect(text('Arquivar')).toBe('')
+    expect(text('Excluir')).toBe('')
+
+    // A far wider row still names only the reply group: the triage group keeps
+    // pure icons so long or state-dependent labels never resize the row.
+    fireToolbarWidth(2000)
+    expect(text('Responder')).toBe('Responder')
+    expect(text('Arquivar')).toBe('')
+    expect(text('Adiar')).toBe('')
+    expect(text('Excluir')).toBe('')
+    expect(text('Adicionar estrela')).toBe('')
+
+    // Back to a narrow row: labels go away before any tier folds.
+    fireToolbarWidth(400)
+    expect(text('Responder')).toBe('')
+    expect(text('Arquivar')).toBe('')
+  })
+
+  it('re-measures the reply names when the interface language changes', async () => {
+    render(
+      <TooltipProvider>
+        <ReaderToolbar
+          summary={sampleSummary()}
+          onClose={vi.fn()}
+          onFlag={vi.fn()}
+          onRespond={vi.fn()}
+          onArchive={vi.fn()}
+          onSnooze={vi.fn()}
+          onDelete={vi.fn()}
+          threadControls={{ canExpandAll: true, allExpanded: false, onToggleExpandAll: vi.fn() }}
+          report={vi.fn()}
+        />
+      </TooltipProvider>,
+    )
+
+    // Portuguese names are longer (588px of content plus the 40px `···` trigger),
+    // so at 534px the mounted toolbar keeps icons only.
+    fireToolbarWidth(534)
+    expect(screen.getByRole('button', { name: 'Responder' }).textContent).toBe('')
+    expect(screen.getByRole('button', { name: 'Encaminhar' }).textContent).toBe('')
+
+    // English names are shorter (494px of content against a 494px budget), so
+    // the already-mounted toolbar has to unfold the names after the language change.
+    await act(async () => {
+      await i18n.changeLanguage('en')
+    })
+    expect(screen.getByRole('button', { name: 'Reply' }).textContent).toBe('Reply')
+    expect(screen.getByRole('button', { name: 'Reply all' }).textContent).toBe('Reply all')
+
+    await act(async () => {
+      await i18n.changeLanguage('pt-BR')
+    })
+    expect(screen.getByRole('button', { name: 'Responder' }).textContent).toBe('')
+  })
+
+  it('reserves overflow trigger width for received mail even without refetchBody', () => {
+    render(
+      <TooltipProvider>
+        <ReaderToolbar
+          summary={sampleSummary()}
+          onClose={vi.fn()}
+          onFlag={vi.fn()}
+          onRespond={vi.fn()}
+          threadControls={{
+            canExpandAll: true,
+            allExpanded: false,
+            onToggleExpandAll: vi.fn(),
+          }}
+          report={vi.fn()}
+        />
+      </TooltipProvider>,
+    )
+    // Total inline tiers = t4 (156) + t3 (72) + t2 (84) + t1 (36) = 348px.
+    // Because received mail always renders the 40px `···` trigger for "Edit as New",
+    // width 360px has budget 320px < 348px and must fold Tier 1 instead of clipping.
+    fireToolbarWidth(360)
+    expect(screen.queryByRole('button', { name: 'Expandir tudo' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mais ações' })).toBeInTheDocument()
+
+    // Once width reaches 388px (budget 348px >= 348px), Tier 1 fits inline alongside `···`.
+    fireToolbarWidth(388)
+    expect(screen.getByRole('button', { name: 'Expandir tudo' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mais ações' })).toBeInTheDocument()
+  })
+})
+
+describe('ReaderToolbar label metrics', () => {
+  it('measures CJK names at full width and Latin names at about half', () => {
+    expect(labelTextPx('\u8fd4\u4fe1')).toBe(24)
+    expect(labelTextPx('Reply')).toBe(Math.ceil(5 * 6.3))
+    expect(labelledSlotPx('\u8fd4\u4fe1')).toBe(36 + 4 + 24)
+  })
+
+  it('picks the label mode from the room the row has, keeping the overflow trigger in the budget', () => {
+    const widths = {
+      none: { 1: 36, 2: 84, 3: 72, 4: 156 },
+      respond: { 1: 36, 2: 84, 3: 152, 4: 184 },
+    }
+    expect(pickLabelMode(0, widths)).toBe('none')
+    expect(pickLabelMode(455, widths)).toBe('none')
+    expect(pickLabelMode(456, widths)).toBe('respond')
+    // There is no wider mode: extra room never labels anything beyond the reply group.
+    expect(pickLabelMode(4000, widths)).toBe('respond')
+    // With the overflow trigger always present, 40px of the width is reserved for it.
+    expect(pickLabelMode(495, widths, true)).toBe('none')
+    expect(pickLabelMode(496, widths, true)).toBe('respond')
   })
 })

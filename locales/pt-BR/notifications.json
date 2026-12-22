@@ -28,5 +28,13 @@
   "snoozeDueCount_many": "{{count}} e-mails adiados chegaram à hora",
   "snoozeDueCount_other": "{{count}} e-mails adiados chegaram à hora",
   "snoozeDueSingle": "{{sender}}: {{subject}}",
-  "test": "Esta é uma notificação de teste. Novos e-mails serão anunciados assim."
+  "test": "Esta é uma notificação de teste. Novos e-mails serão anunciados assim.",
+  "actionStar": "Marcar com estrela",
+  "actionRead": "Marcar como lida",
+  "actionArchive": "Arquivar",
+  "actionDelete": "Excluir",
+  "actionFailed": "Não foi possível concluir a ação",
+  "actionFailedHint": "Verifique o status atual do e-mail no UnificaMail.",
+  "actionUnavailable": "Ação indisponível",
+  "actionUnavailableHint": "O e-mail pode ter sido alterado ou esta notificação expirou."
 }

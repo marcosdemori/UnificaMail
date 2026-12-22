@@ -13,6 +13,7 @@ beforeAll(() => {
 
 const existing: Template = {
   id: '11111111-1111-4111-8111-111111111111', name: 'Relatório semanal', subject: '{{today}} Relatório semanal',
+  to: [], cc: [], bcc: [],
   bodyHtml: '<p><span data-unificamail-var="recipientName" data-fallback="Todos">Nome do destinatário</span>, olá</p>', bodyText: 'Todos, olá',
   images: [], attachments: [{ id: 'a1', fileName: 'anexo-antigo.pdf', mediaType: 'application/pdf', size: 1024 }],
   variables: ['today', 'recipientName'], createdAt: 't', updatedAt: 't',

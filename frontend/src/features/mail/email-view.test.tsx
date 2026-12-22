@@ -1,10 +1,11 @@
-import { act, render, screen } from '@/test/render'
+import { act, render, screen, waitFor } from '@/test/render'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import type { EmailDetail } from '@/generated/accounts'
+import type { EmailDetail, Folder } from '@/generated/accounts'
 import { exampleAccount, testClient } from '@/features/accounts/test-fixtures'
 import { EmailView } from './email-view'
+import { DEFAULT_MAIL_SETTINGS } from './mail-defaults'
 import { i18n } from '@/i18n'
 
 function setup() {
@@ -156,6 +157,46 @@ describe('local-only sent copy', () => {
   })
 })
 
+describe('bottom quick reply bar', () => {
+  function detail(): EmailDetail {
+    return {
+      summary: {
+        senderGroup: null,
+        id: 'quick-mail', accountId: 'a', folderId: 'inbox', subject: 'Quick reply',
+        from: { name: null, address: 'lin@example.com' }, receivedAt: '2026-10-28T00:00:00Z',
+        isRead: true, isStarred: false, pendingChanges: false, matchSnippet: null,
+        to: { addresses: [{ name: null, address: 'you@example.com' }], total: 2 }, localOnly: false, archived: false,
+        hasAttachment: false, bodyState: 'ready', previewState: 'ready', offlineState: 'offlineReady', preview: '',
+      },
+      to: [{ name: null, address: 'you@example.com' }, { name: null, address: 'boss@example.com' }], cc: [], replyTo: [], attachments: [],
+      body: { kind: 'text', text: 'hi' } as never, receivedAs: null, bodyFailure: null,
+    }
+  }
+
+  it('shows by default and disappears once the setting is turned off', async () => {
+    const client = testClient([exampleAccount()])
+    const view = () => (
+      <TooltipProvider>
+        <EmailView client={client} email={detail()} providerId={null} loading={false} error={null} downloading={false}
+          onDownload={vi.fn()} onFlag={vi.fn()} onClose={vi.fn()} onRespond={vi.fn()} />
+      </TooltipProvider>
+    )
+
+    const first = render(view())
+    await waitFor(() => expect(client.getSettings).toHaveBeenCalled())
+    expect(await screen.findByRole('button', { name: 'Responder a esta mensagem' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Responder a todos nesta mensagem' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Encaminhar esta mensagem' })).toBeInTheDocument()
+    first.unmount()
+
+    await client.updateSettings({ mail: { ...DEFAULT_MAIL_SETTINGS, quickReplyBar: false } })
+    render(view())
+    await waitFor(() => expect(client.getSettings).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('button', { name: 'Responder a esta mensagem' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Responder a todos nesta mensagem' })).not.toBeInTheDocument()
+  })
+})
+
 describe('local archive button', () => {
   function detail(archived: boolean, folderId = 'inbox'): EmailDetail {
     return {
@@ -194,5 +235,54 @@ describe('local archive button', () => {
     expect(screen.getByRole('button', { name: /^Arquivar$/ })).toBeDisabled()
     await focus('Arquivar')
     expect(await screen.findByText('Apenas mensagens da Caixa de entrada podem ser arquivadas')).toBeInTheDocument()
+  })
+})
+
+describe('Edit as New entry points', () => {
+  const folder = (id: string, role: Folder['role']): Folder => ({
+    id, accountId: 'a', parentId: null, name: id, role, selectable: true, countsKnown: true,
+    unreadCount: 0, totalCount: 0, archivedCount: 0, origin: 'remote', archivedUnreadCount: 0,
+  })
+  const folders = [folder('inbox', 'inbox'), folder('sent', 'sent')]
+  function email(folderId: string, from = 'other@example.com', localOnly = false): EmailDetail {
+    return {
+      summary: {
+        senderGroup: null,
+        id: localOnly ? 'local-sent:1' : 'mail-1', accountId: 'a', folderId, subject: 'Weekly report',
+        from: { name: null, address: from }, receivedAt: '2026-10-28T00:00:00Z',
+        isRead: true, isStarred: false, pendingChanges: false, matchSnippet: null,
+        to: { addresses: [{ name: null, address: 'you@example.com' }], total: 1 }, localOnly, archived: false,
+        hasAttachment: false, bodyState: 'ready', previewState: 'ready', offlineState: 'offlineReady', preview: '',
+      },
+      to: [{ name: null, address: 'you@example.com' }], cc: [], replyTo: [], attachments: [],
+      body: { kind: 'text', text: 'hi' } as never, receivedAs: null, bodyFailure: null,
+    }
+  }
+  function mount(detail: EmailDetail, options: { onRespond?: (kind: string, intent?: unknown) => void; isOwnSender?: (email: EmailDetail['summary']) => boolean } = {}) {
+    render(<TooltipProvider><EmailView client={testClient([exampleAccount()])} email={detail} folders={folders} isOwnSender={options.isOwnSender} providerId={null} loading={false} error={null} downloading={false}
+      onDownload={vi.fn()} onFlag={vi.fn()} onClose={vi.fn()} onRespond={options.onRespond ?? vi.fn()} /></TooltipProvider>)
+  }
+
+  it('offers Edit as New in the card bar and toolbar for sent-folder mail', async () => {
+    const onRespond = vi.fn()
+    mount(email('sent'), { onRespond })
+    const pills = screen.getAllByRole('button', { name: 'Editar como novo' })
+    expect(pills.length).toBeGreaterThanOrEqual(2)
+    await userEvent.click(pills[0])
+    expect(onRespond).toHaveBeenCalledWith('editAsNew', undefined)
+  })
+
+  it('keeps Edit as New out of the card bar for received mail and inside the toolbar more menu', async () => {
+    const onRespond = vi.fn()
+    mount(email('inbox'), { onRespond })
+    expect(screen.queryByRole('button', { name: 'Editar como novo' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Mais ações' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Editar como novo' }))
+    expect(onRespond).toHaveBeenCalledWith('editAsNew', undefined)
+  })
+
+  it('treats mail from one of the account own addresses as sent-like', () => {
+    mount(email('inbox', 'me@example.com'), { isOwnSender: () => true })
+    expect(screen.getAllByRole('button', { name: 'Editar como novo' }).length).toBeGreaterThanOrEqual(2)
   })
 })

@@ -84,6 +84,8 @@ bun run check                 # executa validações de versão, i18n, guardrail
 
 Veja todos os detalhes no [guia de privacidade](docs/guides/pt-BR/privacy.md).
 
+Em uma instância self-hosted, e-mails e configurações ficam no disco da instância. As credenciais das caixas são criptografadas por usuário. O administrador da instância controla o provedor de autenticação, as conexões de saída e os backups. Por padrão, o servidor também consulta os endereços de releases do UnificaMail para anunciar novas versões, sem baixar nem instalar nada; ele nunca usa credenciais de caixas nem proxies de contas, e o administrador pode desativar isso com `UNIFICAMAIL_UPDATE_CHECK=off`. Veja o [guia de privacidade](docs/guides/pt-BR/privacy.md) para o detalhamento completo.
+
 ## Documentação
 
 A documentação do usuário está disponível em **Português (Brasil)** (padrão) e **Inglês**:

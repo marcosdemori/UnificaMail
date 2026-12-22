@@ -19,39 +19,42 @@ function show(client = testClient(), desktop = true) {
 }
 
 describe('receiving settings', () => {
-  it('defaults focusedInbox on and unreadCountsMainListOnly off and persists changes', async () => {
+  it('defaults inboxView to focused and unreadCountsMainListOnly off and persists changes', async () => {
     const { client } = show()
-    const focused = await screen.findByRole('switch', { name: 'Ativar Caixa de entrada focada' })
+    const viewGroup = await screen.findByRole('radiogroup', { name: 'Visualização padrão da caixa de entrada' })
+    const focused = within(viewGroup).getByRole('radio', { name: /Caixa de entrada focada/ })
+    const simple = within(viewGroup).getByRole('radio', { name: /Lista simples/ })
     const mainOnly = screen.getByRole('switch', { name: 'Contar apenas e-mails da lista principal nos emblemas de não lidos' })
-    await waitFor(() => expect(focused).not.toBeDisabled())
+    await waitFor(() => expect(focused).not.toHaveAttribute('aria-disabled', 'true'))
     expect(focused).toBeChecked()
+    expect(simple).not.toBeChecked()
     expect(mainOnly).not.toBeChecked()
 
-    await userEvent.click(focused)
-    await waitFor(() => expect(focused).not.toBeChecked())
-    expect(client.updateSettings).toHaveBeenLastCalledWith({ mail: { ...DEFAULT_MAIL_SETTINGS, focusedInbox: false } })
+    await userEvent.click(simple)
+    await waitFor(() => expect(simple).toBeChecked())
+    expect(client.updateSettings).toHaveBeenLastCalledWith({ mail: { ...DEFAULT_MAIL_SETTINGS, inboxView: 'simple' } })
 
     await userEvent.click(mainOnly)
     await waitFor(() => expect(mainOnly).toBeChecked())
     expect(client.updateSettings).toHaveBeenLastCalledWith({
-      mail: { ...DEFAULT_MAIL_SETTINGS, focusedInbox: false, unreadCountsMainListOnly: true },
+      mail: { ...DEFAULT_MAIL_SETTINGS, inboxView: 'simple', unreadCountsMainListOnly: true },
     })
   })
 
-  it('lets desktop users opt in to background inbox downloads and toggles the offline marker', async () => {
-    const client = { ...testClient(), onInboxBodiesCached: () => () => undefined }
-    const { unmount } = show(client)
-    const prefetch = await screen.findByRole('switch', { name: 'Baixar mensagens recentes da caixa de entrada antecipadamente' })
+  it('defaults offlineWindow to off, persists range changes, hints when exceeding syncWindow, and toggles the offline marker', async () => {
+    const { client, unmount } = show()
+    const offlineSelect = await screen.findByRole('combobox', { name: 'Baixar mensagens para leitura offline' })
     const offlineMarker = screen.getByRole('switch', { name: 'Mostrar marcador offline' })
-    await waitFor(() => expect(prefetch).toBeEnabled())
-    expect(prefetch).not.toBeChecked()
+    await waitFor(() => expect(offlineSelect).toBeEnabled())
+    expect(offlineSelect).toHaveTextContent('Somente ao abrir')
     expect(offlineMarker).toBeChecked()
 
-    await userEvent.click(prefetch)
-    await waitFor(() => expect(prefetch).toBeChecked())
-    expect(client.updateSettings).toHaveBeenLastCalledWith({
-      mail: { ...DEFAULT_MAIL_SETTINGS, prefetchInboxBodies: true },
-    })
+    await userEvent.click(offlineSelect)
+    await userEvent.click(await screen.findByRole('option', { name: 'Últimos 90 dias' }))
+    await waitFor(() => expect(client.updateSettings).toHaveBeenLastCalledWith({
+      mail: { ...DEFAULT_MAIL_SETTINGS, offlineWindow: 'days90' },
+    }))
+    expect(await screen.findByText(/Apenas as mensagens já sincronizadas/)).toBeInTheDocument()
 
     await userEvent.click(offlineMarker)
     await waitFor(() => expect(offlineMarker).not.toBeChecked())
@@ -61,7 +64,7 @@ describe('receiving settings', () => {
 
     unmount()
     show(client)
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Baixar mensagens recentes da caixa de entrada antecipadamente' })).toBeChecked())
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Baixar mensagens para leitura offline' })).toHaveTextContent('Últimos 90 dias'))
     expect(screen.getByRole('switch', { name: 'Mostrar marcador offline' })).not.toBeChecked()
   })
 
@@ -163,7 +166,7 @@ describe('receiving settings', () => {
     await screen.findByRole('radiogroup', { name: 'Exibição de anexos' })
     expect(screen.queryByRole('button', { name: 'Escolher pasta…' })).not.toBeInTheDocument()
     expect(screen.queryByRole('switch', { name: 'Perguntar onde salvar cada arquivo' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('switch', { name: 'Baixar mensagens recentes da caixa de entrada antecipadamente' })).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Baixar mensagens para leitura offline' })).toBeInTheDocument()
   })
 
   it('shows a centered load error with retry when settings fail to load', async () => {
@@ -171,8 +174,9 @@ describe('receiving settings', () => {
     client.getSettings.mockRejectedValueOnce(new Error('disk offline'))
     show(client)
     expect(await screen.findByText('Não é possível carregar as configurações')).toBeInTheDocument()
-    expect(screen.queryByRole('switch', { name: 'Ativar Caixa de entrada focada' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: 'Visualização padrão da caixa de entrada' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }))
-    expect(await screen.findByRole('switch', { name: 'Ativar Caixa de entrada focada' })).toBeChecked()
+    const viewGroup = await screen.findByRole('radiogroup', { name: 'Visualização padrão da caixa de entrada' })
+    expect(within(viewGroup).getByRole('radio', { name: /Caixa de entrada focada/ })).toBeChecked()
   })
 })

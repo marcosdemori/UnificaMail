@@ -1,6 +1,9 @@
 {
-  "platforms": ["ios"],
+  "platforms": ["ios", "android"],
   "ios": {
     "modules": ["UnificaMailCoreBridgeModule"]
+  },
+  "android": {
+    "modules": ["com.unificamail.mobile.bridge.UnificaMailCoreBridgeModule"]
   }
 }

@@ -34,7 +34,7 @@ describe('settings dialog navigation', () => {
     const groups = within(nav).getAllByTestId(/^settings-nav-group-/)
     expect(groups.map((group) => group.getAttribute('data-testid'))).toEqual(['settings-nav-group-app', 'settings-nav-group-mail', 'settings-nav-group-integrations'])
     const names = (group: HTMLElement) => within(group).getAllByRole('button').map((button) => button.textContent)
-    expect(groups.map(names)).toEqual([['Geral', 'Rede', 'Aparência', 'Agora', 'Atalhos de teclado', 'Notificações'], ['Recebimento', 'Envio', 'Aprimoramentos', 'Tradução', 'Contatos', 'Etiquetas', 'Armazenamento local', 'Privacidade e segurança', 'Criptografia de e-mail'], ['AI', 'MCP', 'Sincronização e backup']])
+    expect(groups.map(names)).toEqual([['Geral', 'Rede', 'Aparência', 'Agora', 'Atalhos de teclado', 'Notificações'], ['Recebimento', 'Envio', 'Aprimoramentos', 'Tradução', 'Regras', 'Etiquetas', 'Armazenamento local', 'Armazenamento offline', 'Privacidade e segurança', 'Criptografia de e-mail'], ['AI', 'MCP', 'Sincronização e backup']])
     expect(groups.map((group) => group.firstElementChild?.textContent)).toEqual(['Aplicativo', 'E-mail', 'Integrações'])
   })
 

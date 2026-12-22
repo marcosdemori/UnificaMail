@@ -42,7 +42,8 @@ import { ReaderToolbar } from './reader-toolbar'
 import { SnoozePickerDialog, SnoozePopover } from './snooze-picker'
 import { ReaderTagChips } from './tag-badge'
 import { TagPickerDialog } from './tag-picker'
-import type { MoveMenu } from './email-menu-actions'
+import type { MoveMenu, RespondKind } from './email-menu-actions'
+import { isSentLikeEmail } from './edit-as-new'
 import { canArchive } from './use-archive-email'
 import { canSnoozeEmail } from './use-snooze-email'
 import { useCloseOnEscape } from './use-close-on-escape'
@@ -62,6 +63,7 @@ import type { VerificationCodes } from './use-verification-codes'
 import type { OpenIntent } from '@/features/outbox/use-compose'
 import { useBodyEnvironment } from './use-body-environment'
 import { CardQuickReplyBar, MessageCardHeader, MessageCardSurface, ReaderStatusBand } from './reader-card-parts'
+import { useSettings } from '@/features/settings/settings-queries'
 
 export function RemoveLocalCopyDialog({ open, onOpenChange, onConfirm }: { open: boolean; onOpenChange: (open: boolean) => void; onConfirm: () => void }) {
   return (
@@ -116,9 +118,11 @@ export type EmailViewProps = {
   onToggleForceLight?: () => void
   /** External action-items state when the persistent parent shell owns the toolbar & ActionItemsSource. */
   externalActionItems?: EmailActionItemsState | null
-  /** Starts a reply, reply-all or forward of the open message (opens the composer window). */
+  /** Starts a reply, reply-all, forward or edit-as-new draft of the open message (opens the composer window). */
   /** `intent` carries a Shift-click (open the other way this once). */
-  onRespond: (kind: 'reply' | 'replyAll' | 'forward', intent?: OpenIntent) => void
+  onRespond: (kind: RespondKind, intent?: OpenIntent) => void
+  /** Whether the sender is one of the account's own addresses (sent-like "Edit as New"). */
+  isOwnSender?: (email: EmailSummary) => boolean
   /** Drops a local-only sent copy from this device after the user confirmed; the server is untouched. */
   onRemoveLocal?: (email: EmailSummary) => void
   /** Deletes a server email (to Trash, or for good after confirming), with undo. */
@@ -155,6 +159,8 @@ export type EmailViewProps = {
   onToggleTag?: (email: EmailSummary, tagId: string, attach: boolean) => Promise<void>
   onCreateAndApplyTag?: (email: EmailSummary, name: string, color: string) => Promise<void>
   onSelectTag?: (tagId: string) => void
+  /** Switches from Single view to Conversation view when the message belongs to a multi-message thread. */
+  onViewConversation?: () => void
 }
 
 /** Runs the dates and to-dos hook on its own, so a failure there only takes that add-on away. */
@@ -186,6 +192,7 @@ export function EmailView({
   onClose,
   backButton,
   onRespond,
+  isOwnSender,
   onRemoveLocal,
   onDelete,
   onArchive,
@@ -215,6 +222,7 @@ export function EmailView({
   onToggleTag,
   onCreateAndApplyTag,
   onSelectTag,
+  onViewConversation,
 }: EmailViewProps) {
   useTranslation()
   const [confirmingRemoveTarget, setConfirmingRemoveTarget] = useState<EmailSummary | null>(null)
@@ -226,6 +234,7 @@ export function EmailView({
   const { dark: bodyDark } = useBodyEnvironment(client)
 
   const displaySummary = email?.summary ?? fallbackSummary
+  const sentLike = displaySummary ? isSentLikeEmail(displaySummary, folders, isOwnSender) : false
   const open = Boolean(displaySummary) || loading || Boolean(error)
   useCloseOnEscape(open && !hidden && !hideToolbar, onClose)
 
@@ -334,6 +343,7 @@ export function EmailView({
             onAskAi={onAskAi}
             onOpenAiSettings={onOpenAiSettings}
             onRespond={onRespond}
+            isOwnSender={isOwnSender}
             onSnooze={onSnooze}
             onUnsnooze={onUnsnooze}
             weekStartsOn={weekStartsOn}
@@ -343,13 +353,14 @@ export function EmailView({
             tagBusy={tagBusy}
             onToggleTag={onToggleTag}
             onSelectTag={onSelectTag}
+            onViewConversation={onViewConversation}
           />
         </BodyMenuActionsContext.Provider>
       )
     }
     if (loading) {
       return showSkeleton ? (
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 p-4" role="status" aria-label={t('mail:loadingMail')}>
+        <div className="flex w-full flex-col gap-3 p-4" role="status" aria-label={t('mail:loadingMail')}>
           <Skeleton className="h-6 w-2/3" />
           <Skeleton className="h-4 w-1/3" />
           <Skeleton className="h-40 w-full rounded-xl" />
@@ -388,6 +399,7 @@ export function EmailView({
             onClose={onClose}
             backButton={backButton}
             onRespond={onRespond}
+            editAsNewProminent={sentLike}
             onRemoveLocal={onRemoveLocal && displaySummary ? () => setConfirmingRemoveTarget(displaySummary) : undefined}
             onDelete={onDelete}
             onArchive={onArchive}
@@ -486,6 +498,7 @@ type CardContentProps = Pick<
   | 'onAskAi'
   | 'onOpenAiSettings'
   | 'onRespond'
+  | 'isOwnSender'
   | 'onSnooze'
   | 'onUnsnooze'
   | 'weekStartsOn'
@@ -495,6 +508,7 @@ type CardContentProps = Pick<
   | 'tagBusy'
   | 'onToggleTag'
   | 'onSelectTag'
+  | 'onViewConversation'
 > & {
   summary: EmailSummary
   email: EmailDetail | null
@@ -517,16 +531,25 @@ function EmailCardContent({
   onAskAi,
   onOpenAiSettings,
   onRespond,
+  isOwnSender,
   onSnooze,
   onUnsnooze,
   weekStartsOn,
   ...props
 }: CardContentProps) {
   useTranslation()
+  const editAsNew = isSentLikeEmail(summary, folders, isOwnSender)
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const [imageDetailsSlot, setImageDetailsSlot] = useState<HTMLSpanElement | null>(null)
   const report = reportFailureTo(props.client)
+  const settings = useSettings(props.client)
+  const showQuickReplyBar = settings.data?.settings.mail.quickReplyBar ?? true
   const senderBlocked = isSenderBlockedSafe(summary, props.addressActions)
+  // A skeleton that showed while the message was being read hands over to the
+  // body, which then shows its own at once instead of a blank gap first.
+  const detailSkeletonShown = useDelayedFlag(!email && loading, 150, 0)
+  const [skeletonShownFor, setSkeletonShownFor] = useState<string | null>(null)
+  if (detailSkeletonShown && skeletonShownFor !== summary.id) setSkeletonShownFor(summary.id)
   const attachments = email?.attachments ?? []
   const recipientCount = email ? email.to.length + email.cc.length : summary.to.total
   // Decrypts in memory when the message is OpenPGP-encrypted; ordinary mail never asks.
@@ -539,7 +562,7 @@ function EmailCardContent({
 
   return (
     <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-1 pb-6">
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-3">
+      <div className="flex w-full flex-col gap-3">
         <BlockedBannerSlot summary={summary} actions={props.addressActions} report={report} className="mx-0" />
         {error && <ErrorNotice message={error} />}
         {summary.snoozedUntil && (
@@ -608,6 +631,7 @@ function EmailCardContent({
               attachmentsOverride={decrypted ? toOpenPgpAttachmentSummaries(decrypted) : undefined}
               saveOneAttachment={decrypted ? (attachment, options) => props.client.saveOpenPgpAttachment(summary.id, Number(attachment.id), options) : undefined}
               hideAttachmentButton={props.attachmentPosition === 'top'}
+              onViewConversation={props.onViewConversation}
             />
 
             {props.attachmentPosition === 'top' && !decrypted && attachments.some((attachment) => !attachment.isInline) && (
@@ -659,6 +683,7 @@ function EmailCardContent({
                       senderBlocked={senderBlocked}
                       forceLight={forceLight}
                       onMailto={props.onMailto}
+                      skeletonShown={skeletonShownFor === summary.id}
                     />
                   )
                   // A failing panel falls back to the original, still-encrypted body.
@@ -687,11 +712,14 @@ function EmailCardContent({
               <AttachmentList key={summary.id} mode={props.attachmentDisplay} position="bottom" client={props.client} emailId={summary.id} attachments={attachments} />
             )}
 
-            <CardQuickReplyBar
-              variant="pills"
-              recipientCount={recipientCount}
-              onRespond={onRespond}
-            />
+            {showQuickReplyBar && (
+              <CardQuickReplyBar
+                variant="pills"
+                recipientCount={recipientCount}
+                onRespond={onRespond}
+                editAsNew={editAsNew}
+              />
+            )}
           </MessageCardSurface>
         </article>
       </div>
@@ -711,6 +739,7 @@ function Body({
   senderBlocked = false,
   forceLight = false,
   onMailto,
+  skeletonShown = false,
 }: {
   email: EmailDetail
   providerId?: string | null
@@ -723,6 +752,8 @@ function Body({
   senderBlocked?: boolean
   forceLight?: boolean
   onMailto?: (mailtoUrl: string) => void
+  /** A skeleton already showed for this message while it was being read. */
+  skeletonShown?: boolean
 }) {
   useTranslation()
   const { body, summary, bodyFailure } = email
@@ -770,7 +801,7 @@ function Body({
           forceBlockRemoteImages={senderBlocked}
           forceLight={forceLight}
           autoHeight
-          immediateSkeleton={skeletonHandoffId === summary.id}
+          immediateSkeleton={skeletonHandoffId === summary.id || skeletonShown}
           onDocumentActions={actionItems?.setL1Items}
           onActionItemClick={actionItems?.openItem}
           onMailto={onMailto}

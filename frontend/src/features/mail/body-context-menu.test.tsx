@@ -131,6 +131,7 @@ describe('BodyContextMenu and PlainBodySurface', () => {
     expect(screen.getByRole('menuitem', { name: 'Responder' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Responder a todos' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Encaminhar' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Editar como novo' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: /^Arquivar$/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Mover para…' })).not.toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Excluir' })).not.toBeInTheDocument()
@@ -156,6 +157,12 @@ describe('BodyContextMenu and PlainBodySurface', () => {
     dispatchSelectionMenu()
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Perguntar ao assistente de IA' }))
     expect(actions.onAskAiSelection).toHaveBeenCalledWith('conclusões')
+    await waitFor(() => expect(screen.queryByRole('menu', { name: 'Menu do corpo da mensagem' })).not.toBeInTheDocument())
+
+    // "Editar como novo" sits at the end of the respond group and works with a selection open.
+    dispatchSelectionMenu()
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Editar como novo' }))
+    expect(actions.onRespond).toHaveBeenLastCalledWith('editAsNew', undefined)
   })
 
   it('handles remote, part, data, and blocked remote image actions while keeping image URL copy strictly remote-only', async () => {

@@ -12,6 +12,7 @@ import { daySegment, localDay } from './greeting'
 import { ENTRANCE_KEY, LAST_VISIT_KEY } from './visit'
 import { NOW_AMBIENT_KEY, NOW_AMBIENT_SCENE_KEY } from './ambient/preference'
 import { ATTACHMENTS_OPEN_KEY } from './modules/attachments-view'
+import { isWeeklyWindow } from './modules/weekly'
 import { dayStarts } from './activity'
 import { NowPage, type NowPageProps } from './now-page'
 import { SNOOZED_KEY } from './modules/snooze'
@@ -73,7 +74,7 @@ function Harness({ client, accounts, handlers, props, requested }: HarnessProps)
   )
 }
 
-function setup({ overview = empty, unread = [], listEmails, accounts = [account], props = {}, statuses = {}, now }: {
+function setup({ overview = empty, unread = [], listEmails, accounts = [account], props = {}, statuses = {}, now, configure }: {
   /** Saved module preferences. */
   now?: Partial<NowSettings>
   overview?: MailOverview
@@ -83,6 +84,7 @@ function setup({ overview = empty, unread = [], listEmails, accounts = [account]
   accounts?: Account[]
   props?: Partial<NowPageProps>
   statuses?: Record<string, Omit<VerificationCodeStatus, 'emailId'>>
+  configure?: (client: ReturnType<typeof testClient>) => void
 } = {}) {
   const client = testClient(accounts)
   client.getMailOverview.mockResolvedValue(overview)
@@ -90,6 +92,7 @@ function setup({ overview = empty, unread = [], listEmails, accounts = [account]
   else client.listEmails.mockResolvedValue(page(unread))
   if (now) void client.updateSettings({ now: { arrangement: 'auto', order: [], hidden: [], ...now } })
   client.getVerificationCode.mockImplementation(async (emailId) => ({ emailId, ...(statuses[emailId] ?? { state: 'notFound', code: null, recognitionId: null }) }))
+  configure?.(client)
   const handlers = { onSelectMailbox: vi.fn(), onOpenAccount: vi.fn(), onOpenEmail: vi.fn(), onOpenUnread: vi.fn(), onOpenPriority: vi.fn(), onOpenContact: vi.fn() }
   const requested = vi.fn<(targets: VerificationTarget[]) => void>()
   render(
@@ -768,7 +771,10 @@ describe('Now page', () => {
     it('shows drafts as their own module right after the codes', async () => {
       setup(everything)
       await screen.findByRole('region', { name: 'Rascunhos' })
-      await waitFor(() => expect(regions()).toEqual(['Códigos de verificação', 'Rascunhos', 'Caixa de entrada', 'Ultimamente', 'Anexos recentes']))
+      const expected = isWeeklyWindow(new Date())
+        ? ['Códigos de verificação', 'Rascunhos', 'Caixa de entrada', 'Ultimamente', 'Revisão semanal', 'Anexos recentes']
+        : ['Códigos de verificação', 'Rascunhos', 'Caixa de entrada', 'Ultimamente', 'Anexos recentes']
+      await waitFor(() => expect(regions()).toEqual(expected))
     })
 
     it('gives only the modules that can be hidden a menu, shown to the keyboard', async () => {
@@ -829,13 +835,19 @@ describe('Now page', () => {
     it('leaves out the modules the settings hide', async () => {
       setup({ ...everything, now: { hidden: ['codes', 'activity', 'future'] } })
       await screen.findByRole('region', { name: 'Rascunhos' })
-      await waitFor(() => expect(regions()).toEqual(['Rascunhos', 'Caixa de entrada', 'Anexos recentes']))
+      const expected = isWeeklyWindow(new Date())
+        ? ['Rascunhos', 'Caixa de entrada', 'Revisão semanal', 'Anexos recentes']
+        : ['Rascunhos', 'Caixa de entrada', 'Anexos recentes']
+      await waitFor(() => expect(regions()).toEqual(expected))
     })
 
     it('follows a fixed order from the settings, with attention first, and appends the unplaced ones', async () => {
       setup({ ...everything, now: { arrangement: 'fixed', order: ['activity', 'inbox'] }, props: { ...everything.props, outbox: [{ id: 'o1', state: 'failed' } as OutboxItem] } })
       await screen.findByRole('region', { name: 'Ultimamente' })
-      await waitFor(() => expect(regions()).toEqual(['Precisa de atenção', 'Ultimamente', 'Caixa de entrada', 'Códigos de verificação', 'Rascunhos', 'Anexos recentes']))
+      const expected = isWeeklyWindow(new Date())
+        ? ['Precisa de atenção', 'Ultimamente', 'Caixa de entrada', 'Códigos de verificação', 'Rascunhos', 'Revisão semanal', 'Anexos recentes']
+        : ['Precisa de atenção', 'Ultimamente', 'Caixa de entrada', 'Códigos de verificação', 'Rascunhos', 'Anexos recentes']
+      await waitFor(() => expect(regions()).toEqual(expected))
     })
 
     it('reports a failed overview once, where its first module would be, and retries', async () => {
@@ -939,6 +951,512 @@ describe('Now page', () => {
       expect(onOpenCategory).toHaveBeenCalledWith('notifications')
       await userEvent.click(within(section).getByRole('button', { name: 'Newsletters, 2 não lidas' }))
       expect(onOpenCategory).toHaveBeenCalledWith('newsletters')
+    })
+
+    it('uses the active profile default sender name in the greeting', async () => {
+      const second = exampleAccount({ id: 'acc-2', displayName: 'Projetos', senderName: 'Marina Costa' })
+      setup({
+        accounts: [account, second],
+        props: { accountIds: [account.id, second.id], profileDefaultSenderId: second.id },
+      })
+      const heading = await screen.findByRole('heading', { level: 1 })
+      expect(heading).toHaveTextContent('Marina Costa')
+    })
+
+    it('surfaces E2EE sync errors and locked vault alerts in Needs attention', async () => {
+      const onOpenSettings = vi.fn()
+      setup({
+        props: { onOpenSettings },
+        configure: (client) => {
+          client.e2eeSyncStatus.mockResolvedValue({
+            phase: 'error',
+            autoSync: true,
+            categories: { accounts: true, secrets: false, composeAssets: true, organize: true, preferences: true, networkRoutes: false },
+            backend: { kind: 'webdav', url: 'https://dav.example.test', remotePath: '/unificamail', username: 'alice', credentialConfigured: true, allowInsecureHttp: false, trustedCertificate: null },
+            route: { kind: 'inherit' },
+            routePasswordConfigured: false,
+            deviceId: 'dev-1',
+            vaultId: 'vault-1',
+            remoteAppVersion: null,
+            remoteUpdatedByDevice: null,
+            pendingChanges: 0,
+            lastSyncAt: null,
+            lastError: { code: 'network', field: null, message: 'offline' },
+            accountsNeedingOauth: [],
+            accountsNeedingSecurityConfirmation: [],
+            skippedAttachmentsCount: 0,
+          })
+        },
+      })
+      const section = await screen.findByRole('region', { name: 'Precisa de atenção' })
+      await userEvent.click(within(section).getByRole('button', { name: 'A Sincronização e backup encontrou um problema' }))
+      expect(onOpenSettings).toHaveBeenCalledWith({ section: 'syncBackup' })
+    })
+
+    it('surfaces a locked E2EE vault alert when autoSync is enabled and stays usable if status query fails', async () => {
+      const onOpenSettings = vi.fn()
+      setup({
+        props: { onOpenSettings },
+        configure: (client) => {
+          client.e2eeSyncStatus.mockResolvedValue({
+            phase: 'locked',
+            autoSync: true,
+            categories: { accounts: true, secrets: false, composeAssets: true, organize: true, preferences: true, networkRoutes: false },
+            backend: { kind: 'webdav', url: 'https://dav.example.test', remotePath: '/unificamail', username: 'alice', credentialConfigured: true, allowInsecureHttp: false, trustedCertificate: null },
+            route: { kind: 'inherit' },
+            routePasswordConfigured: false,
+            deviceId: 'dev-1',
+            vaultId: 'vault-1',
+            remoteAppVersion: null,
+            remoteUpdatedByDevice: null,
+            pendingChanges: 0,
+            lastSyncAt: null,
+            lastError: null,
+            accountsNeedingOauth: [],
+            accountsNeedingSecurityConfirmation: [],
+            skippedAttachmentsCount: 0,
+          })
+        },
+      })
+      const section = await screen.findByRole('region', { name: 'Precisa de atenção' })
+      await userEvent.click(within(section).getByRole('button', { name: 'Sincronização e backup bloqueada' }))
+      expect(onOpenSettings).toHaveBeenCalledWith({ section: 'syncBackup' })
+
+      cleanup()
+      setup({
+        configure: (client) => {
+          client.e2eeSyncStatus.mockRejectedValue(new Error('sync status unavailable'))
+        },
+      })
+      await loaded()
+      expect(screen.queryByRole('region', { name: 'Precisa de atenção' })).not.toBeInTheDocument()
+    })
+
+    it('lists up to three recent drafts and opens one directly on click', async () => {
+      const onOpenDraft = vi.fn()
+      const drafts = Array.from({ length: 4 }, (_, index) => ({
+        id: `draft-${index}`,
+        accountId: account.id,
+        senderAddress: null,
+        kind: 'new' as const,
+        sourceEmailId: null,
+        to: [{ name: `Destinatário ${index}`, address: `to${index}@example.com` }],
+        subject: `Assunto do rascunho ${index}`,
+        preview: '',
+        updatedAt: new Date(Date.now() - index * 60_000).toISOString(),
+        revision: 1,
+        origin: 'user' as const,
+      }))
+      const { onSelectMailbox } = setup({ props: { draftCount: 4, drafts, onOpenDraft } })
+      const section = await screen.findByRole('region', { name: 'Rascunhos' })
+      expect(within(section).getByText('Assunto do rascunho 0')).toBeInTheDocument()
+      expect(within(section).getByText('Assunto do rascunho 2')).toBeInTheDocument()
+      expect(within(section).queryByText('Assunto do rascunho 3')).not.toBeInTheDocument()
+      await userEvent.click(within(section).getByRole('button', { name: /Assunto do rascunho 0/ }))
+      expect(onOpenDraft).toHaveBeenCalledWith('draft-0', undefined)
+      await userEvent.click(within(section).getByRole('button', { name: 'Ver todos os 4 rascunhos' }))
+      expect(onSelectMailbox).toHaveBeenCalledWith({ kind: 'drafts' })
+    })
+
+    it('renders local tag pills and snooze quick action on Now unread rows', async () => {
+      const taggedMail = email('t1', { subject: 'Confirmação do contrato', tagIds: ['tag-1'] })
+      setup({
+        unread: [taggedMail],
+        props: { folders: [inbox(1)] },
+        configure: (client) => {
+          client.listMailTags.mockResolvedValue([
+            { id: 'tag-1', name: 'Aguardando resposta', color: '#f59e0b', sortOrder: 0, unreadCount: 1, totalCount: 1, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' },
+          ])
+        },
+      })
+      const section = await screen.findByRole('region', { name: 'Caixa de entrada' })
+      expect(await within(section).findByText('Aguardando resposta')).toBeInTheDocument()
+      expect(within(section).getByRole('button', { name: 'Adiar' })).toBeInTheDocument()
+    })
+
+    it('keeps unread rows readable and clickable when tag add-on rendering fails', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const taggedMail = email('t-err', { subject: 'E-mail de teste de isolamento de falhas', tagIds: ['bad-tag'] })
+      const { client, onOpenEmail } = setup({
+        unread: [taggedMail],
+        props: { folders: [inbox(1)] },
+        configure: (client) => {
+          // A malformed tag entry whose color throws when inspected triggers FailureBoundary.
+          client.listMailTags.mockResolvedValue([
+            Object.defineProperty(
+              { id: 'bad-tag', name: 'Etiqueta com defeito', sortOrder: 0, unreadCount: 1, totalCount: 1, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' },
+              'color',
+              { get() { throw new Error('broken tag addon') }, enumerable: true },
+            ) as never,
+          ])
+        },
+      })
+      const section = await screen.findByRole('region', { name: 'Caixa de entrada' })
+      const row = within(section).getByRole('button', { name: /E-mail de teste de isolamento de falhas/ })
+      expect(row).toBeInTheDocument()
+      await waitFor(() => expect(client.reportUiFailure).toHaveBeenCalledWith('readingPane'))
+      await userEvent.click(row)
+      expect(onOpenEmail).toHaveBeenCalledWith(taggedMail)
+      errorSpy.mockRestore()
+    })
+
+    it('archives all unread from a sender in Clean up with undo and confirms unsubscribe', async () => {
+      const digest = {
+        address: 'news@example.test',
+        name: 'Boletim semanal',
+        count: 4,
+        sampleAccountId: account.id,
+        unsubscribe: { webUrl: 'https://example.test/unsub', mailtoUrl: null },
+      }
+      const { client } = setup({
+        overview: { ...empty, unreadSenders: [digest] },
+        configure: (c) => {
+          c.selectEmails.mockResolvedValue({
+            items: [{ id: 'm1', accountId: account.id, folderId: 'inbox', isRead: false, isStarred: false, archived: false, localOnly: false }],
+            truncated: false,
+          })
+          c.archiveEmails.mockResolvedValue({ processedCount: 1, changedCount: 1, undoToken: 'undo-arc', skippedIds: [] })
+        },
+      })
+      const section = await screen.findByRole('region', { name: 'Limpeza' })
+      await userEvent.click(within(section).getByRole('button', { name: 'Arquivar tudo de Boletim semanal' }))
+      await waitFor(() => expect(client.archiveEmails).toHaveBeenCalledWith(['m1'], true))
+      await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }))
+      await waitFor(() => expect(client.undoArchive).toHaveBeenCalledWith('undo-arc'))
+
+      await userEvent.click(within(section).getByRole('button', { name: 'Cancelar inscrição' }))
+      const dialog = await screen.findByRole('alertdialog')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Abrir no navegador' }))
+      await waitFor(() => expect(client.openExternalLink).toHaveBeenCalledWith('https://example.test/unsub'))
+    })
+
+    it('supports right-click mark-all-read and archive-all on Focused Inbox category pills', async () => {
+      const { client } = setup({
+        overview: {
+          ...empty,
+          focusedUnread: [email('f1', { subject: 'Mensagem comum' })],
+          categoryUnread: { notifications: 3, newsletters: 2 },
+        },
+        props: { folders: [inbox(6)] },
+        configure: (c) => {
+          c.markScopeRead.mockResolvedValue({ changedCount: 3 })
+          c.archiveInboxCategory.mockResolvedValue({ processedCount: 3, changedCount: 3, undoToken: 'cat-1', skippedIds: [] })
+        },
+      })
+      const section = await screen.findByRole('region', { name: 'Caixa de entrada' })
+      const pill = within(section).getByRole('button', { name: 'Notificações, 3 não lidas' })
+      await userEvent.pointer({ keys: '[MouseRight]', target: pill })
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Marcar tudo como lido' }))
+      await waitFor(() => expect(client.markScopeRead).toHaveBeenCalledWith(
+        { kind: 'inboxCategory', category: 'notifications', accountId: null, focusedOnly: true },
+      ))
+
+      await userEvent.pointer({ keys: '[MouseRight]', target: pill })
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Arquivar tudo' }))
+      await waitFor(() => expect(client.archiveInboxCategory).toHaveBeenCalledWith({ category: 'notifications', focusedOnly: true }))
+    })
+
+    it('supports direct save, risk-confirmed open, and graceful Web degradation on Recent attachments', async () => {
+      localStorage.setItem('unificamail.now.attachmentsOpen', '1')
+      const mailWithFiles = email('att-mail', { subject: 'Relatório trimestral', hasAttachment: true })
+      const attachment = { id: 'att-mail:1', filename: 'script.sh', mimeType: 'application/x-sh', size: 2048, isInline: false }
+      const openAttachment = vi.fn<NonNullable<UnificaMailClient['openAttachment']>>()
+        .mockResolvedValueOnce({ status: 'confirmationRequired', fileName: 'script.sh', mimeType: 'application/x-sh', risk: 'script', decrypted: false })
+        .mockResolvedValueOnce({ status: 'opened', fileName: 'script.sh' })
+      const { client } = setup({
+        overview: {
+          ...empty,
+          recentAttachments: [{ email: mailWithFiles, fileNames: ['script.sh'], attachments: [attachment] }],
+        },
+        configure: (c) => {
+          c.saveAttachment.mockResolvedValue({ status: 'saved', usedDefaultDirectory: true, fallbackFromMissingDirectory: false })
+          ;(c as UnificaMailClient).openAttachment = openAttachment
+        },
+      })
+      const section = await screen.findByRole('region', { name: 'Anexos recentes' })
+      expect(within(section).getByText('2 KB')).toBeInTheDocument()
+      await userEvent.click(within(section).getByRole('button', { name: 'Salvar anexo' }))
+      await waitFor(() => expect(client.saveAttachment).toHaveBeenCalledWith('att-mail', 'att-mail:1'))
+
+      await userEvent.click(within(section).getByRole('button', { name: 'Abrir anexo' }))
+      const dialog = await screen.findByRole('alertdialog')
+      await userEvent.click(within(dialog).getByRole('button', { name: /Abrir mesmo assim/ }))
+      await waitFor(() => expect(openAttachment).toHaveBeenCalledWith('att-mail', 'att-mail:1', { confirm: true }))
+
+      // When openAttachment and attachmentImagePreview are absent (Web host), only Save stays visible without errors.
+      cleanup()
+      setup({
+        overview: {
+          ...empty,
+          recentAttachments: [{ email: mailWithFiles, fileNames: ['script.sh'], attachments: [attachment] }],
+        },
+        configure: (c) => {
+          ;(c as unknown as { openAttachment?: undefined }).openAttachment = undefined
+          ;(c as unknown as { attachmentImagePreview?: undefined }).attachmentImagePreview = undefined
+        },
+      })
+      const webSection = await screen.findByRole('region', { name: 'Anexos recentes' })
+      expect(within(webSection).queryByRole('button', { name: 'Abrir anexo' })).not.toBeInTheDocument()
+      expect(within(webSection).getByRole('button', { name: 'Salvar anexo' })).toBeInTheDocument()
+    })
+
+    it('keeps Clean up usable when Unsubscribe add-on throws and hides unsubscribe for own account address', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const brokenUnsub = Object.defineProperty({}, 'webUrl', {
+        get() { throw new Error('broken unsubscribe addon') },
+        enumerable: true,
+      }) as never
+      const { client, onOpenContact } = setup({
+        overview: {
+          ...empty,
+          unreadSenders: [
+            { address: 'broken@example.test', name: 'Assinatura com defeito', count: 4, sampleAccountId: account.id, unsubscribe: brokenUnsub },
+            { address: account.emailAddress, name: 'Eu mesmo', count: 3, sampleAccountId: account.id, unsubscribe: { webUrl: 'https://example.test/unsub', mailtoUrl: null } },
+          ],
+        },
+      })
+      const section = await screen.findByRole('region', { name: 'Limpeza' })
+      await waitFor(() => expect(client.reportUiFailure).toHaveBeenCalledWith('readingPane'))
+      // Own address never shows Unsubscribe; broken sender still renders its View button.
+      expect(within(section).queryByRole('button', { name: 'Cancelar inscrição' })).not.toBeInTheDocument()
+      await userEvent.click(within(section).getByRole('button', { name: 'Ver e-mails de Assinatura com defeito' }))
+      expect(onOpenContact).toHaveBeenCalledWith({ address: 'broken@example.test', name: 'Assinatura com defeito' })
+      errorSpy.mockRestore()
+    })
+
+    it('renders Schedule & snoozes module with awakened acknowledgement and scheduled sends', async () => {
+      const wokenMail = email('woken-1', { subject: 'Lembrete de retorno', snoozePending: true })
+      const scheduledSend = {
+        id: 'out-1',
+        draftId: 'draft-1',
+        accountId: account.id,
+        senderEmailAddress: account.emailAddress,
+        messageId: '<out-1@example.test>',
+        subject: 'Relatório semanal agendado',
+        recipients: ['team@example.test'],
+        recipientCount: 1,
+        state: 'queued' as const,
+        notBefore: '2026-12-21T09:00:00.000Z',
+        scheduledAt: '2026-12-21T09:00:00.000Z',
+        dataStartedAt: null,
+        attempts: 0,
+        nextAttemptAt: null,
+        firstQueuedAt: '2026-12-20T09:00:00.000Z',
+        error: null,
+        acceptedAt: null,
+        serverReply: null,
+        serverCopyMessageId: null,
+        copyStatus: 'notNeeded' as const,
+        copyError: null,
+        resolution: null,
+        supersededBy: null,
+        createdAt: '2026-12-20T09:00:00.000Z',
+        updatedAt: '2026-12-20T09:00:00.000Z',
+      }
+      const { client, onSelectMailbox } = setup({
+        overview: {
+          ...empty,
+          snoozes: {
+            awakened: [wokenMail],
+            dueTodayCount: 1,
+            activeCount: 2,
+            nextDueAt: '2026-12-20T18:00:00.000Z',
+          },
+        },
+        props: { outbox: [scheduledSend] },
+      })
+      const section = await screen.findByRole('region', { name: 'Agendados e adiados' })
+      expect(within(section).getByText('Lembrete de retorno')).toBeInTheDocument()
+      await userEvent.click(within(section).getByRole('button', { name: 'Entendi' }))
+      await waitFor(() => expect(client.acknowledgeSnooze).toHaveBeenCalledWith(['woken-1']))
+
+      await userEvent.click(within(section).getByRole('button', { name: /1 mensagem adiada para hoje/ }))
+      expect(onSelectMailbox).toHaveBeenCalledWith({ kind: 'snoozed', accountId: null })
+      await userEvent.click(within(section).getByRole('button', { name: /1 mensagem agendada para envio/ }))
+      expect(onSelectMailbox).toHaveBeenCalledWith({ kind: 'outbox' })
+    })
+
+    it('renders Events & tasks module with dismiss/undo and isolates failures in FailureBoundary', async () => {
+      const inviteMail = email('evt-mail', { subject: 'Convite para revisão do produto' })
+      const eventItem = {
+        id: 'evt-1',
+        kind: 'event' as const,
+        source: 'ics' as const,
+        title: 'Revisão do produto',
+        startAt: '2026-12-20T15:00:00.000Z',
+        endAt: '2026-12-20T16:00:00.000Z',
+        allDay: false,
+        location: 'Room A',
+        notes: null,
+        rrule: null,
+        url: null,
+        matchedText: null,
+        cancelled: false,
+        status: 'pending' as const,
+      }
+      const { client } = setup({
+        overview: {
+          ...empty,
+          actionItems: [{ email: inviteMail, item: eventItem }],
+        },
+      })
+      const section = await screen.findByRole('region', { name: 'Eventos e tarefas' })
+      expect(within(section).getByText('Revisão do produto')).toBeInTheDocument()
+      await userEvent.click(within(section).getByRole('button', { name: 'Dispensar Revisão do produto' }))
+      await waitFor(() => expect(client.setActionItemStatus).toHaveBeenCalledWith('evt-mail', 'evt-1', 'dismissed'))
+      await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }))
+      await waitFor(() => expect(client.setActionItemStatus).toHaveBeenCalledWith('evt-mail', 'evt-1', 'pending'))
+
+      // Failure isolation: a malformed action item throwing during render must not crash NowPage.
+      cleanup()
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const brokenItem = Object.defineProperty({ ...eventItem }, 'title', {
+        get() { throw new Error('corrupt action item') },
+        enumerable: true,
+      }) as never
+      const broken = setup({
+        overview: {
+          ...empty,
+          actionItems: [{ email: inviteMail, item: brokenItem }],
+        },
+      })
+      await loaded()
+      await waitFor(() => expect(broken.client.reportUiFailure).toHaveBeenCalledWith('actionItems'))
+      expect(screen.queryByRole('region', { name: 'Eventos e tarefas' })).not.toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+      errorSpy.mockRestore()
+    })
+
+    it('renders Awaiting your reply with Reply, Continue Draft, and No reply needed + Undo', async () => {
+      const onReplyEmail = vi.fn()
+      const onOpenDraft = vi.fn()
+      const mailA = email('rep-1', { subject: 'Confirme os termos do contrato', isRead: true })
+      const mailB = email('rep-2', { subject: 'Pauta da reunião da próxima semana', isRead: true })
+      const { client } = setup({
+        overview: {
+          ...empty,
+          awaitingReplies: [
+            { email: mailA },
+            { email: mailB, draftId: 'draft-reply-2' },
+          ],
+        },
+        props: { onReplyEmail, onOpenDraft },
+      })
+      const section = await screen.findByRole('region', { name: 'Aguardando sua resposta' })
+      expect(within(section).getByText('Confirme os termos do contrato')).toBeInTheDocument()
+      expect(within(section).getByText('Rascunho')).toBeInTheDocument()
+
+      await userEvent.click(within(section).getByRole('button', { name: 'Responder' }))
+      expect(onReplyEmail).toHaveBeenCalledWith('rep-1', undefined)
+      await userEvent.click(within(section).getByRole('button', { name: 'Continuar rascunho de resposta' }))
+      expect(onOpenDraft).toHaveBeenCalledWith('draft-reply-2', undefined)
+
+      const dismissButtons = within(section).getAllByRole('button', { name: 'Não precisa de resposta' })
+      await userEvent.click(dismissButtons[0])
+      await waitFor(() => expect(client.setReplyDismissed).toHaveBeenCalledWith(['rep-1'], true))
+      await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }))
+      await waitFor(() => expect(client.setReplyDismissed).toHaveBeenCalledWith(['rep-1'], false))
+    })
+
+    it('expands the AI daily briefing only on demand and renders clickable email citations', async () => {
+      const cited = email('cited-1', { subject: 'Sincronização do andamento do projeto' })
+      const { client, onOpenEmail } = setup({
+        overview: { ...empty, focusedUnread: [cited] },
+        configure: (c) => {
+          c.aiState.mockResolvedValue({
+            connections: [{
+              id: 'conn-1',
+              providerId: 'openai',
+              name: 'OpenAI',
+              protocol: 'openaiCompatible',
+              baseUrl: 'https://api.example.test',
+              useProxy: false,
+              hasKey: true,
+            }],
+            defaultModel: { connectionId: 'conn-1', modelId: 'gpt-4o-mini', name: 'GPT-4o mini', contextLength: null, outputLength: null },
+            translationModel: null,
+            route: { kind: 'direct' },
+            proxyPasswordSet: false,
+          })
+          c.getEmail.mockResolvedValue({
+            summary: cited,
+            to: [],
+            cc: [],
+            receivedAs: null,
+            replyTo: [],
+            body: null,
+            bodyFailure: null,
+            attachments: [],
+          })
+          c.assistantStart.mockImplementation(async (req) => ({
+            runId: req.kind.type === 'nowBriefing' ? 'brief-1' : 'sum-1',
+            kind: req.kind.type === 'nowBriefing' ? 'nowBriefing' : 'nowSummary',
+            state: 'completed',
+            seq: 1,
+            text: req.kind.type === 'nowBriefing'
+              ? '- Destaques: [Sincronização do andamento do projeto](unificamail://email/cited-1)'
+              : 'Hoje está tranquilo.',
+            reasoning: [],
+            tools: [],
+            pending: null,
+            conversationId: null,
+            error: null,
+            finishedReason: 'stop',
+            completedAt: '2026-12-20T09:00:00.000Z',
+            toolsAvailable: false,
+          }))
+        },
+      })
+      const toggle = await screen.findByRole('button', { name: 'Expandir resumo diário' })
+      // Never starts nowBriefing before clicking the toggle.
+      expect(client.assistantStart.mock.calls.some(([req]) => req.kind.type === 'nowBriefing')).toBe(false)
+
+      await userEvent.click(toggle)
+      await waitFor(() => expect(client.assistantStart).toHaveBeenCalledWith(expect.objectContaining({
+        kind: expect.objectContaining({ type: 'nowBriefing', fresh: false }),
+      })))
+      const panel = await screen.findByText(/Destaques/)
+      expect(panel).toBeInTheDocument()
+      const briefingPanel = document.querySelector('[data-slot="now-briefing-panel"]') as HTMLElement
+      const refButton = await within(briefingPanel).findByRole('button', { name: /Sincronização do andamento do projeto/ })
+      await userEvent.click(refButton)
+      expect(onOpenEmail).toHaveBeenCalledWith({ id: 'cited-1', accountId: account.id })
+
+      await userEvent.click(screen.getByRole('button', { name: 'Ocultar resumo' }))
+      expect(screen.queryByText(/Destaques/)).not.toBeInTheDocument()
+    })
+
+    it('shows the Weekly review module on Monday and opens top contact with raw name', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      vi.setSystemTime(new Date(2026, 10, 23, 9, 0, 0)) // Monday 09:00 local
+      try {
+        const days = Array.from({ length: 14 }, (_, i) => ({
+          start: new Date(2026, 10, 10 + i, 0, 0, 0).toISOString(),
+          received: i === 12 ? 9 : 2,
+        }))
+        const { onOpenContact } = setup({
+          overview: {
+            ...empty,
+            activity: {
+              days,
+              receivedLastWeek: 21,
+              receivedPreviousWeek: 14,
+              sentLastWeek: 6,
+              sentPreviousWeek: 4,
+              previousWeekComplete: true,
+              topContacts: [{ address: 'alice@example.test', name: 'Alice', count: 5 }],
+              today: { received: 2, unread: 1 },
+            },
+          },
+        })
+        const section = await screen.findByRole('region', { name: 'Revisão semanal' })
+        expect(within(section).getByText('21')).toBeInTheDocument()
+        expect(within(section).getByText('7 a mais que na semana passada')).toBeInTheDocument()
+        await userEvent.click(within(section).getByRole('button', { name: /Alice/ }))
+        expect(onOpenContact).toHaveBeenCalledWith({ address: 'alice@example.test', name: 'Alice' })
+      } finally {
+        vi.useRealTimers()
+      }
     })
   })
 })

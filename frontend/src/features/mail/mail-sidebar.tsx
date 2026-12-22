@@ -1,11 +1,11 @@
 import { t } from '@/i18n'
 import { useTranslation } from 'react-i18next'
 import { errorText } from '@/i18n/errors'
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { DragDropProvider, useDragDropMonitor, useDroppable } from '@dnd-kit/react'
 import { isSortable, useSortable } from '@dnd-kit/react/sortable'
 import { OptimisticSortingPlugin } from '@dnd-kit/dom/sortable'
-import { Accessibility, PointerSensor } from '@dnd-kit/dom'
+import { Accessibility } from '@dnd-kit/dom'
 import { move } from '@dnd-kit/helpers'
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
 import {
@@ -15,7 +15,10 @@ import {
   ArrowRight01Icon,
   AtSignIcon,
   Clock01Icon,
+  CloudDownloadIcon,
+  CloudOffIcon,
   Delete02Icon,
+  Download01Icon,
   File01Icon,
   Folder01Icon,
   FolderExportIcon,
@@ -39,8 +42,9 @@ import {
   UnavailableIcon,
   ViewIcon,
   ViewOffSlashIcon,
+  UserMultiple02Icon,
 } from '@hugeicons/core-free-icons'
-import type { Account, AccountSyncState, Folder, FolderRole, MailTag, SyncFailure } from '@/generated/accounts'
+import type { Account, AccountSyncState, Folder, FolderOfflineEstimate, FolderOfflineStatus, FolderRole, MailTag, SyncFailure } from '@/generated/accounts'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import {
   SidebarContent,
@@ -79,15 +83,18 @@ import { anchorContextMenuAt } from '@/lib/context-menu-anchor'
 import { cn } from '@/lib/utils'
 import { buildFolderTree, countedUnread, countsUnread, findFolderNode, folderMarkReadStats, folderPathLabel, folderSubtreeHasInbox, loadCollapsed, loadExpanded, partitionFolderTree, pinnedFolderLabel, saveCollapsed, saveExpanded, type FolderNode } from './folder-tree'
 import {
-  MAIL_DND_ACTIVATION,
+  dragExpandableAccountIds,
   MAIL_DRAG_TYPE,
+  MAIL_POINTER_SENSOR,
   PINNED_DRAG_TYPE,
   siblingDragType,
   useMailDnd,
   type AutoExpandDropData,
-  type FolderDropData,
+  type MailDropOutcome,
   type PinnedDragData,
   type SiblingDragData,
+  type SidebarDropData,
+  type SidebarDropTarget,
 } from './folder-dnd'
 import { folderLabel, mailboxAccountId, type Mailbox } from './mailbox'
 import { AccountAvatar } from '@/features/accounts/account-avatar'
@@ -107,17 +114,181 @@ import {
   FolderNameDialog,
   PinnedAliasDialog,
 } from './folder-dialogs'
+import { ClearFolderOfflineDialog, FolderOfflineDownloadDialog } from './folder-offline-dialogs'
+import { FolderTransferDialog, type FolderTransferRequest } from './folder-transfer-dialog'
+import { useOfflineDownload } from './use-offline-download'
 import { canManageRemoteFolders, isGmailAccount } from './folder-capabilities'
 import { exportLocalFolder, importIntoLocalFolder } from './local-folder-actions'
 import { TagDot } from './tag-badge'
 import { nextTagColor, TAG_COLORS } from './tag-utils'
+import { WebSidebarUserMenu } from '@/features/web-auth/web-account-security'
 import { TagDialog } from './tag-dialog'
 
 /** What the right-click menu can do with a folder. */
-type FolderManageAction = 'import' | 'export' | 'newSubfolder' | 'rename' | 'delete' | 'empty'
+type FolderManageAction = 'import' | 'export' | 'backupToLocal' | 'newSubfolder' | 'rename' | 'delete' | 'empty'
 
 /** Local sidebar preference actions (pin/unpin, alias, hide/unhide, pause/resume sync). */
 type FolderPreferenceAction = 'pin' | 'unpin' | 'pinnedAlias' | 'hide' | 'unhide' | 'pauseSync' | 'resumeSync'
+
+/** Offline download actions available in a folder's context menu. */
+type FolderOfflineAction = 'toggle' | 'download' | 'clear'
+
+function offlinePercent(status: FolderOfflineStatus) {
+  if (status.total <= 0) return 0
+  return Math.min(100, Math.round((status.done / status.total) * 100))
+}
+
+function offlinePauseLabel(reason: NonNullable<FolderOfflineStatus['pauseReason']>) {
+  switch (reason) {
+    case 'syncPaused': return t('mail:folderOfflinePausedSync')
+    case 'network': return t('mail:folderOfflinePausedNetwork')
+    case 'authentication': return t('mail:folderOfflinePausedAuth')
+    case 'providerPolicy': return t('mail:folderOfflinePausedPolicy')
+    case 'protocol': return t('mail:folderOfflinePausedProtocol')
+    case 'storage': return t('mail:folderOfflinePausedStorage')
+  }
+}
+
+function offlineStatusLabel(status: FolderOfflineStatus) {
+  if (status.phase === 'downloading') {
+    return t('mail:folderOfflineStatusDownloading', { percent: offlinePercent(status) })
+  }
+  if (status.phase === 'paused') {
+    return t('mail:folderOfflineStatusPaused', {
+      reason: offlinePauseLabel(status.pauseReason ?? 'syncPaused'),
+    })
+  }
+  if (status.phase === 'complete') {
+    return t('mail:folderOfflineStatusReady', { done: status.done, total: status.total })
+  }
+  return t('mail:folderOfflineStatusIdle', { done: status.done, total: status.total })
+}
+
+function offlineRowLabel(status: FolderOfflineStatus) {
+  if (status.total === 0 && status.done === 0) return undefined
+  if (status.phase === 'downloading') {
+    return t('mail:folderOfflineStatusDownloading', { percent: offlinePercent(status) })
+  }
+  if (status.phase === 'paused') return t('mail:folderOfflineRowPaused')
+  if (status.phase === 'complete' || status.done > 0) {
+    return t('mail:folderOfflineStatusReady', { done: status.done, total: status.total })
+  }
+  return undefined
+}
+
+function offlineFailureLabel(status: FolderOfflineStatus) {
+  const reasons = (status.failureReasons ?? []).map((entry) => {
+    const label = entry.code === 'tooLarge'
+      ? t('mail:folderOfflineFailureTooLarge')
+      : entry.code === 'corrupt'
+        ? t('mail:folderOfflineFailureCorrupt')
+        : entry.code === 'stale'
+          ? t('mail:folderOfflineFailureStale')
+          : entry.code
+    return t('mail:folderOfflineFailureReason', { label, count: entry.count })
+  }).join(t('mail:folderOfflineFailureJoiner'))
+  return reasons
+    ? t('mail:folderOfflineStatusFailedWithReasons', { failed: status.failed, reasons })
+    : t('mail:folderOfflineStatusFailed', { failed: status.failed })
+}
+
+function offlineTooltip(status: FolderOfflineStatus) {
+  const lines = [offlineStatusLabel(status)]
+  if (status.failed > 0) lines.push(offlineFailureLabel(status))
+  return lines.join(' · ')
+}
+
+/** Compact offline progress indicator on a folder row; full details live in the tooltip and menu. */
+function FolderOfflineRowIndicator({ status }: { status?: FolderOfflineStatus }) {
+  if (!status) return null
+  const label = offlineRowLabel(status)
+  const failed = status.failed
+  if (!label && failed === 0) return null
+  return (
+    <>
+      {label && (
+        <span
+          className="shrink-0 text-[10px] text-muted-foreground tabular-nums"
+          aria-label={offlineTooltip(status)}
+        >
+          {label}
+        </span>
+      )}
+      {failed > 0 && (
+        <span
+          className="shrink-0 text-[10px] text-destructive tabular-nums"
+          title={offlineFailureLabel(status)}
+          aria-label={offlineFailureLabel(status)}
+        >
+          {t('mail:folderOfflineRowFailed', { count: failed })}
+        </span>
+      )}
+    </>
+  )
+}
+
+/** Submenu with the keep-offline switch, one-shot download, progress and cache clear. */
+function FolderOfflineMenu({
+  folder,
+  status,
+  onAction,
+}: {
+  folder: Folder
+  status?: FolderOfflineStatus
+  onAction: (folder: Folder, action: FolderOfflineAction) => void
+}) {
+  return (
+    <ContextMenuSub>
+      <ContextMenuSubTrigger>
+        <HugeiconsIcon icon={CloudDownloadIcon} />
+        <span className="flex-1">{t('mail:folderMenu.offline')}</span>
+        {status && (
+          <span className="ml-1 text-xs text-muted-foreground tabular-nums">{offlinePercent(status)}%</span>
+        )}
+      </ContextMenuSubTrigger>
+      <ContextMenuSubContent className="w-64">
+        {status && (
+          <>
+            <div className="px-2 py-1.5 text-xs text-muted-foreground" role="presentation">
+              {t('mail:folderOfflineCount', { count: status.total })}
+            </div>
+            <div className="flex flex-col gap-1 px-2 pb-1.5 text-xs" role="presentation">
+              <div className="flex items-center justify-between gap-3">
+                <span>{offlineStatusLabel(status)}</span>
+                <span className="tabular-nums text-muted-foreground">{t('mail:folderOfflineReadyCountShort', { count: status.done })}</span>
+              </div>
+              <div className="h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
+                <div className="h-full rounded-full bg-primary" style={{ width: `${offlinePercent(status)}%` }} />
+              </div>
+              {status.failed > 0 && <p className="text-destructive">{offlineFailureLabel(status)}</p>}
+            </div>
+            <ContextMenuSeparator />
+          </>
+        )}
+        <ContextMenuItem onClick={() => onAction(folder, 'toggle')}>
+          <HugeiconsIcon icon={folder.keepOffline ? CloudOffIcon : CloudDownloadIcon} />
+          {folder.keepOffline ? t('mail:folderMenu.offlineDisable') : t('mail:folderMenu.offlineEnable')}
+        </ContextMenuItem>
+        <ContextMenuItem onClick={() => onAction(folder, 'download')}>
+          <HugeiconsIcon icon={Download01Icon} />
+          {t('mail:folderMenu.offlineDownloadNow')}
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem
+          variant="destructive"
+          disabled={!folder.keepOffline && !(status && (status.bytes > 0 || status.done > 0 || status.failed > 0))}
+          onClick={() => onAction(folder, 'clear')}
+        >
+          <HugeiconsIcon icon={Delete02Icon} />
+          {t('mail:folderMenu.offlineClear')}
+        </ContextMenuItem>
+        {folder.syncPaused && (
+          <p className="px-2 py-1.5 text-xs text-muted-foreground">{t('mail:folderOfflinePausedSync')}</p>
+        )}
+      </ContextMenuSubContent>
+    </ContextMenuSub>
+  )
+}
 
 const controlledSorting: NonNullable<Parameters<typeof useSortable>[0]['plugins']> =
   (defaults) => defaults.filter((plugin) => plugin !== OptimisticSortingPlugin)
@@ -142,7 +313,7 @@ export function MailSidebar(props: MailSidebarProps) {
   }
   return (
     <DragDropProvider
-      sensors={[PointerSensor.configure({ activationConstraints: MAIL_DND_ACTIVATION })]}
+      sensors={[MAIL_POINTER_SENSOR]}
       plugins={(defaults) => defaults.filter((plugin) => plugin !== Accessibility)}
     >
       <MailSidebarInner {...props} />
@@ -150,7 +321,7 @@ export function MailSidebar(props: MailSidebarProps) {
   )
 }
 
-function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncStates, mailbox, onSelect, onOpenAccounts, onOpenSettings, onCompose, draftCount, draftCountsByAccount, outboxCount, outboxCountsByAccount, showBlocked = false, onRefresh, onChangeAccountColor, client, onFoldersChanged, onMarkScopeRead, tags = [], onCreateTag, onUpdateTag, onDeleteTag }: MailSidebarProps) {
+function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncStates, mailbox, onSelect, onOpenAccounts, onOpenSettings, onOpenWebAccount, onCompose, draftCount, draftCountsByAccount, outboxCount, outboxCountsByAccount, showBlocked = false, onRefresh, onChangeAccountColor, client, onFoldersChanged, onMarkScopeRead, tags = [], onCreateTag, onUpdateTag, onDeleteTag, offlineStatuses: externalOfflineStatuses, globalOfflineActive = false }: MailSidebarProps) {
   useTranslation()
   const reducedMotion = usePrefersReducedMotion()
   const { activeMailDrag } = useMailDnd()
@@ -165,6 +336,11 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
   const [creatingRemoteFolder, setCreatingRemoteFolder] = useState<{ account: Account; parent: Folder | null } | null>(null)
   const [renamingFolder, setRenamingFolder] = useState<Folder | null>(null)
   const [aliasingFolder, setAliasingFolder] = useState<Folder | null>(null)
+  const [offlineDialog, setOfflineDialog] = useState<{ folder: Folder; mode: 'keepOffline' | 'download'; estimate: FolderOfflineEstimate } | null>(null)
+  const [clearingOfflineFolder, setClearingOfflineFolder] = useState<Folder | null>(null)
+  const [transferRequest, setTransferRequest] = useState<FolderTransferRequest | null>(null)
+  const internalOfflineStatuses = useOfflineDownload(externalOfflineStatuses ? undefined : client)
+  const offlineStatuses = externalOfflineStatuses ?? internalOfflineStatuses
   const [deletingFolder, setDeletingFolder] = useState<Folder | null>(null)
   const [emptyingFolder, setEmptyingFolder] = useState<Folder | null>(null)
   const [busyFolder, setBusyFolder] = useState<string | null>(null)
@@ -222,6 +398,14 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
     }
     if (action === 'empty') {
       setEmptyingFolder(folder)
+      return
+    }
+    if (action === 'backupToLocal') {
+      setTransferRequest({ kind: 'backup', folder })
+      return
+    }
+    if (action === 'export' && folder.origin === 'remote') {
+      setTransferRequest({ kind: 'export', folder })
       return
     }
     if (!client || busyFolder) return
@@ -289,6 +473,31 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
       .finally(() => setBusyFolder(null))
   }
 
+  const runFolderOffline = (folder: Folder, action: FolderOfflineAction) => {
+    if (!client || busyFolder) return
+    if (action === 'clear') {
+      setClearingOfflineFolder(folder)
+      return
+    }
+    if (action === 'toggle' && folder.keepOffline) {
+      setBusyFolder(folder.id)
+      void client.setFolderPreferences({ folderId: folder.id, keepOffline: false })
+        .then(() => {
+          toast.success(t('mail:folderOfflineDisabledToast', { name: folderLabel(folder) }))
+          onFoldersChanged?.()
+        })
+        .catch((cause) => toast.error(t('mail:folderOperationFailed'), { description: errorText(cause) }))
+        .finally(() => setBusyFolder(null))
+      return
+    }
+    const mode: 'keepOffline' | 'download' = action === 'toggle' ? 'keepOffline' : 'download'
+    setBusyFolder(folder.id)
+    void client.estimateFolderOffline(folder.id)
+      .then((estimate) => setOfflineDialog({ folder, mode, estimate }))
+      .catch((cause) => toast.error(t('mail:folderOperationFailed'), { description: errorText(cause) }))
+      .finally(() => setBusyFolder(null))
+  }
+
   const resetAccountFolderOrder = (account: Account) => {
     if (!client || busyFolder) return
     setBusyFolder(account.id)
@@ -326,9 +535,24 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
   // Accounts and top rows start closed; `expanded` is what the user opened and is
   // remembered. `revealed` is opened for this session only, to show a selection
   // made elsewhere (command palette, notification); closing a row clears both.
+  // `dragRevealed` is strictly ephemeral for the duration of an active mail drag.
   const [expanded, setExpanded] = useState(loadExpanded)
   const [revealed, setRevealed] = useState<Set<string>>(() => new Set())
+  const [dragRevealed, setDragRevealed] = useState<Set<string>>(() => new Set())
+  if (!activeMailDrag && dragRevealed.size > 0) {
+    setDragRevealed(new Set())
+  }
+  const dragAutoAccountIds = useMemo(
+    () => (activeMailDrag ? dragExpandableAccountIds(activeMailDrag.items, accountsById, folders) : new Set<string>()),
+    [activeMailDrag, accountsById, folders],
+  )
   const isOpen = (id: string) => expanded.has(id) || revealed.has(id)
+  const isAccountOpen = (accountId: string) => (
+    isOpen(`account:${accountId}`)
+    || dragAutoAccountIds.has(accountId)
+    || (Boolean(activeMailDrag) && dragRevealed.has(`account:${accountId}`))
+  )
+  const dragExpandedFolders = activeMailDrag ? dragRevealed : undefined
   const setOpen = (id: string, open: boolean) => {
     const next = new Set(expanded)
     if (open) next.add(id)
@@ -402,6 +626,9 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
       expandTimer.current = null
     }
   }
+  useEffect(() => {
+    if (!activeMailDrag) clearExpandTimer()
+  }, [activeMailDrag])
   useEffect(() => clearExpandTimer, [])
 
   useDragDropMonitor({
@@ -442,31 +669,28 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
         return
       }
       if (source?.type === MAIL_DRAG_TYPE) {
-        const targetData = target?.data as AutoExpandDropData | FolderDropData | undefined
+        const targetData = target?.data as AutoExpandDropData | SidebarDropData | undefined
         if (targetData?.kind === 'auto-expand') {
-          const timerKey = `${targetData.targetType}:${targetData.id}`
+          const timerKey = targetData.targetType === 'more' ? 'more' : `${targetData.targetType}:${targetData.id}`
           if (expandTimer.current?.key !== timerKey) {
             clearExpandTimer()
+            const delay = targetData.targetType === 'more' ? 350 : 500
             const handle = setTimeout(() => {
-              if (targetData.targetType === 'account') {
-                setRevealed((current) => new Set([...current, `account:${targetData.id}`]))
-              } else {
-                toggle(targetData.id, true)
-              }
+              setDragRevealed((current) => (current.has(timerKey) ? current : new Set([...current, timerKey])))
               expandTimer.current = null
-            }, 500)
+            }, delay)
             expandTimer.current = { key: timerKey, handle }
           }
           return
         }
-        if (targetData?.kind === 'folder-drop' && !targetData.fromPinned) {
-          const folder = targetData.folder
-          if (collapsed.has(folder.id)) {
-            const timerKey = `folder:${folder.id}`
+        if (targetData?.kind === 'sidebar-drop' && targetData.target.kind === 'folder' && !targetData.target.fromPinned) {
+          const folder = targetData.target.folder
+          const timerKey = `folder:${folder.id}`
+          if (collapsed.has(folder.id) && !dragRevealed.has(timerKey)) {
             if (expandTimer.current?.key !== timerKey) {
               clearExpandTimer()
               const handle = setTimeout(() => {
-                toggle(folder.id, true)
+                setDragRevealed((current) => (current.has(timerKey) ? current : new Set([...current, timerKey])))
                 expandTimer.current = null
               }, 500)
               expandTimer.current = { key: timerKey, handle }
@@ -563,7 +787,19 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
         {role === 'junk' ? t('mail:folderMenu.emptyJunk') : t('mail:folderMenu.emptyTrash')}
       </ContextMenuItem>
     ) : undefined
-    return [{ account, badge, active: folder.id === selectedId, mailbox: { kind: 'folder', folder }, markAllRead, folderActions }]
+    const dropTarget: SidebarDropTarget | undefined = (role === 'inbox' || role === 'junk' || role === 'trash')
+      ? { kind: 'folder', folder }
+      : undefined
+    return [{
+      account,
+      badge,
+      active: folder.id === selectedId,
+      mailbox: { kind: 'folder', folder },
+      markAllRead,
+      folderActions,
+      dropId: dropTarget ? `drop-top-folder:${role}:${folder.id}` : undefined,
+      dropTarget,
+    }]
   })
   const archivedByAccount: AccountChild[] = remoteAccounts.flatMap((account) => {
     const inbox = inboxes.find((folder) => folder.accountId === account.id)
@@ -573,6 +809,8 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
       badge: countBadge(inbox.archivedUnreadCount, true),
       active: mailbox.kind === 'archived' && mailbox.accountId === account.id,
       mailbox: { kind: 'archived', accountId: account.id },
+      dropId: `drop-top-archive:${account.id}`,
+      dropTarget: { kind: 'archive', accountId: account.id },
       markAllRead: onMarkScopeRead ? {
         enabled: inbox.archivedUnreadCount > 0,
         onTrigger: () => onMarkScopeRead({
@@ -612,6 +850,8 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
     badge: null,
     active: mailbox.kind === 'starred' && mailbox.accountId === account.id,
     mailbox: { kind: 'starred', accountId: account.id },
+    dropId: `drop-top-star:${account.id}`,
+    dropTarget: { kind: 'star', accountId: account.id },
   }))
   const draftsByAccount: AccountChild[] = remoteAccounts.map((account) => {
     const count = draftCountsByAccount?.[account.id] ?? 0
@@ -662,20 +902,29 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
     }
     return undefined
   }
-  const roleRow = (role: FolderRole, icon: IconSvgElement, label: string, badge: React.ReactNode = null) => (
-    <TopRow
-      icon={icon} label={label} badge={badge}
-      active={isUnified(role)} onSelect={() => onSelect({ kind: 'unified', role })}
-      accounts={byAccount(role)} open={isOpen(`role:${role}`)} onOpenChange={(next) => setOpen(`role:${role}`, next)} onSelectChild={onSelect}
-      markAllRead={unifiedMarkAllRead(role, label)}
-    />
-  )
+  const roleRow = (role: FolderRole, icon: IconSvgElement, label: string, badge: React.ReactNode = null) => {
+    const dropTarget: SidebarDropTarget | undefined = (role === 'inbox' || role === 'junk' || role === 'trash')
+      ? { kind: 'unifiedRole', role }
+      : undefined
+    return (
+      <TopRow
+        icon={icon} label={label} badge={badge}
+        active={isUnified(role)} onSelect={() => onSelect({ kind: 'unified', role })}
+        accounts={byAccount(role)} open={isOpen(`role:${role}`)} onOpenChange={(next) => setOpen(`role:${role}`, next)} onSelectChild={onSelect}
+        markAllRead={unifiedMarkAllRead(role, label)}
+        dropId={dropTarget ? `drop-top-role:${role}` : undefined}
+        dropTarget={dropTarget}
+      />
+    )
+  }
   const moreRows: [string, () => React.ReactNode][] = [
     ['archived', () => (
       <TopRow
         icon={Archive03Icon} label={t('mail:archive')} badge={countBadge(archivedUnread, true)}
         active={mailbox.kind === 'archived' && !mailbox.accountId} onSelect={() => onSelect({ kind: 'archived', accountId: null })}
         accounts={archivedByAccount} open={isOpen('role:archived')} onOpenChange={(next) => setOpen('role:archived', next)} onSelectChild={onSelect}
+        dropId="drop-top-archive:all"
+        dropTarget={{ kind: 'archive', accountId: null }}
         markAllRead={onMarkScopeRead ? {
           enabled: archivedUnread > 0,
           onTrigger: () => onMarkScopeRead({ scope: { kind: 'archived', accountId: null }, label: t('mail:archive'), unreadCount: archivedUnread, countsKnown: true, alwaysConfirm: true }),
@@ -700,7 +949,7 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
       )] as [string, () => React.ReactNode]]
       : []),
   ]
-  const moreOpen = isOpen('more')
+  const moreOpen = isOpen('more') || (Boolean(activeMailDrag) && dragRevealed.has('more'))
 
   // When the selection changes, open what it takes to show it, unless it is in sight
   // already: a view under More opens More; a folder opens its account, unless the
@@ -759,6 +1008,12 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
               <span>{t('mail:nowView')}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton isActive={mailbox.kind === 'contacts'} onClick={() => onSelect({ kind: 'contacts' })}>
+              <HugeiconsIcon icon={UserMultiple02Icon} />
+              <span>{t('mail:contactsView')}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent ref={scroller} onScroll={updateFade} style={fadeMask(fade)}>
@@ -787,6 +1042,8 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
                 open={isOpen('role:starred')}
                 onOpenChange={(next) => setOpen('role:starred', next)}
                 onSelectChild={onSelect}
+                dropId="drop-top-star:all"
+                dropTarget={{ kind: 'star', accountId: null }}
               />
               {showSnoozed && (
                 <TopRow
@@ -830,11 +1087,7 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
                 />
               )}
               <Collapsible open={moreOpen} onOpenChange={(next) => setOpen('more', next)} render={<SidebarMenuItem />}>
-                <CollapsibleTrigger render={<SidebarMenuButton />}>
-                  <HugeiconsIcon icon={MoreHorizontalIcon} />
-                  <span className="flex-1">{t('mail:more')}</span>
-                  <HugeiconsIcon icon={ArrowRight01Icon} className={cn('transition-transform motion-reduce:transition-none', moreOpen && 'rotate-90')} />
-                </CollapsibleTrigger>
+                <MoreAutoExpandTrigger open={moreOpen} activeMailDrag={Boolean(activeMailDrag)} />
                 <CollapsibleContent>
                   <SidebarMenuSub>
                     {moreRows.map(([key, row]) => <Fragment key={key}>{row()}</Fragment>)}
@@ -866,6 +1119,8 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
                       onSelect={(target) => onSelect({ kind: 'folder', folder: target })}
                       onFolderAction={client ? runFolderAction : undefined}
                       onFolderPreference={client ? runFolderPreference : undefined}
+                      offlineStatuses={offlineStatuses}
+                      onFolderOffline={client ? runFolderOffline : undefined}
                       onMarkScopeRead={onMarkScopeRead}
                     />
                   )
@@ -892,92 +1147,18 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
             </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {tags.map((tag) => {
-                  const active = mailbox.kind === 'tag' && mailbox.tagId === tag.id
-                  const tooltip = `${tag.name} · ${t('mail:tagTotalCount', { count: tag.totalCount })}`
-                  const rowButton = (
-                    <SidebarMenuButton
-                      isActive={active}
-                      title={tooltip}
-                      onClick={() => onSelect({ kind: 'tag', tagId: tag.id })}
-                      className={cn(tag.unreadCount > 0 && 'pr-8')}
-                    >
-                      <TagDot color={tag.color} />
-                      <span className="truncate">{tag.name}</span>
-                    </SidebarMenuButton>
-                  )
-                  return (
-                    <SidebarMenuItem key={tag.id}>
-                      <ContextMenu>
-                        <ContextMenuTrigger render={rowButton} />
-                        <ContextMenuContent className="min-w-44">
-                          <ContextMenuItem onClick={() => onSelect({ kind: 'tag', tagId: tag.id })}>
-                            <TagDot color={tag.color} />
-                            <span>{t('mail:folderMenu.open')}</span>
-                          </ContextMenuItem>
-                          {onMarkScopeRead && (
-                            <ContextMenuItem
-                              disabled={tag.unreadCount === 0}
-                              onClick={() => onMarkScopeRead({
-                                scope: { kind: 'tag', tagId: tag.id },
-                                label: tag.name,
-                                unreadCount: tag.unreadCount,
-                                countsKnown: true,
-                                alwaysConfirm: false,
-                              })}
-                            >
-                              <HugeiconsIcon icon={Tick02Icon} />
-                              <span>{t('mail:markAllRead')}</span>
-                            </ContextMenuItem>
-                          )}
-                          {(onUpdateTag || onDeleteTag) && <ContextMenuSeparator />}
-                          {onUpdateTag && (
-                            <>
-                              <ContextMenuItem onClick={() => setEditingTag(tag)}>
-                                <HugeiconsIcon icon={PencilEdit02Icon} />
-                                <span>{t('mail:tagRename')}</span>
-                              </ContextMenuItem>
-                              <ContextMenuSub>
-                                <ContextMenuSubTrigger>
-                                  <HugeiconsIcon icon={PaintBoardIcon} />
-                                  <span>{t('mail:tagColorLabel')}</span>
-                                </ContextMenuSubTrigger>
-                                <ContextMenuSubContent className="w-40">
-                                  {TAG_COLORS.map((preset) => (
-                                    <ContextMenuItem
-                                      key={preset.value}
-                                      onClick={() => { void onUpdateTag({ id: tag.id, color: preset.value }).catch(() => undefined) }}
-                                      className="justify-between"
-                                    >
-                                      <span className="flex items-center gap-2">
-                                        <TagDot color={preset.value} />
-                                        <span>{preset.name}</span>
-                                      </span>
-                                      {tag.color.toLowerCase() === preset.value && (
-                                        <HugeiconsIcon icon={Tick02Icon} className="size-3.5 text-primary" />
-                                      )}
-                                    </ContextMenuItem>
-                                  ))}
-                                </ContextMenuSubContent>
-                              </ContextMenuSub>
-                            </>
-                          )}
-                          {onDeleteTag && (
-                            <ContextMenuItem variant="destructive" onClick={() => setRemovingTag(tag)}>
-                              <HugeiconsIcon icon={Delete02Icon} />
-                              <span>{t('mail:tagDelete')}</span>
-                            </ContextMenuItem>
-                          )}
-                        </ContextMenuContent>
-                      </ContextMenu>
-                      {tag.unreadCount > 0 && (
-                        <SidebarMenuBadge aria-label={t('mail:railUnread', { label: tag.name, count: tag.unreadCount })}>
-                          {tag.unreadCount}
-                        </SidebarMenuBadge>
-                      )}
-                    </SidebarMenuItem>
-                  )
-                })}
+                {tags.map((tag) => (
+                  <SidebarTagItem
+                    key={tag.id}
+                    tag={tag}
+                    active={mailbox.kind === 'tag' && mailbox.tagId === tag.id}
+                    onSelect={() => onSelect({ kind: 'tag', tagId: tag.id })}
+                    onMarkScopeRead={onMarkScopeRead}
+                    onEdit={onUpdateTag ? () => setEditingTag(tag) : undefined}
+                    onUpdateColor={onUpdateTag ? (color) => { void onUpdateTag({ id: tag.id, color }).catch(() => undefined) } : undefined}
+                    onDelete={onDeleteTag ? () => setRemovingTag(tag) : undefined}
+                  />
+                ))}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
@@ -1092,7 +1273,7 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
                     </SidebarMenuItem>
                   )
                 }
-                const open = isOpen(`account:${account.id}`)
+                const open = isAccountOpen(account.id)
                 return (
                   <Collapsible
                     key={account.id}
@@ -1149,40 +1330,25 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
                               account={account}
                               selectedId={selectedId}
                               collapsed={collapsed}
+                              dragExpandedFolders={dragExpandedFolders}
                               onToggle={toggle}
                               onSelect={(folder) => onSelect({ kind: 'folder', folder })}
                               onFolderAction={client ? runFolderAction : undefined}
                               onFolderPreference={client ? runFolderPreference : undefined}
                               onAssignFolderRole={client ? assignFolderRole : undefined}
+                              offlineStatuses={offlineStatuses}
+                              onFolderOffline={client ? runFolderOffline : undefined}
                               onMarkScopeRead={onMarkScopeRead}
                             />
                             {node.folder.role === 'inbox' && node.folder.selectable && (
                               <>
-                                <SidebarMenuItem>
-                                  <FolderContextMenu
-                                    label={t('mail:archivedFolder')}
-                                    onOpen={() => onSelect({ kind: 'archived', accountId: account.id })}
-                                    markAllRead={onMarkScopeRead ? {
-                                      enabled: node.folder.archivedUnreadCount > 0,
-                                      onTrigger: () => onMarkScopeRead({
-                                        scope: { kind: 'archived', accountId: account.id },
-                                        label: `${account.displayName} · ${t('mail:archivedFolder')}`,
-                                        unreadCount: node.folder.archivedUnreadCount,
-                                        countsKnown: true,
-                                        alwaysConfirm: false,
-                                      }),
-                                    } : undefined}
-                                  >
-                                    <SidebarMenuButton
-                                      isActive={mailbox.kind === 'archived' && mailbox.accountId === account.id}
-                                      onClick={() => onSelect({ kind: 'archived', accountId: account.id })}
-                                    >
-                                      <HugeiconsIcon icon={Archive03Icon} />
-                                      <span>{t('mail:archivedFolder')}</span>
-                                    </SidebarMenuButton>
-                                  </FolderContextMenu>
-                                  {node.folder.archivedUnreadCount > 0 && <SidebarMenuBadge>{node.folder.archivedUnreadCount}</SidebarMenuBadge>}
-                                </SidebarMenuItem>
+                                <AccountArchivedItem
+                                  account={account}
+                                  unreadCount={node.folder.archivedUnreadCount}
+                                  active={mailbox.kind === 'archived' && mailbox.accountId === account.id}
+                                  onSelect={() => onSelect({ kind: 'archived', accountId: account.id })}
+                                  onMarkScopeRead={onMarkScopeRead}
+                                />
                                 {((node.folder.snoozedCount ?? 0) > 0 || (mailbox.kind === 'snoozed' && mailbox.accountId === account.id)) && (
                                   <SidebarMenuItem>
                                     <SidebarMenuButton
@@ -1212,11 +1378,14 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
                             foldersById={foldersById}
                             selectedId={selectedId}
                             collapsed={collapsed}
+                            dragExpandedFolders={dragExpandedFolders}
                             onToggle={toggle}
                             onSelect={(folder) => onSelect({ kind: 'folder', folder })}
                             onFolderAction={client ? runFolderAction : undefined}
                             onFolderPreference={client ? runFolderPreference : undefined}
                             onAssignFolderRole={client ? assignFolderRole : undefined}
+                            offlineStatuses={offlineStatuses}
+                            onFolderOffline={client ? runFolderOffline : undefined}
                             onMarkScopeRead={onMarkScopeRead}
                           />
                         )}
@@ -1235,7 +1404,7 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
                 const tree = orderSiblings(rootGroupKey, partitioned.visible)
                 const showingHidden = showHiddenByAccount.has(account.id)
                 const hasCustomOrder = own.some((folder) => folder.sortOrder != null)
-                const open = isOpen(`account:${account.id}`)
+                const open = isAccountOpen(account.id)
                 const localHeaderTrigger = (
                   <CollapsibleTrigger render={<SidebarMenuButton className="ml-1.5 w-[calc(100%-0.375rem)] gap-1.5 pl-1.5 font-medium" title={t('mail:localFoldersHint')} />}>
                     <HugeiconsIcon icon={ArrowRight01Icon} className={cn('-mr-0.5 size-3.5! text-muted-foreground/70 transition-transform motion-reduce:transition-none', open && 'rotate-90')} />
@@ -1304,10 +1473,13 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
                             account={account}
                             selectedId={selectedId}
                             collapsed={collapsed}
+                            dragExpandedFolders={dragExpandedFolders}
                             onToggle={toggle}
                             onSelect={(folder) => onSelect({ kind: 'folder', folder })}
                             onFolderAction={client ? runFolderAction : undefined}
                             onFolderPreference={client ? runFolderPreference : undefined}
+                            offlineStatuses={offlineStatuses}
+                            onFolderOffline={client ? runFolderOffline : undefined}
                             onMarkScopeRead={onMarkScopeRead}
                           />
                         ))}
@@ -1320,10 +1492,13 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
                             foldersById={foldersById}
                             selectedId={selectedId}
                             collapsed={collapsed}
+                            dragExpandedFolders={dragExpandedFolders}
                             onToggle={toggle}
                             onSelect={(folder) => onSelect({ kind: 'folder', folder })}
                             onFolderAction={client ? runFolderAction : undefined}
                             onFolderPreference={client ? runFolderPreference : undefined}
+                            offlineStatuses={offlineStatuses}
+                            onFolderOffline={client ? runFolderOffline : undefined}
                             onMarkScopeRead={onMarkScopeRead}
                           />
                         )}
@@ -1351,6 +1526,12 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
               <span>{t('mail:settings')}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
+          <WebSidebarUserMenu
+            variant="sidebar"
+            onOpenWebAccount={onOpenWebAccount}
+            onOpenMailAccounts={() => onOpenAccounts()}
+            onOpenSettings={onOpenSettings}
+          />
         </SidebarMenu>
       </SidebarFooter>
       {client && creatingLocalFolder && (
@@ -1536,12 +1717,319 @@ function MailSidebarInner({ profileScopeKey, accounts, folders, loading, syncSta
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {client && transferRequest && (
+        <FolderTransferDialog
+          key={`${transferRequest.kind}:${transferRequest.folder.id}`}
+          client={client}
+          request={transferRequest}
+          onClose={() => setTransferRequest(null)}
+          onFoldersChanged={onFoldersChanged}
+          onOpenFolder={(folder) => onSelect({ kind: 'folder', folder })}
+        />
+      )}
+      {client && offlineDialog && (
+        <FolderOfflineDownloadDialog
+          mode={offlineDialog.mode}
+          folder={offlineDialog.folder}
+          estimate={offlineDialog.estimate}
+          onLoadOlder={async () => {
+            const folderId = offlineDialog.folder.id
+            await client.loadOlderFolder(folderId)
+            toast.success(t('mail:folderOfflineLoadOlderStarted'))
+            onFoldersChanged?.()
+            try {
+              const estimate = await client.estimateFolderOffline(folderId)
+              setOfflineDialog((current) =>
+                current && current.folder.id === folderId ? { ...current, estimate } : current,
+              )
+            } catch {
+              // The dialog keeps the previous estimate; the underlying sync
+              // state still refreshes through folders.
+            }
+          }}
+          onClose={() => setOfflineDialog(null)}
+          onConfirm={async () => {
+            const name = folderLabel(offlineDialog.folder)
+            if (offlineDialog.mode === 'keepOffline') {
+              await client.setFolderPreferences({ folderId: offlineDialog.folder.id, keepOffline: true })
+              toast.success(t('mail:folderOfflineEnabledToast', { name }))
+            } else {
+              await client.downloadFolderOffline(offlineDialog.folder.id)
+              toast.success(t('mail:folderOfflineStartedToast', { name }))
+            }
+            onFoldersChanged?.()
+          }}
+        />
+      )}
+      {client && clearingOfflineFolder && (
+        <ClearFolderOfflineDialog
+          folder={clearingOfflineFolder}
+          globalOfflineActive={globalOfflineActive}
+          onClose={() => setClearingOfflineFolder(null)}
+          onConfirm={async () => {
+            await client.clearFolderOfflineCache(clearingOfflineFolder.id)
+            toast.success(t('mail:folderOfflineClearedToast', { name: folderLabel(clearingOfflineFolder) }))
+            onFoldersChanged?.()
+          }}
+        />
+      )}
     </div>
   )
 }
 
+/** Shared highlight classes for sidebar mail drop targets. */
+function sidebarDropClasses(dropOutcome: MailDropOutcome | undefined) {
+  return cn(
+    dropOutcome && 'bg-sidebar-accent text-sidebar-accent-foreground ring-2 ring-primary/60',
+    dropOutcome === null && 'cursor-not-allowed opacity-45',
+  )
+}
+
 /** One account's entry under a top row such as Inbox. */
-type AccountChild = { account: Account; badge: React.ReactNode; title?: string; active: boolean; mailbox: Mailbox; markAllRead?: MarkAllReadMenuAction; folderActions?: React.ReactNode }
+type AccountChild = {
+  account: Account
+  badge: React.ReactNode
+  title?: string
+  active: boolean
+  mailbox: Mailbox
+  markAllRead?: MarkAllReadMenuAction
+  folderActions?: React.ReactNode
+  dropId?: string
+  dropTarget?: SidebarDropTarget
+}
+
+function MoreAutoExpandTrigger({ open, activeMailDrag }: { open: boolean; activeMailDrag: boolean }) {
+  useTranslation()
+  const { ref } = useDroppable<AutoExpandDropData>({
+    id: 'auto-expand:more',
+    accept: MAIL_DRAG_TYPE,
+    data: { kind: 'auto-expand', targetType: 'more', id: 'more' },
+    disabled: !activeMailDrag || open,
+  })
+  return (
+    <CollapsibleTrigger render={<SidebarMenuButton ref={ref} />}>
+      <HugeiconsIcon icon={MoreHorizontalIcon} />
+      <span className="flex-1">{t('mail:more')}</span>
+      <HugeiconsIcon icon={ArrowRight01Icon} className={cn('transition-transform motion-reduce:transition-none', open && 'rotate-90')} />
+    </CollapsibleTrigger>
+  )
+}
+
+function SidebarTagItem({
+  tag,
+  active,
+  onSelect,
+  onMarkScopeRead,
+  onEdit,
+  onUpdateColor,
+  onDelete,
+}: {
+  tag: MailTag
+  active: boolean
+  onSelect: () => void
+  onMarkScopeRead?: (request: MarkScopeReadRequest) => void
+  onEdit?: () => void
+  onUpdateColor?: (color: string) => void
+  onDelete?: () => void
+}) {
+  useTranslation()
+  const { activeMailDrag, canDropOnTarget } = useMailDnd()
+  const dropTarget: SidebarDropTarget = useMemo(() => ({ kind: 'tag', tagId: tag.id }), [tag.id])
+  const { ref: dropRef, isDropTarget } = useDroppable<SidebarDropData>({
+    id: `drop-tag:${tag.id}`,
+    accept: MAIL_DRAG_TYPE,
+    data: { kind: 'sidebar-drop', target: dropTarget },
+    disabled: !activeMailDrag,
+  })
+  const dropOutcome = isDropTarget && activeMailDrag ? canDropOnTarget(dropTarget) : undefined
+  const tooltip = `${tag.name} · ${t('mail:tagTotalCount', { count: tag.totalCount })}`
+  const rowButton = (
+    <SidebarMenuButton
+      ref={dropRef}
+      isActive={active}
+      title={tooltip}
+      onClick={onSelect}
+      data-drop-valid={dropOutcome ? 'true' : undefined}
+      data-drop-invalid={dropOutcome === null ? 'true' : undefined}
+      className={cn(tag.unreadCount > 0 && 'pr-8', sidebarDropClasses(dropOutcome))}
+    >
+      <TagDot color={tag.color} />
+      <span className="truncate">{tag.name}</span>
+    </SidebarMenuButton>
+  )
+  return (
+    <SidebarMenuItem>
+      <ContextMenu>
+        <ContextMenuTrigger render={rowButton} />
+        <ContextMenuContent className="min-w-44">
+          <ContextMenuItem onClick={onSelect}>
+            <TagDot color={tag.color} />
+            <span>{t('mail:folderMenu.open')}</span>
+          </ContextMenuItem>
+          {onMarkScopeRead && (
+            <ContextMenuItem
+              disabled={tag.unreadCount === 0}
+              onClick={() => onMarkScopeRead({
+                scope: { kind: 'tag', tagId: tag.id },
+                label: tag.name,
+                unreadCount: tag.unreadCount,
+                countsKnown: true,
+                alwaysConfirm: false,
+              })}
+            >
+              <HugeiconsIcon icon={Tick02Icon} />
+              <span>{t('mail:markAllRead')}</span>
+            </ContextMenuItem>
+          )}
+          {(onEdit || onUpdateColor || onDelete) && <ContextMenuSeparator />}
+          {onEdit && (
+            <ContextMenuItem onClick={onEdit}>
+              <HugeiconsIcon icon={PencilEdit02Icon} />
+              <span>{t('mail:tagRename')}</span>
+            </ContextMenuItem>
+          )}
+          {onUpdateColor && (
+            <ContextMenuSub>
+              <ContextMenuSubTrigger>
+                <HugeiconsIcon icon={PaintBoardIcon} />
+                <span>{t('mail:tagColorLabel')}</span>
+              </ContextMenuSubTrigger>
+              <ContextMenuSubContent className="w-40">
+                {TAG_COLORS.map((preset) => (
+                  <ContextMenuItem
+                    key={preset.value}
+                    onClick={() => onUpdateColor(preset.value)}
+                    className="justify-between"
+                  >
+                    <span className="flex items-center gap-2">
+                      <TagDot color={preset.value} />
+                      <span>{preset.name}</span>
+                    </span>
+                    {tag.color.toLowerCase() === preset.value && (
+                      <HugeiconsIcon icon={Tick02Icon} className="size-3.5 text-primary" />
+                    )}
+                  </ContextMenuItem>
+                ))}
+              </ContextMenuSubContent>
+            </ContextMenuSub>
+          )}
+          {onDelete && (
+            <ContextMenuItem variant="destructive" onClick={onDelete}>
+              <HugeiconsIcon icon={Delete02Icon} />
+              <span>{t('mail:tagDelete')}</span>
+            </ContextMenuItem>
+          )}
+        </ContextMenuContent>
+      </ContextMenu>
+      {tag.unreadCount > 0 && (
+        <SidebarMenuBadge aria-label={t('mail:railUnread', { label: tag.name, count: tag.unreadCount })}>
+          {tag.unreadCount}
+        </SidebarMenuBadge>
+      )}
+    </SidebarMenuItem>
+  )
+}
+
+function AccountArchivedItem({
+  account,
+  unreadCount,
+  active,
+  onSelect,
+  onMarkScopeRead,
+}: {
+  account: Account
+  unreadCount: number
+  active: boolean
+  onSelect: () => void
+  onMarkScopeRead?: (request: MarkScopeReadRequest) => void
+}) {
+  useTranslation()
+  const { activeMailDrag, canDropOnTarget } = useMailDnd()
+  const dropTarget: SidebarDropTarget = useMemo(() => ({ kind: 'archive', accountId: account.id }), [account.id])
+  const { ref: dropRef, isDropTarget } = useDroppable<SidebarDropData>({
+    id: `drop-account-archive:${account.id}`,
+    accept: MAIL_DRAG_TYPE,
+    data: { kind: 'sidebar-drop', target: dropTarget },
+    disabled: !activeMailDrag,
+  })
+  const dropOutcome = isDropTarget && activeMailDrag ? canDropOnTarget(dropTarget) : undefined
+  return (
+    <SidebarMenuItem>
+      <FolderContextMenu
+        label={t('mail:archivedFolder')}
+        onOpen={onSelect}
+        markAllRead={onMarkScopeRead ? {
+          enabled: unreadCount > 0,
+          onTrigger: () => onMarkScopeRead({
+            scope: { kind: 'archived', accountId: account.id },
+            label: `${account.displayName} · ${t('mail:archivedFolder')}`,
+            unreadCount,
+            countsKnown: true,
+            alwaysConfirm: false,
+          }),
+        } : undefined}
+      >
+        <SidebarMenuButton
+          ref={dropRef}
+          isActive={active}
+          onClick={onSelect}
+          data-drop-valid={dropOutcome ? 'true' : undefined}
+          data-drop-invalid={dropOutcome === null ? 'true' : undefined}
+          className={sidebarDropClasses(dropOutcome)}
+        >
+          <HugeiconsIcon icon={Archive03Icon} />
+          <span>{t('mail:archivedFolder')}</span>
+        </SidebarMenuButton>
+      </FolderContextMenu>
+      {unreadCount > 0 && <SidebarMenuBadge>{unreadCount}</SidebarMenuBadge>}
+    </SidebarMenuItem>
+  )
+}
+
+function TopAccountChildItem({
+  child,
+  onSelectChild,
+}: {
+  child: AccountChild
+  onSelectChild: (mailbox: Mailbox) => void
+}) {
+  const fallbackId = useId()
+  const { activeMailDrag, canDropOnTarget } = useMailDnd()
+  const { ref: dropRef, isDropTarget } = useDroppable<SidebarDropData>({
+    id: child.dropId ?? `top-child-noop:${fallbackId}`,
+    accept: MAIL_DRAG_TYPE,
+    data: child.dropTarget ? { kind: 'sidebar-drop', target: child.dropTarget } : undefined,
+    disabled: !activeMailDrag || !child.dropTarget,
+  })
+  const dropOutcome = isDropTarget && activeMailDrag && child.dropTarget
+    ? canDropOnTarget(child.dropTarget)
+    : undefined
+  const childButton = (
+    <SidebarMenuButton
+      ref={child.dropTarget ? dropRef : undefined}
+      isActive={child.active}
+      title={child.title ?? child.account.emailAddress}
+      onClick={() => onSelectChild(child.mailbox)}
+      data-drop-valid={dropOutcome ? 'true' : undefined}
+      data-drop-invalid={dropOutcome === null ? 'true' : undefined}
+      className={cn(child.badge != null && 'pr-8', sidebarDropClasses(dropOutcome))}
+    >
+      <AccountAvatar displayName={child.account.displayName} color={child.account.color} providerId={child.account.providerId} useProviderIcon={child.account.useProviderIcon} showColorRing={false} className="size-4 text-[9px]" />
+      <span>{child.account.displayName}</span>
+    </SidebarMenuButton>
+  )
+  return (
+    <SidebarMenuItem className="pl-1.5">
+      <AccountBar color={child.account.color} className="pointer-events-none absolute top-1/2 left-0 h-3 w-[2px] -translate-y-1/2" />
+      {child.markAllRead || child.folderActions ? (
+        <FolderContextMenu label={child.account.displayName} onOpen={() => onSelectChild(child.mailbox)} markAllRead={child.markAllRead} folderActions={child.folderActions}>
+          {childButton}
+        </FolderContextMenu>
+      ) : childButton}
+      {child.badge != null && <SidebarMenuBadge>{child.badge}</SidebarMenuBadge>}
+    </SidebarMenuItem>
+  )
+}
 
 /** An unread number, "—" while unknown, or nothing for none. */
 function countBadge(count: number, known: boolean): React.ReactNode {
@@ -1564,7 +2052,7 @@ function UnreadDot() {
  * the badge slides left to make room rather than being covered. `--show` is set
  * by this row's own button or slot only, since the item holds its children too.
  */
-function TopRow({ icon, label, title, badge, active, onSelect, accounts, open: wanted, onOpenChange, onSelectChild, markAllRead }: {
+function TopRow({ icon, label, title, badge, active, onSelect, accounts, open: wanted, onOpenChange, onSelectChild, markAllRead, dropId, dropTarget }: {
   icon: IconSvgElement
   label: string
   title?: string
@@ -1576,12 +2064,34 @@ function TopRow({ icon, label, title, badge, active, onSelect, accounts, open: w
   onOpenChange: (open: boolean) => void
   onSelectChild: (mailbox: Mailbox) => void
   markAllRead?: MarkAllReadMenuAction
+  dropId?: string
+  dropTarget?: SidebarDropTarget
 }) {
   useTranslation()
+  const fallbackId = useId()
+  const { activeMailDrag, canDropOnTarget } = useMailDnd()
+  const { ref: dropRef, isDropTarget } = useDroppable<SidebarDropData>({
+    id: dropId ?? `top-row-noop:${fallbackId}`,
+    accept: MAIL_DRAG_TYPE,
+    data: dropTarget ? { kind: 'sidebar-drop', target: dropTarget } : undefined,
+    disabled: !activeMailDrag || !dropTarget,
+  })
+  const dropOutcome = isDropTarget && activeMailDrag && dropTarget ? canDropOnTarget(dropTarget) : undefined
   const expandable = accounts.length > 1
   const open = expandable && wanted
   const rowButton = (
-    <SidebarMenuButton isActive={active} title={title} onClick={onSelect} className={cn(expandable ? (badge != null ? 'pr-14' : 'pr-8') : badge != null && 'pr-8')}>
+    <SidebarMenuButton
+      ref={dropTarget ? dropRef : undefined}
+      isActive={active}
+      title={title}
+      onClick={onSelect}
+      data-drop-valid={dropOutcome ? 'true' : undefined}
+      data-drop-invalid={dropOutcome === null ? 'true' : undefined}
+      className={cn(
+        expandable ? (badge != null ? 'pr-14' : 'pr-8') : badge != null && 'pr-8',
+        sidebarDropClasses(dropOutcome),
+      )}
+    >
       <HugeiconsIcon icon={icon} />
       <span>{label}</span>
     </SidebarMenuButton>
@@ -1625,25 +2135,9 @@ function TopRow({ icon, label, title, badge, active, onSelect, accounts, open: w
       {expandable && (
         <CollapsibleContent>
           <SidebarMenuSub>
-            {accounts.map((child) => {
-              const childButton = (
-                <SidebarMenuButton isActive={child.active} title={child.title ?? child.account.emailAddress} onClick={() => onSelectChild(child.mailbox)} className={cn(child.badge != null && 'pr-8')}>
-                  <AccountAvatar displayName={child.account.displayName} color={child.account.color} providerId={child.account.providerId} useProviderIcon={child.account.useProviderIcon} showColorRing={false} className="size-4 text-[9px]" />
-                  <span>{child.account.displayName}</span>
-                </SidebarMenuButton>
-              )
-              return (
-                <SidebarMenuItem key={child.account.id} className="pl-1.5">
-                  <AccountBar color={child.account.color} className="pointer-events-none absolute top-1/2 left-0 h-3 w-[2px] -translate-y-1/2" />
-                  {child.markAllRead || child.folderActions ? (
-                    <FolderContextMenu label={child.account.displayName} onOpen={() => onSelectChild(child.mailbox)} markAllRead={child.markAllRead} folderActions={child.folderActions}>
-                      {childButton}
-                    </FolderContextMenu>
-                  ) : childButton}
-                  {child.badge != null && <SidebarMenuBadge>{child.badge}</SidebarMenuBadge>}
-                </SidebarMenuItem>
-              )
-            })}
+            {accounts.map((child) => (
+              <TopAccountChildItem key={child.account.id} child={child} onSelectChild={onSelectChild} />
+            ))}
           </SidebarMenuSub>
         </CollapsibleContent>
       )}
@@ -1770,6 +2264,8 @@ function PinnedFolderItem({
   onSelect,
   onFolderAction,
   onFolderPreference,
+  offlineStatuses,
+  onFolderOffline,
   onMarkScopeRead,
 }: {
   folder: Folder
@@ -1783,11 +2279,14 @@ function PinnedFolderItem({
   onSelect: (folder: Folder) => void
   onFolderAction?: (folder: Folder, action: FolderManageAction) => void
   onFolderPreference?: (folder: Folder, action: FolderPreferenceAction) => void
+  offlineStatuses?: Record<string, FolderOfflineStatus>
+  onFolderOffline?: (folder: Folder, action: FolderOfflineAction) => void
   onMarkScopeRead?: (request: MarkScopeReadRequest) => void
 }) {
   useTranslation()
   const { activeMailDrag, canDropOnFolder } = useMailDnd()
-  const { ref: sortableRef, isDragging } = useSortable<PinnedDragData>({
+  const draggedAt = useRef(0)
+  const { ref: sortableRef, handleRef, isDragging } = useSortable<PinnedDragData>({
     id: `pin:${folder.id}`,
     index,
     group: 'pinned-folders',
@@ -1798,12 +2297,21 @@ function PinnedFolderItem({
     transition: reducedMotion ? null : undefined,
     plugins: controlledSorting,
   })
-  const { ref: dropRef, isDropTarget } = useDroppable<FolderDropData>({
+  useLayoutEffect(() => {
+    if (!isDragging) return
+    draggedAt.current = Date.now()
+    return () => { draggedAt.current = Date.now() }
+  }, [isDragging])
+  const { ref: dropRef, isDropTarget } = useDroppable<SidebarDropData>({
     id: `drop-folder:pin:${folder.id}`,
     accept: MAIL_DRAG_TYPE,
-    data: { kind: 'folder-drop', folder, fromPinned: true },
+    data: { kind: 'sidebar-drop', target: { kind: 'folder', folder, fromPinned: true } },
     disabled: !activeMailDrag,
   })
+  const buttonRef = useCallback((node: HTMLElement | null) => {
+    dropRef(node)
+    handleRef(node)
+  }, [dropRef, handleRef])
   const dropOutcome = isDropTarget && activeMailDrag ? canDropOnFolder(folder) : undefined
   const isJunk = folder.role === 'junk'
   const unread = countedUnread(folder)
@@ -1811,9 +2319,14 @@ function PinnedFolderItem({
   const junkDot = isJunk && folder.selectable && folder.countsKnown && folder.unreadCount > 0
   const displayName = pinnedFolderLabel(folder)
   const isRemote = account && account.authentication.kind !== 'local'
-  const tooltip = isRemote
-    ? `${account.displayName} · ${fullPath}${folder.syncPaused ? ` · ${t('mail:folderSyncPausedBadge')}` : ''}`
-    : `${t('mail:localFolders')} · ${fullPath}`
+  const rawOfflineStatus = offlineStatuses?.[folder.id]
+  const offlineStatus = rawOfflineStatus?.windowOnly ? undefined : rawOfflineStatus
+  const offlineTooltipText = offlineStatus ? offlineTooltip(offlineStatus) : ''
+  const tooltip = [
+    isRemote ? `${account.displayName} · ${fullPath}` : `${t('mail:localFolders')} · ${fullPath}`,
+    folder.syncPaused ? t('mail:folderSyncPausedBadge') : undefined,
+    offlineTooltipText || undefined,
+  ].filter(Boolean).join(' · ')
   const markReadStats = fullNode ? folderMarkReadStats(fullNode) : null
   const markAllRead: MarkAllReadMenuAction | undefined = onMarkScopeRead && markReadStats ? {
     enabled: !markReadStats.countsKnown || markReadStats.unreadCount > 0,
@@ -1831,10 +2344,21 @@ function PinnedFolderItem({
     && (folder.role === 'trash' || folder.role === 'junk')
     && (folder.origin === 'local' || canManageRemoteFolders(account)),
   )
-  const folderActions = (onFolderPreference || canEmpty) ? (
+  const canOffline = Boolean(
+    onFolderOffline
+    && folder.origin === 'remote'
+    && folder.selectable
+    && !folder.onDemandSync
+    && canManageRemoteFolders(account),
+  )
+  const folderActions = (onFolderPreference || canEmpty || canOffline) ? (
     <>
+      {canOffline && onFolderOffline && (
+        <FolderOfflineMenu folder={folder} status={offlineStatus} onAction={onFolderOffline} />
+      )}
       {onFolderPreference && (
         <>
+          {canOffline && <ContextMenuSeparator />}
           <ContextMenuItem onClick={() => onFolderPreference(folder, 'unpin')}>
             <HugeiconsIcon icon={PinOffIcon} />
             {t('mail:folderMenu.unpin')}
@@ -1847,7 +2371,7 @@ function PinnedFolderItem({
       )}
       {canEmpty && onFolderAction && (
         <>
-          {onFolderPreference && <ContextMenuSeparator />}
+          {(onFolderPreference || canOffline) && <ContextMenuSeparator />}
           <ContextMenuItem
             variant="destructive"
             disabled={folder.countsKnown && folder.totalCount === 0}
@@ -1862,21 +2386,24 @@ function PinnedFolderItem({
   ) : undefined
   const button = (
     <SidebarMenuButton
-      ref={dropRef}
+      ref={buttonRef}
       isActive={folder.id === selectedId}
       title={tooltip}
-      onClick={() => onSelect(folder)}
+      onClick={() => {
+        if (isDragging || Date.now() - draggedAt.current < 250) return
+        onSelect(folder)
+      }}
       data-drop-valid={dropOutcome ? 'true' : undefined}
       data-drop-invalid={dropOutcome === null ? 'true' : undefined}
       className={cn(
         isRemote && 'pl-2.5',
         ((!countsKnown || unread > 0) && countsUnread(folder) || junkDot) && 'pr-8',
-        dropOutcome && 'bg-sidebar-accent text-sidebar-accent-foreground ring-2 ring-primary/60',
-        dropOutcome === null && 'cursor-not-allowed opacity-45',
+        sidebarDropClasses(dropOutcome),
       )}
     >
       <HugeiconsIcon icon={ROLE_ICONS[folder.role]} />
       <span className="min-w-0 flex-1 truncate">{displayName}</span>
+      <FolderOfflineRowIndicator status={offlineStatus} />
       {folder.syncPaused && (
         <HugeiconsIcon
           icon={PauseCircleIcon}
@@ -1925,11 +2452,14 @@ function HiddenFoldersDisclosure({
   foldersById,
   selectedId,
   collapsed,
+  dragExpandedFolders,
   onToggle,
   onSelect,
   onFolderAction,
   onFolderPreference,
   onAssignFolderRole,
+  offlineStatuses,
+  onFolderOffline,
   onMarkScopeRead,
 }: {
   account: Account
@@ -1939,11 +2469,14 @@ function HiddenFoldersDisclosure({
   foldersById: ReadonlyMap<string, Folder>
   selectedId: string | null
   collapsed: Set<string>
+  dragExpandedFolders?: ReadonlySet<string>
   onToggle: (id: string, open: boolean) => void
   onSelect: (folder: Folder) => void
   onFolderAction?: (folder: Folder, action: FolderManageAction) => void
   onFolderPreference?: (folder: Folder, action: FolderPreferenceAction) => void
   onAssignFolderRole?: (folder: Folder, role: SpecialRoleOption | null) => void
+  offlineStatuses?: Record<string, FolderOfflineStatus>
+  onFolderOffline?: (folder: Folder, action: FolderOfflineAction) => void
   onMarkScopeRead?: (request: MarkScopeReadRequest) => void
 }) {
   useTranslation()
@@ -1976,6 +2509,7 @@ function HiddenFoldersDisclosure({
               account={account}
               selectedId={selectedId}
               collapsed={collapsed}
+              dragExpandedFolders={dragExpandedFolders}
               mutedHidden
               ancestorHidden={false}
               onToggle={onToggle}
@@ -1983,6 +2517,8 @@ function HiddenFoldersDisclosure({
               onFolderAction={onFolderAction}
               onFolderPreference={onFolderPreference}
               onAssignFolderRole={onAssignFolderRole}
+              offlineStatuses={offlineStatuses}
+              onFolderOffline={onFolderOffline}
               onMarkScopeRead={onMarkScopeRead}
             />
           ))}
@@ -2004,6 +2540,7 @@ type FolderItemProps = {
   account?: Account
   selectedId: string | null
   collapsed: Set<string>
+  dragExpandedFolders?: ReadonlySet<string>
   mutedHidden?: boolean
   ancestorHidden?: boolean
   onToggle: (id: string, open: boolean) => void
@@ -2012,6 +2549,9 @@ type FolderItemProps = {
   onFolderAction?: (folder: Folder, action: FolderManageAction) => void
   /** Local sidebar preference actions (pin/unpin, alias, hide/unhide, pause/resume sync). */
   onFolderPreference?: (folder: Folder, action: FolderPreferenceAction) => void
+  /** Offline download status keyed by folder id, plus its context-menu actions. */
+  offlineStatuses?: Record<string, FolderOfflineStatus>
+  onFolderOffline?: (folder: Folder, action: FolderOfflineAction) => void
   /** Quick special-role mapping override for remote selectable folders. */
   onAssignFolderRole?: (folder: Folder, role: SpecialRoleOption | null) => void
   onMarkScopeRead?: (request: MarkScopeReadRequest) => void
@@ -2029,12 +2569,15 @@ function FolderItem({
   account,
   selectedId,
   collapsed,
+  dragExpandedFolders,
   mutedHidden = false,
   ancestorHidden = false,
   onToggle,
   onSelect,
   onFolderAction,
   onFolderPreference,
+  offlineStatuses,
+  onFolderOffline,
   onAssignFolderRole,
   onMarkScopeRead,
 }: FolderItemProps) {
@@ -2043,10 +2586,11 @@ function FolderItem({
   const childGroupKey = `${folder.accountId}:${folder.id}`
   const children = orderSiblings && !mutedHidden ? orderSiblings(childGroupKey, node.children) : node.children
   const hasChildren = children.length > 0
-  const open = hasChildren && !collapsed.has(folder.id)
+  const open = hasChildren && (!collapsed.has(folder.id) || Boolean(dragExpandedFolders?.has(`folder:${folder.id}`)))
   const { activeMailDrag, canDropOnFolder } = useMailDnd()
+  const draggedAt = useRef(0)
   const sortType = siblingDragType(siblingGroupKey)
-  const { ref: sortableRef, isDragging } = useSortable<SiblingDragData>({
+  const { ref: sortableRef, handleRef, isDragging } = useSortable<SiblingDragData>({
     id: `sibling:${folder.id}`,
     index,
     group: siblingGroupKey || `static:${folder.id}`,
@@ -2063,12 +2607,21 @@ function FolderItem({
     transition: reducedMotion ? null : undefined,
     plugins: controlledSorting,
   })
-  const { ref: dropRef, isDropTarget } = useDroppable<FolderDropData>({
+  useLayoutEffect(() => {
+    if (!isDragging) return
+    draggedAt.current = Date.now()
+    return () => { draggedAt.current = Date.now() }
+  }, [isDragging])
+  const { ref: dropRef, isDropTarget } = useDroppable<SidebarDropData>({
     id: `drop-folder:${mutedHidden ? 'hidden' : 'tree'}:${folder.id}`,
     accept: MAIL_DRAG_TYPE,
-    data: { kind: 'folder-drop', folder },
+    data: { kind: 'sidebar-drop', target: { kind: 'folder', folder } },
     disabled: !activeMailDrag,
   })
+  const buttonRef = useCallback((node: HTMLElement | null) => {
+    dropRef(node)
+    handleRef(node)
+  }, [dropRef, handleRef])
   const dropOutcome = isDropTarget && activeMailDrag ? canDropOnFolder(folder) : undefined
   // A collapsed parent carries its children's unread mail so nothing is hidden,
   // except junk, trash, drafts, and sent, which never add to a number.
@@ -2080,14 +2633,19 @@ function FolderItem({
   // has unread mail, so the signal is not hidden by folding the tree.
   const junkDot = own ? isJunk && folder.selectable && folder.countsKnown && folder.unreadCount > 0 : node.junkUnread
   const fullPath = folderPathLabel(folder, foldersById)
+  const rawOfflineStatus = offlineStatuses?.[folder.id]
+  const offlineStatus = rawOfflineStatus?.windowOnly ? undefined : rawOfflineStatus
+  const offlineTooltipText = offlineStatus ? offlineTooltip(offlineStatus) : ''
   const tooltip = [
     mutedHidden && folder.parentId ? fullPath : undefined,
     folder.syncPaused ? t('mail:folderSyncPausedBadge') : undefined,
+    offlineTooltipText || undefined,
   ].filter(Boolean).join(' · ') || undefined
   const label = (
     <>
       <HugeiconsIcon icon={ROLE_ICONS[folder.role]} />
       <span className="min-w-0 flex-1 truncate">{folderLabel(folder)}</span>
+      <FolderOfflineRowIndicator status={offlineStatus} />
       {folder.syncPaused && (
         <HugeiconsIcon
           icon={PauseCircleIcon}
@@ -2097,16 +2655,16 @@ function FolderItem({
       )}
     </>
   )
-  const dropClasses = cn(
-    dropOutcome && 'bg-sidebar-accent text-sidebar-accent-foreground ring-2 ring-primary/60',
-    dropOutcome === null && 'cursor-not-allowed opacity-45',
-  )
+  const dropClasses = sidebarDropClasses(dropOutcome)
   const button = (
     <SidebarMenuButton
-      ref={dropRef}
+      ref={buttonRef}
       isActive={folder.id === selectedId}
       title={tooltip}
-      onClick={() => onSelect(folder)}
+      onClick={() => {
+        if (isDragging || Date.now() - draggedAt.current < 250) return
+        onSelect(folder)
+      }}
       data-drop-valid={dropOutcome ? 'true' : undefined}
       data-drop-invalid={dropOutcome === null ? 'true' : undefined}
       className={cn(
@@ -2145,33 +2703,49 @@ function FolderItem({
     && !folder.onDemandSync
     && canManageRemoteFolders(account),
   )
-  const preferenceItems = (canPin || canTogglePauseSync || canToggleHide) && onFolderPreference ? (
+  const canOffline = Boolean(
+    onFolderOffline
+    && folder.origin === 'remote'
+    && folder.selectable
+    && !folder.onDemandSync
+    && canManageRemoteFolders(account),
+  )
+  const hasPreferenceItems = canPin || canTogglePauseSync || canToggleHide
+  const preferenceItems = (hasPreferenceItems || canOffline) ? (
     <>
-      {canPin && (
+      {canOffline && onFolderOffline && (
+        <FolderOfflineMenu folder={folder} status={offlineStatus} onAction={onFolderOffline} />
+      )}
+      {hasPreferenceItems && (
         <>
-          <ContextMenuItem onClick={() => onFolderPreference(folder, isPinned ? 'unpin' : 'pin')}>
-            <HugeiconsIcon icon={isPinned ? PinOffIcon : PinIcon} />
-            {isPinned ? t('mail:folderMenu.unpin') : t('mail:folderMenu.pin')}
-          </ContextMenuItem>
-          {isPinned && (
-            <ContextMenuItem onClick={() => onFolderPreference(folder, 'pinnedAlias')}>
-              <HugeiconsIcon icon={PencilEdit02Icon} />
-              {t('mail:folderMenu.setPinnedAlias')}
+          {canOffline && <ContextMenuSeparator />}
+          {canPin && onFolderPreference && (
+            <>
+              <ContextMenuItem onClick={() => onFolderPreference(folder, isPinned ? 'unpin' : 'pin')}>
+                <HugeiconsIcon icon={isPinned ? PinOffIcon : PinIcon} />
+                {isPinned ? t('mail:folderMenu.unpin') : t('mail:folderMenu.pin')}
+              </ContextMenuItem>
+              {isPinned && (
+                <ContextMenuItem onClick={() => onFolderPreference(folder, 'pinnedAlias')}>
+                  <HugeiconsIcon icon={PencilEdit02Icon} />
+                  {t('mail:folderMenu.setPinnedAlias')}
+                </ContextMenuItem>
+              )}
+            </>
+          )}
+          {canTogglePauseSync && onFolderPreference && (
+            <ContextMenuItem onClick={() => onFolderPreference(folder, folder.syncPaused ? 'resumeSync' : 'pauseSync')}>
+              <HugeiconsIcon icon={folder.syncPaused ? PlayCircleIcon : PauseCircleIcon} />
+              {folder.syncPaused ? t('mail:folderMenu.resumeSync') : t('mail:folderMenu.pauseSync')}
+            </ContextMenuItem>
+          )}
+          {canToggleHide && onFolderPreference && (
+            <ContextMenuItem onClick={() => onFolderPreference(folder, folder.hidden ? 'unhide' : 'hide')}>
+              <HugeiconsIcon icon={folder.hidden ? ViewIcon : ViewOffSlashIcon} />
+              {folder.hidden ? t('mail:folderMenu.unhide') : t('mail:folderMenu.hide')}
             </ContextMenuItem>
           )}
         </>
-      )}
-      {canTogglePauseSync && (
-        <ContextMenuItem onClick={() => onFolderPreference(folder, folder.syncPaused ? 'resumeSync' : 'pauseSync')}>
-          <HugeiconsIcon icon={folder.syncPaused ? PlayCircleIcon : PauseCircleIcon} />
-          {folder.syncPaused ? t('mail:folderMenu.resumeSync') : t('mail:folderMenu.pauseSync')}
-        </ContextMenuItem>
-      )}
-      {canToggleHide && (
-        <ContextMenuItem onClick={() => onFolderPreference(folder, folder.hidden ? 'unhide' : 'hide')}>
-          <HugeiconsIcon icon={folder.hidden ? ViewIcon : ViewOffSlashIcon} />
-          {folder.hidden ? t('mail:folderMenu.unhide') : t('mail:folderMenu.hide')}
-        </ContextMenuItem>
       )}
     </>
   ) : undefined
@@ -2238,6 +2812,7 @@ function FolderItem({
     const canSub = canManage && !folder.noInferiors
     const canEdit = canManage && folder.role === 'other' && !folder.systemProtected
     const canEmpty = canManage && folder.selectable && (folder.role === 'trash' || folder.role === 'junk')
+    const canExportOrBackup = folder.selectable && !folder.onDemandSync
     const canAssignRole = Boolean(
       onAssignFolderRole
       && canManage
@@ -2248,7 +2823,7 @@ function FolderItem({
       && !folder.virtualSummary
       && (!folder.systemProtected || folder.roleOverridden),
     )
-    if (!canSub && !canEdit && !canEmpty && !canAssignRole) return undefined
+    if (!canSub && !canEdit && !canEmpty && !canAssignRole && !canExportOrBackup) return undefined
     return (
       <>
         {canSub && (
@@ -2257,9 +2832,22 @@ function FolderItem({
             {t('mail:folderMenu.newSubfolder')}
           </ContextMenuItem>
         )}
-        {canEdit && (
+        {canExportOrBackup && (
           <>
             {canSub && <ContextMenuSeparator />}
+            <ContextMenuItem onClick={() => onFolderAction(folder, 'export')}>
+              <HugeiconsIcon icon={FolderExportIcon} />
+              {t('mail:exportFolder')}
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => onFolderAction(folder, 'backupToLocal')}>
+              <HugeiconsIcon icon={Folder01Icon} />
+              {t('mail:folderMenuBackupToLocal')}
+            </ContextMenuItem>
+          </>
+        )}
+        {canEdit && (
+          <>
+            {(canSub || canExportOrBackup) && <ContextMenuSeparator />}
             <ContextMenuItem onClick={() => onFolderAction(folder, 'rename')}>
               <HugeiconsIcon icon={PencilEdit02Icon} />
               {t('mail:folderMenu.rename')}
@@ -2272,7 +2860,7 @@ function FolderItem({
         )}
         {canAssignRole && (
           <>
-            {(canSub || canEdit) && <ContextMenuSeparator />}
+            {(canSub || canExportOrBackup || canEdit) && <ContextMenuSeparator />}
             <ContextMenuSub>
               <ContextMenuSubTrigger>
                 <HugeiconsIcon icon={Folder01Icon} />
@@ -2307,7 +2895,7 @@ function FolderItem({
         )}
         {canEmpty && (
           <>
-            {(canSub || canEdit || canAssignRole) && <ContextMenuSeparator />}
+            {(canSub || canExportOrBackup || canEdit || canAssignRole) && <ContextMenuSeparator />}
             <ContextMenuItem
               variant="destructive"
               disabled={folder.countsKnown && folder.totalCount === 0}
@@ -2357,8 +2945,14 @@ function FolderItem({
           <CollapsibleTrigger
             render={(
               <SidebarMenuButton
-                ref={dropRef}
+                ref={buttonRef}
                 title={tooltip}
+                onClickCapture={(event) => {
+                  if (isDragging || Date.now() - draggedAt.current < 250) {
+                    event.preventDefault()
+                    event.stopPropagation()
+                  }
+                }}
                 className={cn('text-sidebar-foreground/70', mutedHidden && 'opacity-65 hover:opacity-100', dropClasses)}
               />
             )}
@@ -2395,12 +2989,15 @@ function FolderItem({
                   account={account}
                   selectedId={selectedId}
                   collapsed={collapsed}
+                  dragExpandedFolders={dragExpandedFolders}
                   mutedHidden={mutedHidden}
                   ancestorHidden={ancestorHidden || Boolean(folder.hidden)}
                   onToggle={onToggle}
                   onSelect={onSelect}
                   onFolderAction={onFolderAction}
                   onFolderPreference={onFolderPreference}
+                  offlineStatuses={offlineStatuses}
+                  onFolderOffline={onFolderOffline}
                   onAssignFolderRole={onAssignFolderRole}
                   onMarkScopeRead={onMarkScopeRead}
                 />

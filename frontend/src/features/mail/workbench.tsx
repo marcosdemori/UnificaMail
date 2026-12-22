@@ -5,11 +5,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { FailureBoundary } from '@/components/failure-boundary'
 import { reportFailureTo } from '@/lib/report-failure'
 import { useTranslation } from 'react-i18next'
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { DragDropProvider, DragOverlay } from '@dnd-kit/react'
-import { Accessibility, PointerSensor } from '@dnd-kit/dom'
+import { Accessibility } from '@dnd-kit/dom'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Mail01Icon } from '@hugeicons/core-free-icons'
+import { File01Icon, Mail01Icon, MailUpload01Icon } from '@hugeicons/core-free-icons'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Account, AccountSyncState, EmailListQuery, EmailSummary, Folder, FolderRole, MailAddress, MailCategory, MailProfile, OutboxItem } from '@/generated/accounts'
 import { cn } from '@/lib/utils'
@@ -18,7 +18,7 @@ import { usePanelRef } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { cachedAppearance } from '@/lib/appearance'
 import { clientFailureCode, type UnificaMailClient } from '@/lib/unificamail-client'
-import { composeKeys, identityKeys, mailKeys, tagKeys } from '@/lib/query-client'
+import { composeKeys, contactKeys, identityKeys, mailKeys, tagKeys } from '@/lib/query-client'
 import { usePrefersReducedMotion } from '@/hooks/use-reduced-motion'
 import type { SwipeReaderAction } from './inbox-swipe'
 import { EmailList, type ListFilter, type RevealRequest } from './email-list'
@@ -48,7 +48,8 @@ import { sortAccountsForDisplay } from '@/features/accounts/account-order'
 import { canSend } from '@/features/accounts/account-status'
 import { useDebouncedLayoutSave, useSettings, useUpdateAppearance, useUpdateMailSettings, useUpdateProfiles } from '@/features/settings/settings-queries'
 import { AvatarSourceProvider } from './sender-avatar'
-import { isMac, onDesktopShell } from '@/lib/host'
+import { ContactDirectoryProvider } from '@/features/contacts/contact-directory'
+import { isMac, onDesktopShell, supports } from '@/lib/host'
 import { useControlProfileShortcuts, useProfileMenuCommands } from '@/features/app-menu/profile-commands'
 import { ProfileSwitcher } from './profile-switcher'
 import { profileSender, narrowAccountIds } from './profile-scope'
@@ -59,10 +60,11 @@ import { RefreshAllButton } from './refresh-all-button'
 import { SyncTasksButton } from './sync-tasks-button'
 import { E2eeSyncTitleIcon } from '@/features/settings/e2ee-sync-title-icon'
 import { useBackfillTasks } from './use-backfill-tasks'
+import { useOfflineDownload } from './use-offline-download'
 import { UNCOUNTED_ROLES } from './folder-tree'
 import { folderLabel, mailboxAccountId, mailboxTitle, STARRED_EXCLUDED_ROLES, totalSnoozedCount, type Mailbox } from './mailbox'
 import { acceptsSyncState, folderSyncStatus } from './folder-sync-state'
-import { useEmailBody, type OpenedEmail } from './use-email-body'
+import { useEmailBody, usePrefetchEmail, type OpenedEmail } from './use-email-body'
 import { useMarkOpenedAsRead, useMessageFlags } from './use-message-flags'
 import { MarkScopeReadDialog } from './mark-scope-read-dialog'
 import { useMarkScopeRead } from './use-mark-scope-read'
@@ -75,6 +77,7 @@ import { SnoozePickerDialog } from './snooze-picker'
 import { TagPickerDialog } from './tag-picker'
 import type { TagTarget } from './tag-utils'
 import { useMailTags } from './use-mail-tags'
+import { useItemSelection } from './use-item-selection'
 import { useListSelection } from './use-list-selection'
 import { selectionAvailability, useSelectionActions } from './use-selection-actions'
 import { SelectionSummary } from './selection-summary'
@@ -91,19 +94,21 @@ import {
   type NavigationDirection,
   type NavigationSnapshot,
 } from './use-workbench-navigation'
-import { useDeleteEmail } from './use-delete-email'
-import { accountMoveAbility, canMove, canRestoreToInbox, inboxOf, useMoveEmail, type MoveAbility, type MoveItem } from './use-move-email'
+import { useDeleteEmail, type BatchResult, type BatchSettle } from './use-delete-email'
+import { accountMoveAbility, canItemRestoreToInbox, canMove, canRestoreToInbox, inboxOf, useMoveEmail, type MoveAbility, type MoveItem } from './use-move-email'
 import {
-  MAIL_DND_ACTIVATION,
   MAIL_DRAG_TYPE,
+  MAIL_POINTER_SENSOR,
   MailDndContext,
   resolveMailDrop,
+  resolveSidebarDrop,
   type ActiveMailDrag,
-  type FolderDropData,
   type MailDndContextValue,
   type MailDragData,
+  type MailDragItem,
   type PinnedDragData,
   type SiblingDragData,
+  type SidebarDropData,
 } from './folder-dnd'
 import { pinnedFolderLabel } from './folder-tree'
 import { ROLE_ICONS } from './sidebar-shared'
@@ -127,16 +132,28 @@ import { DraftDetail, DraftPlaceholder, OutboxDetail } from '@/features/outbox/c
 import { useComposeActions, useComposeEvents, useDrafts, useOutbox, type OpenIntent } from '@/features/outbox/use-compose'
 import { useInlineComposer } from '@/features/outbox/use-inline-composer'
 import { InlineComposerPane } from '@/features/outbox/inline-composer'
+import { FloatingComposer } from '@/features/outbox/floating-composer'
+import { subscribeWebComposerOpen } from '@/lib/http-client'
 import { clearRemovedAccount } from './account-removal'
 import { useDesktopActions } from '@/features/lifecycle/use-desktop-actions'
 import { invokeAppMenuCommand, menuModalSelector, useAppMenuCommands } from '@/features/app-menu/commands'
 import { NowPage } from '@/features/now/now-page'
+import { ContactsWorkspace, INITIAL_CONTACTS_SESSION, type ContactsSessionState } from '@/features/contacts/contacts-workspace'
+import type { ContextAnchor } from './context-inspector'
 import { OnboardingStage, type OnboardingAct, type OnboardingMode } from '@/features/onboarding/onboarding-stage'
-import { hasOnboardingPreviewParam, isOnboardingCompleted, markOnboardingCompleted } from '@/features/onboarding/onboarding-storage'
+import {
+  clearPendingWebPostSetupOnboarding,
+  hasOnboardingPreviewParam,
+  hasPendingWebPostSetupOnboarding,
+  isOnboardingCompleted,
+  markOnboardingCompleted,
+} from '@/features/onboarding/onboarding-storage'
+import { WebUserSessionContext } from '@/features/web-auth/web-instance-security-context'
+import { WebWorkbenchTitleBarBrand } from '@/features/web-auth/web-branding-chrome'
 import { AssistantChatProvider } from '@/features/ai/assistant-chat-provider'
 import { AssistantCapsule, AssistantIsland, type AssistantView } from '@/features/ai/assistant-island'
 import { useAssistantUsable } from '@/features/ai/use-assistant-usable'
-import { ASSISTANT_DEFAULT, clampAssistantWidth } from '@/features/shell/layout-defaults'
+import { ASSISTANT_DEFAULT, CONTACTS_LIST_DEFAULT, clampAssistantWidth, clampContactsListWidth } from '@/features/shell/layout-defaults'
 
 const EMPTY_SEARCH: MailSearchQuery = { text: '', date: null }
 const TREE_RELOAD_DELAY_MS = 250
@@ -163,6 +180,12 @@ type ContactView = { address: string; senderName: string | null; name: string | 
 export function Workbench({ client }: { client: UnificaMailClient }) {
   useTranslation()
   const queryClient = useQueryClient()
+  // Shares the cache with `ContactDirectoryProvider`; used here to widen the
+  // contact view to every address saved for the person (contacts.md §5).
+  const contactsQuery = useQuery({
+    queryKey: contactKeys.list(),
+    queryFn: () => client.listContacts(),
+  })
   const [settings, setSettings] = useState<SettingsTarget | null>(null)
   const listPanel = usePanelRef()
   const readerPanel = usePanelRef()
@@ -180,10 +203,15 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
   const [senderChoice, setSenderChoice] = useState<{ intent?: OpenIntent } | null>(null)
   const [addingAccount, setAddingAccount] = useState(false)
   const [aiSetupOpen, setAiSetupOpen] = useState(false)
+  const webSession = useContext(WebUserSessionContext)
+  const webUserId = webSession?.user.id ?? null
   const [hadAccounts, setHadAccounts] = useState(false)
   const [onboarding, setOnboarding] = useState<{ mode: OnboardingMode; initialAct: OnboardingAct } | null>(() => (
     hasOnboardingPreviewParam() ? { mode: 'replay', initialAct: 'welcome' } : null
   ))
+  useEffect(() => {
+    if (onboarding) clearPendingWebPostSetupOnboarding()
+  }, [onboarding])
   const [onboardingLeaving, setOnboardingLeaving] = useState(false)
   const [navEntrance, setNavEntrance] = useState(false)
   const onboardingExitTimer = useRef<number | null>(null)
@@ -221,6 +249,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
   const syncSnapshots = useRef<Record<string, AccountSyncState>>({})
   const removedAccounts = useRef(new Set<string>())
   const { tasks: backfillTasks, setTasks: setBackfillTasks } = useBackfillTasks(client)
+  const offlineStatuses = useOfflineDownload(client)
   const [loadingOlderFolderId, setLoadingOlderFolderId] = useState<string | null>(null)
   const [loadOlderError, setLoadOlderError] = useState<string | null>(null)
   // The message the reader shows. It is its own state, not "whichever listed message
@@ -232,7 +261,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
   // another card inside the open thread keeps the same `sessionId` so mounted
   // card iframes never remount.
   const threadSessionSeq = useRef(0)
-  const [threadSession, setThreadSession] = useState<{ sessionId: number; anchorId: string; entryId: string } | null>(null)
+  const [threadSession, setThreadSession] = useState<{ sessionId: number; anchorId: string; entryId: string; preferEntry?: boolean } | null>(null)
   const anchorId = threadSession?.anchorId ?? null
   const [threadMode, setThreadMode] = useState<ThreadMode>('thread')
   const savedThreadStates = useRef(new Map<number, SavedThreadUiState>())
@@ -321,8 +350,19 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
   } else if (mailbox.kind !== 'now' && nowHandoff) {
     setNowHandoff(false)
   }
-  const assistantShown = assistantOpen && assistant.usable && mailbox.kind !== 'now'
+  const assistantShown = assistantOpen && assistant.usable && mailbox.kind !== 'now' && mailbox.kind !== 'contacts'
   const assistantWidth = clampAssistantWidth(settingsQuery.data?.settings.layout.assistantWidth ?? ASSISTANT_DEFAULT)
+  const contactsListWidth = clampContactsListWidth(settingsQuery.data?.settings.layout.contactsListWidth ?? CONTACTS_LIST_DEFAULT)
+  const [contextInspectorChoice, setContextInspectorChoice] = useState<boolean | null>(null)
+  const contextInspectorOpen = contextInspectorChoice ?? (settingsQuery.data?.settings.layout.contextInspectorOpen ?? false)
+  const toggleContextInspector = useCallback(() => {
+    const next = !contextInspectorOpen
+    setContextInspectorChoice(next)
+    saveLayout({ contextInspectorOpen: next })
+  }, [contextInspectorOpen, saveLayout])
+  const [contactsSession, setContactsSession] = useState<ContactsSessionState>(INITIAL_CONTACTS_SESSION)
+  const [contactReturnTarget, setContactReturnTarget] = useState<{ label: string } | null>(null)
+  const [contextAnchorStack, setContextAnchorStack] = useState<ContextAnchor[]>([])
   const singleReading = settingsQuery.data?.settings.layout.readingMode === 'single'
   // With the island open, list and reader take turns as in single-pane mode, without touching the saved choice.
   const oneAtATime = singleReading || assistantShown
@@ -349,8 +389,9 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
     setHadAccounts(true)
   }
   if (!treeLoading && !tree.isError && accounts.length === 0 && !onboarding) {
-    const mode: OnboardingMode = hadAccounts || isOnboardingCompleted() ? 'readd' : 'firstRun'
-    setOnboarding({ mode, initialAct: mode === 'firstRun' ? 'welcome' : 'account' })
+    const mode: OnboardingMode = hadAccounts || isOnboardingCompleted(webUserId) ? 'readd' : 'firstRun'
+    const skipWelcome = mode === 'firstRun' && hasPendingWebPostSetupOnboarding()
+    setOnboarding({ mode, initialAct: mode === 'firstRun' && !skipWelcome ? 'welcome' : 'account' })
   }
   const accountOrder = settingsQuery.data?.settings.layout.accountOrder
   const displayAccounts = useMemo(() => sortAccountsForDisplay(accounts, accountOrder ?? []), [accounts, accountOrder])
@@ -385,6 +426,8 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
       if (!ok) return
       navigationHistory.reset()
       setContact(null)
+      setContactReturnTarget(null)
+      setContextAnchorStack([])
       setCategoryView(null)
       setSearch(EMPTY_SEARCH)
       setMailbox(INITIAL_MAILBOX)
@@ -415,6 +458,8 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
   // Picking a mailbox from anywhere (sidebar, rail, palette, notification) ends the contact view.
   const switchMailbox = useCallback((next: Mailbox) => {
     setContact(null)
+    setContactReturnTarget(null)
+    setContextAnchorStack([])
     setCategoryView(null)
     setSlide(null)
     liveScroll.current = 0
@@ -438,28 +483,42 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
   const inline = useInlineComposer(client, {
     onShow: () => {
       if (readerCollapsed && (!singleReading || (!nowPage && !singlePane))) setReaderChoice(false)
-      setMailbox((current) => current.kind === 'now' ? INITIAL_MAILBOX : current)
+      setMailbox((current) => current.kind === 'now' || current.kind === 'contacts' ? INITIAL_MAILBOX : current)
     },
     onContinue: (draftId) => void composeActions.current?.openDraft(draftId),
   })
   const leaveInline = inline.leave
-  // Navigating away from the inline composer saves it first (`leave`). The list and
-  // sidebar answer at once; the composer stays on screen until its draft is written,
-  // and stays put if that fails. The Now page has no reader, so it waits for the save.
+  useEffect(() => {
+    if (supports('windowChrome')) return
+    return subscribeWebComposerOpen(({ draftId, fresh, scheduledAt }) => {
+      if (inline.draftId() === draftId) {
+        if (inline.surface() === 'floating') inline.reveal()
+        else void inline.switchSurface('floating')
+        return
+      }
+      void inline.leave().then((ok) => {
+        if (ok) inline.show(draftId, fresh, 'floating', scheduledAt ?? null)
+      })
+    })
+  }, [inline])
+  // Navigating away from the reading-pane inline composer saves it first (`leave`).
+  // A floating composer stays open across emails, folders, Now and Contacts.
   const showMailbox = useCallback((next: Mailbox) => {
-    if (inline.draftId() === null) return switchMailbox(next)
-    if (next.kind === 'now') {
+    if (inline.surface() !== 'inline') return switchMailbox(next)
+    if (next.kind === 'now' || next.kind === 'contacts') {
       void leaveInline().then((ok) => { if (ok) switchMailbox(next) })
       return
     }
     void leaveInline()
     switchMailbox(next)
   }, [inline, leaveInline, switchMailbox])
-  const leaveInlineFor = useCallback(() => { if (inline.draftId() !== null) void leaveInline() }, [inline, leaveInline])
+  const leaveInlineFor = useCallback(() => { if (inline.surface() === 'inline') void leaveInline() }, [inline, leaveInline])
   const scopedOutboxCount = mailbox.kind === 'outbox' && mailbox.accountId ? (outboxCountsByAccount[mailbox.accountId] ?? 0) : outboxCount
   const outboxGone = mailbox.kind === 'outbox' && outbox.isSuccess && scopedOutboxCount === 0
+  const exitAnySelectionRef = useRef<() => void>(() => undefined)
   const selectOutboxItem = useCallback((outboxId: string, accountId: string) => {
     openOutsideProfile(accountId, () => {
+      exitAnySelectionRef.current()
       setOutboxChoice(outboxId)
       showMailbox({ kind: 'outbox' })
     })
@@ -626,7 +685,9 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
   const explicitLocalFolder = activeMailbox.kind === 'folder' && activeMailbox.folder.origin === 'local'
   const workspaceAccountIds = explicitLocalFolder ? null : profileAccountIds
   const openMode = settingsQuery.data?.settings.compose.openMode ?? 'window'
-  const inlineShown = inline.current !== null && !nowPage
+  const inlineSurface = inline.current?.surface === 'inline'
+  const floatingShown = inline.current?.surface === 'floating'
+  const inlineShown = inlineSurface && !nowPage && mailbox.kind !== 'contacts'
   const underlyingSourceIdentity = JSON.stringify([
     activeProfileId,
     serverArchive ? serverFolders.map(({ id }) => id).sort() : null,
@@ -680,7 +741,8 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
   const inboxView = baseInboxView && !contactView
   const activeCategoryView = baseInboxView ? categoryView : null
   const showingCategoryList = inboxView ? categoryView : null
-  const focusedInboxSetting = settingsQuery.data?.settings.mail.focusedInbox ?? true
+  const inboxViewSetting = settingsQuery.data?.settings.mail.inboxView ?? 'focused'
+  const focusedInboxSetting = inboxViewSetting === 'focused'
   const prevFocusedInboxRef = useRef(focusedInboxSetting)
   useEffect(() => {
     if (prevFocusedInboxRef.current && !focusedInboxSetting) {
@@ -712,21 +774,46 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
   const globalPriorityFilter = effectiveFilter === 'priority'
   const listPriorityFilter = globalSearchActive ? globalPriorityFilter : underlyingPriorityFilter
   const focusedInboxActive = inboxView && !showingCategoryList && focusedInboxSetting && !hasActiveSearch && !listPriorityFilter
-  const underlyingListQuery = useMemo(() => contactView ? emailQuery({
-    fromAddress: contactView.address,
-    ...(contactView.senderName ? { fromSenderName: contactView.senderName } : {}),
-    accountIds: narrowAccountIds(workspaceAccountIds, contactView.accountId),
-    archive: 'include',
-    snooze: 'include',
-    blocked: 'include',
-    excludeFolderRoles: CONTACT_EXCLUDED_ROLES,
-    unread: effectiveFilter === 'unread' ? true : null,
-    ...(underlyingPriorityFilter ? { priority: true } : {}),
-    text: queryText || null,
-    receivedAfter,
-    receivedBefore,
-    limit: PAGE_SIZE,
-  }) : blockedView ? emailQuery({
+  const contactViewAddresses = useMemo(() => {
+    if (!contactView || contactView.senderName) return null
+    const lower = contactView.address.trim().toLowerCase()
+    const saved = (contactsQuery.data ?? []).find((contact) => contact.emails.some((email) => email.address.trim().toLowerCase() === lower))
+    const addresses = saved ? saved.emails.map((email) => email.address) : [contactView.address]
+    const unique = [...new Set(addresses.map((item) => item.trim().toLowerCase()).filter(Boolean))]
+    return unique.slice(0, 32)
+  }, [contactView, contactsQuery.data])
+  const underlyingListQuery = useMemo(() => contactView ? (
+    contactView.senderName
+      ? emailQuery({
+          fromAddress: contactView.address,
+          fromSenderName: contactView.senderName,
+          accountIds: narrowAccountIds(workspaceAccountIds, contactView.accountId),
+          archive: 'include',
+          snooze: 'include',
+          blocked: 'include',
+          excludeFolderRoles: CONTACT_EXCLUDED_ROLES,
+          unread: effectiveFilter === 'unread' ? true : null,
+          ...(underlyingPriorityFilter ? { priority: true } : {}),
+          text: queryText || null,
+          receivedAfter,
+          receivedBefore,
+          limit: PAGE_SIZE,
+        })
+      : emailQuery({
+          correspondentAddresses: contactViewAddresses ?? [contactView.address],
+          accountIds: narrowAccountIds(workspaceAccountIds, contactView.accountId),
+          archive: 'include',
+          snooze: 'include',
+          blocked: 'include',
+          excludeFolderRoles: CONTACT_EXCLUDED_ROLES,
+          unread: effectiveFilter === 'unread' ? true : null,
+          ...(underlyingPriorityFilter ? { priority: true } : {}),
+          text: queryText || null,
+          receivedAfter,
+          receivedBefore,
+          limit: PAGE_SIZE,
+        })
+  ) : blockedView ? emailQuery({
     accountIds: narrowAccountIds(workspaceAccountIds, selectedAccountId),
     archive: 'include',
     snooze: 'include',
@@ -773,7 +860,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
     // Grouped senders collapse into one row, in inbox views (including category sub-views) only.
     groupSenders: inboxView && !hasActiveSearch,
     limit: PAGE_SIZE,
-  }), [contactView, blockedView, tagView, activeTagId, folderId, folderRole, archivedView, serverArchive, serverAccountIds, snoozedView, unreadView, starredView, inboxView, showingCategoryList, focusedInboxActive, selectedAccountId, effectiveFilter, underlyingPriorityFilter, queryText, hasActiveSearch, receivedAfter, receivedBefore, workspaceAccountIds])
+  }), [contactView, contactViewAddresses, blockedView, tagView, activeTagId, folderId, folderRole, archivedView, serverArchive, serverAccountIds, snoozedView, unreadView, starredView, inboxView, showingCategoryList, focusedInboxActive, selectedAccountId, effectiveFilter, underlyingPriorityFilter, queryText, hasActiveSearch, receivedAfter, receivedBefore, workspaceAccountIds])
   const globalListQuery = useMemo(() => emailQuery({
     accountIds: profileAccountIds,
     archive: 'include',
@@ -818,12 +905,16 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
     // switching never blanks the list. Rows from another mailbox source (a
     // changed server) are never carried over, nor are those of another sender
     // (going into or out of a contact view starts from an empty list).
-    placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[2] === sourceIdentity &&
-      (previousQuery.queryKey[3] as EmailListQuery).fromAddress === listQuery.fromAddress &&
-      (previousQuery.queryKey[3] as EmailListQuery).category === listQuery.category &&
-      (previousQuery.queryKey[3] as EmailListQuery).focusedInbox === listQuery.focusedInbox &&
-      (previousQuery.queryKey[3] as EmailListQuery).tagId === listQuery.tagId ? previous : undefined,
+    placeholderData: (previous, previousQuery) => {
+      const previousListQuery = previousQuery?.queryKey[3] as EmailListQuery | undefined
+      const sameCorrespondent = JSON.stringify(previousListQuery?.correspondentAddresses ?? []) === JSON.stringify(listQuery.correspondentAddresses ?? [])
+      return previousQuery?.queryKey[2] === sourceIdentity &&
+        sameCorrespondent &&
+        previousListQuery?.fromAddress === listQuery.fromAddress &&
+        previousListQuery?.category === listQuery.category &&
+        previousListQuery?.focusedInbox === listQuery.focusedInbox &&
+        previousListQuery?.tagId === listQuery.tagId ? previous : undefined
+    },
   })
 
   // Only data in this view's folders refreshes it; a refetch reloads every
@@ -847,7 +938,26 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
   // Picking messages: any change of mailbox, search or filter starts over.
   const selection = useListSelection(emails, JSON.stringify([activeMailbox.kind, listKey]))
   const selecting = mailView && selection.active
+  const listedDrafts = selectedAccountId ? visibleDrafts?.filter((draft) => draft.accountId === selectedAccountId) : visibleDrafts
+  const listedOutbox = selectedAccountId ? visibleOutbox?.filter((item) => item.accountId === selectedAccountId) : visibleOutbox
+  const draftSelectionScope = JSON.stringify([activeMailbox.kind === 'drafts' ? 'drafts' : 'other', activeProfileId, selectedAccountId])
+  const outboxSelectionScope = JSON.stringify([activeMailbox.kind === 'outbox' ? 'outbox' : 'other', activeProfileId, selectedAccountId])
+  const draftSelection = useItemSelection(listedDrafts ?? [], draftSelectionScope)
+  const outboxSelection = useItemSelection(listedOutbox ?? [], outboxSelectionScope)
+  const draftSelecting = activeMailbox.kind === 'drafts' && draftSelection.active
+  const outboxSelecting = activeMailbox.kind === 'outbox' && outboxSelection.active
+  const anySelecting = selecting || draftSelecting || outboxSelecting
   const exitSelection = selection.exit
+  const exitDraftSelection = draftSelection.exit
+  const exitOutboxSelection = outboxSelection.exit
+  const exitAnySelection = useCallback(() => {
+    exitSelection()
+    exitDraftSelection()
+    exitOutboxSelection()
+  }, [exitSelection, exitDraftSelection, exitOutboxSelection])
+  useEffect(() => {
+    exitAnySelectionRef.current = exitAnySelection
+  }, [exitAnySelection])
   const openedInProfile = !openedState || workspaceAccountIds === null || workspaceAccountIds.includes(openedState.accountId)
   const body = useEmailBody(client, openedInProfile ? openedState : null, accounts, currentSyncStates)
   // What must close the reader: the message is gone for good (deleted, or moved out
@@ -935,6 +1045,8 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
   useMailStateChanges(client)
   useEmailPreviews(client)
   const requestPreviews = useCallback((ids: string[]) => { void client.requestPreviews(ids).catch(() => undefined) }, [client])
+  const warmBody = useCallback((id: string) => { void client.warmBodySession(id).catch(() => undefined) }, [client])
+  const prefetchEmail = usePrefetchEmail(client, accounts, currentSyncStates)
   // The mail is "opened" once its detail is on screen; a mail the user only
   // moved past stays unread.
   useMarkOpenedAsRead(
@@ -1024,6 +1136,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
         }
         if (isOpened) {
           const nextSource = currentAccounts.find((account) => account.id === neighbor.accountId)?.mailboxSourceId ?? null
+          setContextAnchorStack([])
           setOpened({ id: neighbor.id, accountId: neighbor.accountId, source: nextSource })
         }
         return
@@ -1032,6 +1145,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
     if (follow) advanceAfter.current = null
     if (follow?.next && isOpened) openRef.current(follow.next)
     else {
+      if (isOpened) setContextAnchorStack([])
       setOpened((current) => current?.id === email.id ? null : current)
       setThreadSession((current) => current && openedRef.current?.id === email.id ? null : current)
     }
@@ -1081,6 +1195,9 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
     canDropOnFolder: (targetFolder) => (
       activeMailDrag ? resolveMailDrop(activeMailDrag.items, targetFolder, accountsById, folders) : null
     ),
+    canDropOnTarget: (target) => (
+      activeMailDrag ? resolveSidebarDrop(activeMailDrag.items, target, accountsById, folders) : null
+    ),
   }), [activeMailDrag, accountsById, folders])
   // Export needs the complete original; the marker already says when it is on disk.
   const exportLocal = useCallback(async (emailId: string) => {
@@ -1109,12 +1226,9 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
       const inbox = inboxOf(folders, email.accountId)
       if (inbox) void moveEmail.moveTo([email], inbox)
     },
-    // Back to the inbox from Trash: a server move for IMAP, and for POP3 the
-    // restore that lands the row in the account's server Inbox again. The
-    // local container has no inbox, so its Trash only offers "Move to…".
-    canMoveToInbox: (email) => !email.localOnly && moveAbilityOf(email.accountId) !== 'none'
-      && folders.find((folder) => folder.id === email.folderId)?.role === 'trash'
-      && Boolean(inboxOf(folders, email.accountId)),
+    // Back to the inbox from Trash (or Junk on server-backed accounts).
+    // The local container has no inbox, so its Trash only offers "Move to…".
+    canMoveToInbox: (email) => canItemRestoreToInbox(email, folders, moveAbilityOf),
     onSaveToLocal: (email) => saveLocal.choose([email.id]),
     canSaveToLocal,
     onExportLocal: (email) => void exportLocal(email.id),
@@ -1239,17 +1353,55 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
     return tagPickerIds.map((id) => ({ id, tagIds: byId.get(id) ?? [] }))
   }, [body.email, emails, rawThreadPage, selection.items, tagPickerIds])
 
+  const inJunkOrTrash = activeMailbox.kind === 'folder'
+    ? activeMailbox.folder.role === 'junk' || activeMailbox.folder.role === 'trash'
+    : activeMailbox.kind === 'unified' && (activeMailbox.role === 'junk' || activeMailbox.role === 'trash')
+  const pureBlockedView = blockedView && !contactView && !globalSearchActive
+  const activeTagForSelection = tagView && !contactView && !globalSearchActive && activeTagId
+    ? (mailTags.tagsById.get(activeTagId) ?? null)
+    : null
+  const senderAddressOfSelected = useCallback((item: import('@/generated/accounts').SelectedEmail) => {
+    if (item.localOnly) return ''
+    const direct = item.senderAddress?.trim()
+    if (direct) return direct
+    return emails.find((row) => row.id === item.id)?.from.address.trim() ?? ''
+  }, [emails])
+  const unblockMany = useCallback(async (
+    items: import('@/generated/accounts').SelectedEmail[],
+    settle: BatchSettle,
+  ) => {
+    const addressesByItem = items.map((item) => ({
+      id: item.id,
+      address: senderAddressOfSelected(item).toLowerCase(),
+    }))
+    const addresses = addressesByItem.map((entry) => entry.address).filter(Boolean)
+    if (addresses.length === 0) {
+      settle({ done: [], failed: items.map((item) => item.id) })
+      return
+    }
+    const { unblocked } = await senderRules.unblockSenders(addresses)
+    const done = addressesByItem.filter((entry) => entry.address && unblocked.has(entry.address)).map((entry) => entry.id)
+    const doneSet = new Set(done)
+    const failed = items.map((item) => item.id).filter((id) => !doneSet.has(id))
+    for (const id of done) hideOpened({ id })
+    settle({ done, failed })
+  }, [hideOpened, senderAddressOfSelected, senderRules])
+
   const selectionActions = useSelectionActions({
     client, selection, listQuery: selectQuery, folders, archivedView: archivedView && !serverArchive && !contactView && !globalSearchActive,
     snoozedView: snoozedView && !contactView && !globalSearchActive,
+    blockedView: pureBlockedView,
+    showRestoreToInbox: inJunkOrTrash && !contactView && !globalSearchActive,
+    activeTag: activeTagForSelection,
     deleteMany: deleteEmail.requestBatch,
     moveMany: moveEmail.choose,
     canMoveMany: canMoveItems,
     restoreMany: (items, settle) => {
-      const inbox = inboxOf(folders, items[0]?.accountId ?? '')
-      if (inbox) void moveEmail.moveTo(items, inbox, settle)
+      void moveEmail.restoreToInbox(items, moveAbilityOf, settle)
     },
     canRestoreMany: (items) => canRestoreToInbox(items, folders, moveAbilityOf),
+    unblockMany,
+    canUnblockMany: (items) => items.some((item) => Boolean(senderAddressOfSelected(item))),
     saveMany: (items) => {
       const ids = items.filter((item) => canSaveToLocal(item)).map((item) => item.id)
       if (ids.length > 0) saveLocal.choose(ids)
@@ -1283,12 +1435,13 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
         // or the message would open where nothing shows it.
         setMailbox((current) => isMailView(current) ? current : INITIAL_MAILBOX)
         if (readerCollapsed && !singleReading) setReaderChoice(false)
+        setContextAnchorStack([])
         setOpened({ id: emailId, accountId, source: account.mailboxSourceId })
         const nextSession = ++threadSessionSeq.current
         savedThreadStates.current.clear()
         lostInSession.current.clear()
-        setThreadSession({ sessionId: nextSession, anchorId: emailId, entryId: emailId })
-        exitSelection()
+        setThreadSession({ sessionId: nextSession, anchorId: emailId, entryId: emailId, preferEntry: true })
+        exitAnySelection()
       })
       // Prefetch an explicitly opened message during startup, then apply the saved
       // profile before painting it. Keep the request available for that second pass.
@@ -1302,7 +1455,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
       showMailbox({ kind: 'folder', folder: inbox })
     })
     return true
-  }, [exitSelection, leaveInlineFor, openOutsideProfile, readerCollapsed, selectOutboxItem, settingsQuery.isPending, showMailbox, singleReading])
+  }, [exitAnySelection, leaveInlineFor, openOutsideProfile, readerCollapsed, selectOutboxItem, settingsQuery.isPending, showMailbox, singleReading])
   useEffect(() => {
     let active = true
     const ready = () => { if (active) setNotificationListenerReady(true) }
@@ -1454,36 +1607,43 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
   const openContactView = useCallback((person: MailAddress) => {
     const address = person.address.trim()
     if (!address) return
+    const savedName = (contactsQuery.data ?? [])
+      .find((contact) => contact.emails.some((email) => email.address.trim().toLowerCase() === address.toLowerCase()))
+      ?.displayName ?? null
     const matched = contactRules.findMatchingRule(person)
     if (matched) {
       openScopedContactView({
         address: matched.address,
         senderName: matched.senderName ?? null,
-        name: effectiveRuleName(matched),
+        name: savedName ?? effectiveRuleName(matched),
       })
       return
     }
-    const trimmedName = person.name?.trim() || null
-    if (!trimmedName) {
+    const senderName = person.name?.trim() || null
+    const displayName = savedName ?? senderName
+    if (!displayName) {
       openScopedContactView({ address, senderName: null, name: null })
       return
     }
+    // Keep the shared-address check even for saved contacts: a shared relay
+    // address (e.g. notifications@…) must stay one-way scoped per sender name.
     const seq = ++contactOpenSeq.current
-    void client.inspectContactAggregation(address, trimmedName)
+    void client.inspectContactAggregation(address, senderName ?? displayName)
       .then((preview) => {
         if (seq !== contactOpenSeq.current) return
         openScopedContactView({
           address: preview.address,
-          senderName: preview.isSharedAddress ? trimmedName : null,
-          name: trimmedName,
+          senderName: preview.isSharedAddress ? senderName : null,
+          name: displayName,
         })
       })
       .catch(() => {
         if (seq !== contactOpenSeq.current) return
-        openScopedContactView({ address, senderName: null, name: trimmedName })
+        openScopedContactView({ address, senderName: null, name: displayName })
       })
-  }, [client, contactRules, openScopedContactView])
+  }, [client, contactRules, contactsQuery.data, openScopedContactView])
   const viewContact = useCallback((email: EmailSummary) => {
+    setContactReturnTarget(null)
     if (email.senderGroup) {
       const group = email.senderGroup
       openScopedContactView({
@@ -1495,12 +1655,29 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
     }
     openContactView(email.from)
   }, [openContactView, openScopedContactView])
+  const openContactInWorkspace = useCallback((contactId: string, edit = false) => {
+    setContactReturnTarget(null)
+    setContactsSession((prev) => ({
+      ...prev,
+      tab: 'all',
+      activeGroupId: null,
+      query: '',
+      selectedContactId: contactId,
+      selectedCollectedAddress: null,
+      editingContactId: edit ? contactId : null,
+    }))
+    setMailbox({ kind: 'contacts' })
+  }, [])
   const leaveContact = useCallback(() => {
     contactOpenSeq.current += 1
     setRestoreScroll(savedScroll.current)
     setContact(null)
     setSlide('back')
-  }, [])
+    if (contactReturnTarget) {
+      setContactReturnTarget(null)
+      setMailbox({ kind: 'contacts' })
+    }
+  }, [contactReturnTarget])
   const stepBack = useCallback(() => {
     if (contactView !== null) leaveContact()
     else if (activeCategoryView !== null) leaveCategoryView()
@@ -1540,28 +1717,30 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
   // The assistant: the capsule and Cmd/Ctrl+J open its island beside the mail; on the Now page they
   // go to the page's own input, where the same conversation lives.
   const nowPageShown = mailbox.kind === 'now'
+  const contactsViewShown = mailbox.kind === 'contacts'
   const openAssistant = useCallback(() => {
     if (nowPageShown) {
       setAskToken((token) => token + 1)
       return
     }
+    if (contactsViewShown) return
     setAssistantOpen(true)
     setAssistantFocus((token) => token + 1)
-  }, [nowPageShown])
+  }, [contactsViewShown, nowPageShown])
   const askAi = useCallback(() => {
-    if (nowPageShown || accounts.length === 0) {
+    if (nowPageShown || contactsViewShown || accounts.length === 0) {
       showMailbox({ kind: 'now' })
       setAskToken((token) => token + 1)
     } else {
       openAssistant()
     }
-  }, [accounts.length, nowPageShown, openAssistant, showMailbox])
+  }, [accounts.length, contactsViewShown, nowPageShown, openAssistant, showMailbox])
   const assistantUsable = assistant.usable
   const assistantEnabled = settingsQuery.data?.settings.assistant.enabled ?? true
   const onAssistantKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.code !== 'KeyJ' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey ||
       event.defaultPrevented || event.isComposing) return
-    if (onboarding || accounts.length === 0) return
+    if (onboarding || accounts.length === 0 || contactsViewShown) return
     event.preventDefault()
     if (!assistantUsable) {
       if (!aiSetupOpen && !settings && !accountsTarget && !addingAccount && !paletteOpen) setAiSetupOpen(true)
@@ -1602,6 +1781,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
     if (session) savedThreadStates.current.set(session.sessionId, state)
   }, [])
   const closeReader = useCallback(() => {
+    setContextAnchorStack([])
     setOpened(null)
     setThreadSession(null)
   }, [])
@@ -1613,9 +1793,6 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
     }
     void compose.compose({ accountId: accountId ?? selectedAccountId ?? undefined, prefill })
   }, [compose, selectedAccountId])
-  const inJunkOrTrash = activeMailbox.kind === 'folder'
-    ? activeMailbox.folder.role === 'junk' || activeMailbox.folder.role === 'trash'
-    : activeMailbox.kind === 'unified' && (activeMailbox.role === 'junk' || activeMailbox.role === 'trash')
   const openedSummary = body.email?.summary ?? (opened ? emails.find((item) => item.id === opened.id) : undefined)
   const openedSender = openedSummary && !openedSummary.localOnly ? openedSummary.from.address.trim().toLowerCase() : null
   const contactViewAddress = contactView?.address.trim().toLowerCase() ?? null
@@ -1663,9 +1840,11 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
       })
     },
     onViewContact: (person) => {
+      setContactReturnTarget(null)
       openContactView(person)
       if (oneAtATime) closeReader()
     },
+    onOpenContact: openContactInWorkspace,
     viewingContact: contactView ? { address: contactView.address, senderName: contactView.senderName } : null,
     onSearchAddress: (address) => {
       const trimmed = address.trim()
@@ -1712,6 +1891,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
     isShownInMainList,
     mailView,
     oneAtATime,
+    openContactInWorkspace,
     openContactView,
     opened?.accountId,
     isolatedMailbox,
@@ -1723,14 +1903,20 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
     unblockSender,
   ])
   // Every way of opening a message (list click, search result, notification) shows the reader.
-  const openEmail = (email: OpenedEmail, swipeAction?: SwipeReaderAction) => {
+  const openEmail = (email: OpenedEmail, swipeAction?: SwipeReaderAction, options?: { preferEntry?: boolean; keepContextAnchor?: boolean }) => {
     leaveInlineFor()
+    if (!options?.keepContextAnchor) setContextAnchorStack([])
     keepListed(email.id)
     setOpened({ id: email.id, accountId: email.accountId, source: source(email.accountId), swipeAction })
     const nextSession = ++threadSessionSeq.current
     savedThreadStates.current.clear()
     lostInSession.current.clear()
-    setThreadSession({ sessionId: nextSession, anchorId: email.id, entryId: email.id })
+    setThreadSession({
+      sessionId: nextSession,
+      anchorId: email.id,
+      entryId: email.id,
+      preferEntry: options?.preferEntry ?? hasActiveSearch,
+    })
     if (readerCollapsed && !singleReading) setReaderCollapsed(false)
     // Opening a message (from search or the palette) ends picking, so the reader can show it.
     exitSelection()
@@ -1753,14 +1939,15 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
     setSearch(EMPTY_SEARCH)
     setFilter('priority')
   }
-  // A person on the Now page: all of their mail across accounts, from the unified inbox.
+  // A person on the Now page: all of their mail across accounts, from the unified inbox,
+  // reusing contact aggregation rules so shared relay addresses stay scoped by sender name.
   const openContactFromNow = (person: { address: string; name: string | null }) => {
-    contactOpenSeq.current += 1
+    setContactReturnTarget(null)
     showMailbox({ kind: 'unified', role: 'inbox' })
     setSearch(EMPTY_SEARCH)
     setFilter('all')
     savedScroll.current = 0
-    setContact({ address: person.address.trim(), senderName: null, name: person.name?.trim() || null, accountId: null })
+    openContactView({ address: person.address.trim(), name: person.name?.trim() || null })
   }
   const openCategoryFromNow = (category: 'notifications' | 'newsletters') => {
     showMailbox({ kind: 'unified', role: 'inbox' })
@@ -1843,6 +2030,11 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
       setReaderCollapsed(false)
       return true
     }
+    if (id === 'contextInspector') {
+      if (!opened || readerHidden || selecting || inlineShown) return false
+      toggleContextInspector()
+      return true
+    }
     // The inline composer covers the message, so acting shortcuts have nothing on screen to act on.
     const summary = actionSummary
     if (!summary) return false
@@ -1897,7 +2089,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
         return true
     }
   }
-  useMailShortcuts(singleKeys, runShortcut)
+  useMailShortcuts(singleKeys && activeMailbox.kind !== 'contacts' && !draftSelecting && !outboxSelecting, runShortcut)
   const menuBlocked = Boolean(profileEditor || senderChoice || settings || accountsTarget || addingAccount || aiSetupOpen || onboarding || paletteOpen || helpOpen || snoozeDialog || tagPickerIds ||
     deleteEmail.confirmation.open || removeLocalChoice || moveEmail.picker.request)
   const canRestoreSnapshot = (entry: NavigationSnapshot): boolean => {
@@ -1956,6 +2148,10 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
       setSearch((current) => current.scope === 'all' ? { ...current, scope: 'current' } : current)
     }
     setCategoryView(target.categoryView)
+    if (mailboxChanged || !sameContact(from.contact, target.contact)) {
+      setContactReturnTarget(null)
+    }
+    setContextAnchorStack([])
     setContact(target.contact)
     if (
       !mailboxChanged
@@ -2012,7 +2208,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
         }
       }
     }
-    exitSelection()
+    exitAnySelection()
     return true
   }
   useWorkbenchNavigation({
@@ -2029,35 +2225,52 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
     getScrollTop: () => liveScroll.current,
     canRestore: canRestoreSnapshot,
     startupApplied,
-    blocked: menuBlocked || Boolean(onboarding) || inlineShown || selecting || Boolean(activeMailDrag),
+    blocked: menuBlocked || Boolean(onboarding) || inlineShown || anySelecting || Boolean(activeMailDrag),
     escapeBlocked: menuBlocked || Boolean(onboarding) || inlineShown || Boolean(activeMailDrag),
     readerActive,
     inSubView,
     escapeGoesBack,
-    selecting,
+    selecting: anySelecting,
     singleKeys,
     onApplySnapshot: applyNavigationSnapshot,
     onCloseReader: closeReader,
     onStepBack: stepBack,
-    onExitSelection: exitSelection,
+    onExitSelection: exitAnySelection,
     onRunShortcut: runShortcut,
   })
-  const responseEnabled = !menuBlocked && !selecting && Boolean(actionSummary)
+  const responseEnabled = !menuBlocked && !anySelecting && Boolean(actionSummary)
   const flagsEnabled = !menuBlocked && (selecting
     ? pickedMessagesVisible && !selectionState.none && selectionState.changeable > 0
-    : Boolean(actionSummary && !actionSummary.localOnly))
+    : !draftSelecting && !outboxSelecting && Boolean(actionSummary && !actionSummary.localOnly))
   const markRead = selecting ? selectionState.anyUnread : !actionSummary?.isRead
   const addStar = selecting ? selectionState.anyUnstarred : !actionSummary?.isStarred
-  const selectableListVisible = mailView && !listHidden && (selecting || emails.some((email) => !email.senderGroup && !email.categoryGroup))
+  const selectableListVisible = !listHidden && (
+    mailView
+      ? (selecting || emails.some((email) => !email.senderGroup && !email.categoryGroup))
+      : activeMailbox.kind === 'drafts'
+        ? Boolean(listedDrafts && listedDrafts.length > 0)
+        : activeMailbox.kind === 'outbox'
+          ? Boolean(listedOutbox && listedOutbox.length > 0)
+          : false
+  )
+  const runMenuSelectAll = () => {
+    if (activeMailbox.kind === 'drafts') {
+      draftSelection.selectAll()
+    } else if (activeMailbox.kind === 'outbox') {
+      outboxSelection.selectAll()
+    } else {
+      selectionActions.onSelectAll()
+    }
+  }
   useAppMenuCommands({
     accounts: { run: () => setAccountsTarget({}), enabled: !menuBlocked },
     compose: { run: () => composeNew(), enabled: !menuBlocked && accounts.length > 0 },
     search: { run: () => setPaletteOpen(true), enabled: !menuBlocked && accounts.length > 0 },
-    selectAll: { run: selectionActions.onSelectAll, enabled: !menuBlocked && selectableListVisible && !selectionActions.busy },
+    selectAll: { run: runMenuSelectAll, enabled: !menuBlocked && selectableListVisible && (!mailView || !selectionActions.busy) },
     toggleReader: {
       run: () => setReaderCollapsed(!readerCollapsed),
-      enabled: !menuBlocked && accounts.length > 0 && layoutReady && !nowPage && !singlePane,
-      checked: !nowPage && !readerHidden,
+      enabled: !menuBlocked && accounts.length > 0 && layoutReady && !nowPage && activeMailbox.kind !== 'contacts' && !singlePane,
+      checked: !nowPage && activeMailbox.kind !== 'contacts' && !readerHidden,
     },
     toggleAssistant: {
       run: () => {
@@ -2065,7 +2278,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
         if (assistantShown) { setAssistantOpen(false); setAssistantPrefill(null) }
         else openAssistant()
       },
-      enabled: !menuBlocked && (assistantUsable || assistantEnabled) && accounts.length > 0,
+      enabled: !menuBlocked && (assistantUsable || assistantEnabled) && accounts.length > 0 && activeMailbox.kind !== 'contacts',
       checked: assistantShown,
     },
     reply: { run: () => { runShortcut('reply') }, enabled: responseEnabled },
@@ -2089,7 +2302,8 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
 
   const refreshAccounts = () => queryClient.invalidateQueries({ queryKey: mailKeys.all })
   const finishOnboarding = useCallback(() => {
-    markOnboardingCompleted()
+    clearPendingWebPostSetupOnboarding()
+    markOnboardingCompleted(webUserId)
     navigationHistory.reset()
     if (onboarding?.mode === 'firstRun' && settingsQuery.data?.settings.general.startupView !== 'inbox') {
       setMailbox({ kind: 'now' })
@@ -2112,7 +2326,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
         setNavEntrance(false)
       }, 460)
     }, 420)
-  }, [navigationHistory, onboarding?.mode, reducedMotion, settingsQuery.data?.settings.general.startupView])
+  }, [navigationHistory, onboarding?.mode, reducedMotion, settingsQuery.data?.settings.general.startupView, webUserId])
 
   const resetProfileView = (next: Mailbox) => {
     navigationHistory.reset()
@@ -2121,7 +2335,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
     setFilter('all')
     setOpened(null)
     setThreadSession(null)
-    exitSelection()
+    exitAnySelection()
     markScopeRead.cancel()
     setSnoozeDialog(null)
     setTagPickerIds(null)
@@ -2132,7 +2346,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
   const selectProfile = (id: string | null) => {
     if (id === activeProfileId || savingProfiles) return
     const preserve = !hasActiveSearch && !contactView && !mailboxAccountId(mailbox)
-      && (mailbox.kind === 'now' || mailbox.kind === 'unified' || mailbox.kind === 'unread' || mailbox.kind === 'starred' || mailbox.kind === 'drafts')
+      && (mailbox.kind === 'now' || mailbox.kind === 'unified' || mailbox.kind === 'unread' || mailbox.kind === 'starred' || mailbox.kind === 'drafts' || mailbox.kind === 'contacts')
     resetProfileView(preserve ? mailbox : INITIAL_MAILBOX)
     void updateActiveProfile(id)
   }
@@ -2156,12 +2370,12 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
       onSelect={selectProfile} onNew={newProfile} onManage={manageProfiles} />
   ) : undefined
 
-  const openAssistantDraft = (id: string) => {
+  const openAssistantDraft = (id: string, intent?: OpenIntent) => {
     const accountId = drafts.data?.find((draft) => draft.id === id)?.accountId
-    if (accountId) openOutsideProfile(accountId, () => void compose.openDraft(id))
-    else if (activeProfileId === null) void compose.openDraft(id)
+    if (accountId) openOutsideProfile(accountId, () => void compose.openDraft(id, intent))
+    else if (activeProfileId === null) void compose.openDraft(id, intent)
     else void client.getDraft(id).then(
-      (draft) => openOutsideProfile(draft.accountId, () => void compose.openDraft(id)),
+      (draft) => openOutsideProfile(draft.accountId, () => void compose.openDraft(id, intent)),
       (cause: unknown) => toast.error(t('composer:toast.openFailed'), { description: errorText(cause) }),
     )
   }
@@ -2352,7 +2566,11 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
     </>
   )
   const activeOnboarding = onboarding ?? (!treeLoading && !tree.isError && accounts.length === 0
-    ? { mode: (hadAccounts || isOnboardingCompleted() ? 'readd' : 'firstRun') as OnboardingMode, initialAct: (hadAccounts || isOnboardingCompleted() ? 'account' : 'welcome') as OnboardingAct }
+    ? (() => {
+        const mode: OnboardingMode = hadAccounts || isOnboardingCompleted(webUserId) ? 'readd' : 'firstRun'
+        const skipWelcome = mode === 'firstRun' && hasPendingWebPostSetupOnboarding()
+        return { mode, initialAct: (mode === 'firstRun' && !skipWelcome ? 'welcome' : 'account') as OnboardingAct }
+      })()
     : null)
   if (activeOnboarding) {
     return (
@@ -2364,6 +2582,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
           accounts={displayAccounts}
           syncStates={currentSyncStates}
           leaving={onboardingLeaving}
+          webUserId={webUserId}
           onAccountCreated={() => { refreshAccounts() }}
           onOpenSettings={setSettings}
           onComplete={finishOnboarding}
@@ -2389,8 +2608,6 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
   const selectMailbox = showMailbox
   // A search or a found message belongs to a mail list: leave the local views for it.
   const leaveLocalView = () => { if (!mailView) setMailbox({ kind: 'unified', role: 'inbox' }) }
-  const listedDrafts = selectedAccountId ? visibleDrafts?.filter((draft) => draft.accountId === selectedAccountId) : visibleDrafts
-  const listedOutbox = selectedAccountId ? visibleOutbox?.filter((item) => item.accountId === selectedAccountId) : visibleOutbox
   const selectedDraft = listedDrafts?.some((draft) => draft.id === draftChoice) ? draftChoice : null
   const selectedOutbox = listedOutbox?.find((item) => item.id === outboxChoice) ?? null
   const selectedAccount = selectedAccountId ? (accounts.find((account) => account.id === selectedAccountId) ?? null) : null
@@ -2408,8 +2625,9 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
   // What the next message to the assistant is about: the draft being written, the emails picked in
   // the list, the draft previewed, or the email open in the reader (ai-chat-ui.md 5.1).
   const draftSubject = (id: string) => drafts.data?.find((draft) => draft.id === id)?.subject.trim() || t('mail:noSubject')
-  const assistantView: AssistantView | null = inlineShown && inline.current
-    ? { context: { type: 'draft', draftId: inline.current.draftId }, label: draftSubject(inline.current.draftId) }
+  const activeComposerDraft = (inlineShown || (floatingShown && !inline.minimized)) ? inline.current : null
+  const assistantView: AssistantView | null = activeComposerDraft
+    ? { context: { type: 'draft', draftId: activeComposerDraft.draftId }, label: draftSubject(activeComposerDraft.draftId) }
     : selecting && selection.items.length > 0
       ? { context: { type: 'emails', emailIds: selection.items.slice(0, 20).map((item) => item.id) }, label: t('ai:island.selected', { count: selection.items.length }) }
       : activeMailbox.kind === 'drafts'
@@ -2417,8 +2635,8 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
         : mailView && opened && !readerHidden
           ? { context: { type: 'email', emailId: opened.id }, label: body.email?.summary.subject.trim() || t('mail:noSubject') }
           : null
-  // The inline composer has its own AI button and the capsule would cover its attachments, so it steps aside.
-  const capsuleShown = assistant.usable && !nowPage && !assistantShown && layoutReady && !inlineShown
+  // The inline and floating composers have their own AI button and sit at the bottom-right, so the capsule steps aside.
+  const capsuleShown = assistant.usable && !nowPage && activeMailbox.kind !== 'contacts' && !assistantShown && layoutReady && !inlineShown && !floatingShown
   // What the capsule's suggestions may name: the sender of the open email, else of the newest unread one listed.
   const capsuleFacts = {
     sender: assistantView?.context.type === 'email'
@@ -2489,6 +2707,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
     onSelect: selectMailbox,
     onOpenAccounts: (accountId?: string) => setAccountsTarget(accountId ? { accountId } : {}),
     onOpenSettings: () => setSettings({ section: 'general' }),
+    onOpenWebAccount: () => setSettings({ section: 'webAccount' }),
     onCompose: (intent?: OpenIntent) => void compose.compose(intent),
     draftCount,
     draftCountsByAccount,
@@ -2504,6 +2723,8 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
     onCreateTag: mailTags.createTag,
     onUpdateTag: mailTags.updateTag,
     onDeleteTag: mailTags.deleteTag,
+    offlineStatuses,
+    globalOfflineActive: (settingsQuery.data?.settings.mail.offlineWindow ?? 'off') !== 'off',
   }
 
   return (
@@ -2511,9 +2732,10 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
       {/* The assistant conversation lives here, above the views, so it survives leaving the Now page. */}
       <AssistantChatProvider client={client}>
       <AvatarSourceProvider client={client} enabled={senderAvatars}>
+      <ContactDirectoryProvider client={client}>
       <MailDndContext.Provider value={mailDndValue}>
       <DragDropProvider
-        sensors={[PointerSensor.configure({ activationConstraints: MAIL_DND_ACTIVATION })]}
+        sensors={[MAIL_POINTER_SENSOR]}
         plugins={(defaults) => defaults.filter((plugin) => plugin !== Accessibility)}
         onDragStart={({ operation: { source } }) => {
           if (source?.type === MAIL_DRAG_TYPE) {
@@ -2530,26 +2752,82 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
           const target = event.operation.target
           if (source?.type !== MAIL_DRAG_TYPE) return
           const sourceData = source.data as MailDragData | undefined
-          const targetData = target?.data as FolderDropData | undefined
-          if (sourceData?.kind !== 'mail-item' || targetData?.kind !== 'folder-drop') return
-          const outcome = resolveMailDrop(sourceData.items, targetData.folder, accountsById, folders)
+          const targetData = target?.data as SidebarDropData | undefined
+          if (sourceData?.kind !== 'mail-item' || targetData?.kind !== 'sidebar-drop') return
+          const outcome = resolveSidebarDrop(sourceData.items, targetData.target, accountsById, folders)
           if (!outcome) return
+          const settleSelection: BatchSettle | undefined = sourceData.fromSelection
+            ? ({ done, failed }) => {
+                if (failed.length === 0) selection.exit()
+                else if (done.length > 0) selection.keep(failed)
+              }
+            : undefined
+          const toSelectedItems = (items: MailDragItem[]): import('@/generated/accounts').SelectedEmail[] => items.map((item) => ({
+            id: item.id,
+            accountId: item.accountId,
+            folderId: item.folderId,
+            isRead: item.isRead ?? false,
+            isStarred: item.isStarred ?? false,
+            archived: item.archived ?? false,
+            localOnly: item.localOnly ?? false,
+            ...(item.tagIds ? { tagIds: [...item.tagIds] } : {}),
+          }))
           if (outcome.kind === 'move') {
-            void moveEmail.moveTo(
-              outcome.items,
-              outcome.target,
-              sourceData.fromSelection
-                ? ({ done, failed }) => {
-                    if (failed.length === 0) selection.exit()
-                    else if (done.length > 0) selection.keep(failed)
-                  }
-                : undefined,
-            )
+            void moveEmail.moveTo(outcome.items, outcome.target, settleSelection)
             return
           }
-          void saveLocal.saveTo(outcome.emailIds, outcome.target.id, false).then((ok) => {
-            if (ok && sourceData.fromSelection) selection.exit()
-          })
+          if (outcome.kind === 'moveByAccount') {
+            const tasks: Promise<BatchResult>[] = outcome.moves.map(
+              (group) => new Promise<BatchResult>((resolve) => {
+                void moveEmail.moveTo(group.items, group.target, resolve)
+              }),
+            )
+            if (outcome.unarchiveItems && outcome.unarchiveItems.length > 0) {
+              const unarchiveSelected = toSelectedItems(outcome.unarchiveItems)
+              tasks.push(
+                new Promise<BatchResult>((resolve) => {
+                  void archiveEmails(unarchiveSelected, false, () => true, resolve)
+                }),
+              )
+            }
+            void Promise.all(tasks).then((results) => {
+              if (!settleSelection) return
+              const done = results.flatMap((result) => result.done)
+              const failed = results.flatMap((result) => result.failed)
+              settleSelection({ done, failed })
+            })
+            return
+          }
+          if (outcome.kind === 'copyToLocal') {
+            void saveLocal.saveTo(outcome.emailIds, outcome.target.id, false).then((ok) => {
+              if (ok && sourceData.fromSelection) selection.exit()
+            })
+            return
+          }
+          if (outcome.kind === 'trashBatch') {
+            deleteEmail.requestBatch(toSelectedItems(outcome.items), settleSelection ?? (() => {}))
+            return
+          }
+          if (outcome.kind === 'archive' || outcome.kind === 'unarchive') {
+            const archiving = outcome.kind === 'archive'
+            if (!sourceData.fromSelection && outcome.items.length === 1 && outcome.items[0].id === sourceData.email.id) {
+              void changeArchive(sourceData.email, archiving)
+              return
+            }
+            void archiveEmails(toSelectedItems(outcome.items), archiving, () => true, settleSelection ?? (() => {}))
+            return
+          }
+          if (outcome.kind === 'star') {
+            if (!sourceData.fromSelection && outcome.items.length === 1 && outcome.items[0].id === sourceData.email.id) {
+              void setFlag(sourceData.email, 'starred', true)
+              return
+            }
+            void setFlags(toSelectedItems(outcome.items), 'starred', true, settleSelection ?? (() => {}))
+            return
+          }
+          void toggleTagForIds(outcome.emailIds, outcome.tagId, true, outcome.emailIds.length > 1)
+            .then(() => { if (sourceData.fromSelection) selection.exit() })
+            .catch(() => undefined)
         }}
       >
       <ShellLayout
@@ -2558,6 +2836,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
         navCollapsed={navCollapsed}
         menuBlocked={menuBlocked}
         animateNavEntrance={navEntrance}
+        leadingBrand={({ folded }) => <WebWorkbenchTitleBarBrand folded={folded} />}
         navActions={<>
           {switcher}
           <RefreshAllButton accounts={accounts} syncStates={currentSyncStates} onRefresh={(accountId) => client.refreshSync(accountId)} menuBlocked={menuBlocked} />
@@ -2606,7 +2885,15 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
           <E2eeSyncTitleIcon client={client} />
         </FailureBoundary>
         <ProductivityTitleButton client={client} defaultAccountId={accounts[0]?.id ?? null} activeEmailId={highlighted} />
-        <SyncTasksButton client={client} accounts={accounts} tasks={backfillTasks} onTasksChange={setBackfillTasks} />
+        <SyncTasksButton
+          client={client}
+          accounts={accounts}
+          folders={folders}
+          tasks={backfillTasks}
+          offlineStatuses={offlineStatuses}
+          onTasksChange={setBackfillTasks}
+          onOpenOfflineStorage={() => setSettings({ section: 'offlineStorage' })}
+        />
         <ReaderAddons slots={addons}>{({ translation }) => (
         <CommandPalette
           client={client}
@@ -2674,9 +2961,22 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
               setSlide(null)
             }
             setSearch(next)
-            openEmail(email)
+            openEmail(email, undefined, { preferEntry: true })
           }}
           onCompose={() => void compose.compose()}
+          onComposeTo={(recipient) => {
+            const sanitized = sanitizeDraftRecipient(recipient)
+            if (!sanitized) return
+            void compose.compose({ accountId: selectedAccountId ?? undefined, prefill: { to: [sanitized] } })
+          }}
+          onComposeToGroup={(recipients) => {
+            const sanitized = recipients
+              .map((recipient) => sanitizeDraftRecipient(recipient))
+              .filter((recipient): recipient is MailAddress => recipient !== null)
+            if (sanitized.length === 0) return
+            void compose.compose({ accountId: selectedAccountId ?? undefined, prefill: { to: sanitized } })
+          }}
+          onOpenContact={(contactId) => openContactInWorkspace(contactId, false)}
           onAskAi={askAi}
           onSnoozeCurrent={actionSummary && canSnoozeEmail(actionSummary, folders) ? () => setSnoozeDialog({
             emailIds: [actionSummary.id],
@@ -2685,6 +2985,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
             onDone: () => { if (!snoozedView) letGo(actionSummary) },
           }) : undefined}
           onUnsnoozeCurrent={actionSummary?.snoozedUntil ? () => handleUnsnoozeOne(actionSummary) : undefined}
+          onEditAsNewCurrent={actionSummary ? () => void compose.respond(actionSummary.id, 'editAsNew') : undefined}
           onConnectAi={() => setAiSetupOpen(true)}
           onSelectMailbox={selectMailbox}
           onOpenCategory={openCategoryFromNow}
@@ -2700,9 +3001,11 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
             client={client}
             accounts={profileAccounts}
             accountIds={profileAccountIds}
+            profileDefaultSenderId={activeProfile?.defaultSenderAccountId ?? null}
             folders={profileFolders}
             syncStates={currentSyncStates}
             draftCount={draftCount}
+            drafts={visibleDrafts ?? []}
             outbox={visibleOutbox ?? []}
             onSelectMailbox={(next) => {
               if (isMailView(next)) setSearch(EMPTY_SEARCH)
@@ -2714,7 +3017,10 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
             onOpenContact={openContactFromNow}
             onOpenAccount={(accountId) => setAccountsTarget({ accountId })}
             onOpenEmail={(email) => openOutsideProfile(email.accountId, () => openFromNow(email))}
+            onReplyEmail={(emailId, intent) => { void compose.respond(emailId, 'reply', intent) }}
             onOpenDraft={openAssistantDraft}
+            onOpenSettings={setSettings}
+            onMailto={handleMailto}
             onConnectAi={() => setAiSetupOpen(true)}
             focusInputToken={askToken}
             openConversation={nowHandoff}
@@ -2724,6 +3030,57 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
         ) : !layoutReady ? (
           // The saved list width is only read when the group mounts, so it waits for the settings.
           <div className="min-h-0 flex-1 bg-mail-list" />
+        ) : activeMailbox.kind === 'contacts' ? (
+          <ContactsWorkspace
+            client={client}
+            accounts={displayAccounts}
+            accountIds={activeProfileId && profileAccountIds ? profileAccountIds : undefined}
+            weekStartsOn={weekStartsOn}
+            listWidth={contactsListWidth}
+            onListWidthChange={(width) => saveLayout({ contactsListWidth: width })}
+            sessionState={contactsSession}
+            onSessionStateChange={setContactsSession}
+            onComposeTo={(recipient) => {
+              const sanitized = sanitizeDraftRecipient(recipient)
+              if (!sanitized) return
+              void compose.compose({
+                accountId: selectedAccountId ?? undefined,
+                prefill: { to: [sanitized] },
+              })
+            }}
+            onComposeToGroup={(recipients) => {
+              const sanitized = recipients
+                .map((recipient) => sanitizeDraftRecipient(recipient))
+                .filter((recipient): recipient is MailAddress => recipient !== null)
+              if (sanitized.length === 0) return
+              void compose.compose({
+                accountId: selectedAccountId ?? undefined,
+                prefill: { to: sanitized },
+              })
+            }}
+            onOpenEmail={(email, person) => openOutsideProfile(email.accountId, () => {
+              if (person?.address) {
+                setContactReturnTarget({ label: person.returnLabel || person.name || person.address })
+                setSearch(EMPTY_SEARCH)
+                setFilter('all')
+                setMailbox({ kind: 'unified', role: 'inbox' })
+                openContactView({ name: person.name, address: person.address })
+                openEmail({ id: email.id, accountId: email.accountId }, undefined, { preferEntry: true })
+              } else {
+                openFromNow(email)
+              }
+            })}
+            onViewContactMail={(person) => {
+              // The contact view lives inside the mail panels, so leave the Contacts workspace first.
+              setContactReturnTarget({ label: person.returnLabel || person.name || person.address })
+              setSearch(EMPTY_SEARCH)
+              setFilter('all')
+              setMailbox({ kind: 'unified', role: 'inbox' })
+              openContactView({ name: person.name, address: person.address })
+              if (oneAtATime) closeReader()
+            }}
+            onOpenOpenPgpSettings={() => setSettings({ section: 'encryption' })}
+          />
         ) : (
         <ResizablePanelGroup
           orientation="horizontal"
@@ -2750,6 +3107,8 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
           >
             {activeMailbox.kind === 'drafts' ? (
               <DraftList
+                client={client}
+                selection={draftSelection}
                 drafts={listedDrafts}
                 loading={drafts.isPending}
                 error={drafts.isError ? errorText(drafts.error) : null}
@@ -2764,6 +3123,8 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
               />
             ) : activeMailbox.kind === 'outbox' ? (
               <OutboxList
+                client={client}
+                selection={outboxSelection}
                 items={listedOutbox}
                 loading={outbox.isPending}
                 error={outbox.isError ? errorText(outbox.error) : null}
@@ -2789,6 +3150,8 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
               canDragEmails={!(activeMailbox.kind === 'folder' && activeMailbox.folder.role === 'drafts')}
               verification={verification ?? undefined}
               onRequestPreviews={requestPreviews}
+              onWarmBody={warmBody}
+              onPrefetchEmail={prefetchEmail}
               title={globalSearchActive ? t('mail:allMail') : contactView ? contactView.name ?? contactView.address : activeCategoryView ? categoryLabel(activeCategoryView) : baseTitle}
               account={globalSearchActive
                 ? (activeProfile ? { displayName: activeProfile.name, emailAddress: activeProfile.name, color: activeProfile.color } : null)
@@ -2800,7 +3163,11 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
                 name: contactView.name,
                 address: contactView.address,
                 senderName: contactView.senderName,
-                backTitle: activeCategoryView ? categoryLabel(activeCategoryView) : baseTitle,
+                backTitle: contactReturnTarget
+                  ? t('contacts:returnToContact', { name: contactReturnTarget.label })
+                  : activeCategoryView
+                    ? categoryLabel(activeCategoryView)
+                    : baseTitle,
                 onBack: leaveContact,
               } : undefined}
               categoryHeading={!globalSearchActive && showingCategoryList ? {
@@ -2837,15 +3204,16 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
                   })
                 },
               } : undefined}
-              focusedInboxControl={inboxView && !showingCategoryList && !globalSearchActive ? {
-                enabled: focusedInboxSetting,
-                onChange: (enabled) => {
-                  updateMailSettings.mutate({ focusedInbox: enabled }, {
+              inboxViewControl={inboxView && !showingCategoryList && !globalSearchActive ? {
+                value: inboxViewSetting,
+                onChange: (inboxView) => {
+                  updateMailSettings.mutate({ inboxView }, {
                     onError: (error) => {
                       toast.error(t('settings:saveFailed'), { description: errorText(error) })
                     },
                   })
                 },
+                onOpenSettings: () => setSettings({ section: 'receiving' }),
               } : undefined}
               initialScrollTop={contactView ? undefined : restoreScroll}
               scrollRestore={contactView ? null : scrollRestore}
@@ -3036,7 +3404,14 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
             {inlineShown ? (
               <InlineComposerPane client={client} accounts={displayAccounts} inline={inline} onAskAi={assistant.usable ? openAssistant : undefined} />
             ) : activeMailbox.kind === 'drafts' ? (
-              selectedDraft ? (
+              draftSelecting ? (
+                <SelectionSummary
+                  icon={File01Icon}
+                  label={t('composer:list.draftSelectionSummary', { count: draftSelection.count })}
+                  items={draftSelection.selectedItems}
+                  accounts={displayAccounts}
+                />
+              ) : selectedDraft ? (
                 <DraftDetail
                   key={selectedDraft}
                   client={client}
@@ -3048,15 +3423,24 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
                 />
               ) : <DraftPlaceholder />
             ) : activeMailbox.kind === 'outbox' ? (
-              <OutboxDetail
-                key={selectedOutbox?.id ?? ''}
-                client={client}
-                item={selectedOutbox}
-                accounts={accounts}
-                onRetryCopy={client.retrySentCopy}
-                onEdit={(id, intent) => void compose.openDraft(id, intent)}
-                onMailto={handleMailto}
-              />
+              outboxSelecting ? (
+                <SelectionSummary
+                  icon={MailUpload01Icon}
+                  label={t('composer:list.outboxSelectionSummary', { count: outboxSelection.count })}
+                  items={outboxSelection.selectedItems}
+                  accounts={displayAccounts}
+                />
+              ) : (
+                <OutboxDetail
+                  key={selectedOutbox?.id ?? ''}
+                  client={client}
+                  item={selectedOutbox}
+                  accounts={accounts}
+                  onRetryCopy={client.retrySentCopy}
+                  onEdit={(id, intent) => void compose.openDraft(id, intent)}
+                  onMailto={handleMailto}
+                />
+              )
             ) : selecting ? (
               <SelectionSummary items={selection.items} accounts={displayAccounts} />
             ) : (
@@ -3097,6 +3481,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
               onClose={closeReader}
               onFlag={(email, flag, wanted) => void setFlag(email, flag, wanted)}
               onRespond={(emailId, kind, intent) => void compose.respond(emailId, kind, intent)}
+              isOwnSender={(email) => senderRules.isOwnAddress(email.from.address)}
               onDelete={deleteEmail.request}
               onRemoveLocal={removeLocalCopy}
               onArchive={archiveEmail}
@@ -3120,6 +3505,30 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
               onToggleTag={(email, tagId, attach) => toggleTagForIds([email.id], tagId, attach)}
               onCreateAndApplyTag={(email, name, color) => createAndApplyTagForIds([email.id], name, color)}
               onSelectTag={(tagId) => selectMailbox({ kind: 'tag', tagId })}
+              contextAccountIds={profileAccountIds}
+              contextInspectorOpen={contextInspectorOpen}
+              onToggleContextInspector={toggleContextInspector}
+              assistantOpen={assistantShown}
+              contextAnchorStack={contextAnchorStack}
+              onBackToContextAnchor={() => {
+                const top = contextAnchorStack[contextAnchorStack.length - 1]
+                if (!top) return
+                setContextAnchorStack((prev) => prev.slice(0, -1))
+                openEmail({ id: top.emailId, accountId: top.accountId }, undefined, { keepContextAnchor: true })
+              }}
+              onOpenRelatedEmail={(email) => {
+                const current = openedSummaryRef.current
+                if (current && current.id !== email.id) {
+                  setContextAnchorStack((prev) => [...prev, { emailId: current.id, accountId: current.accountId, subject: current.subject }])
+                }
+                openEmail({ id: email.id, accountId: email.accountId }, undefined, { preferEntry: true, keepContextAnchor: true })
+              }}
+              onOpenContact={openContactInWorkspace}
+              onComposeToAddress={(recipient, accId) => {
+                const sanitized = sanitizeDraftRecipient(recipient)
+                if (!sanitized) return
+                void compose.compose({ accountId: accId ?? selectedAccountId ?? undefined, prefill: { to: [sanitized] } })
+              }}
             />
             )}</ReaderAddons>
             )}
@@ -3127,7 +3536,7 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
         </ResizablePanelGroup>
         )}
         {/* The Now page has no reader to fold. */}
-        {accounts.length > 0 && !nowPage && !singlePane && <ReaderToggle collapsed={readerCollapsed} onToggle={toggleReader} />}
+        {accounts.length > 0 && !nowPage && activeMailbox.kind !== 'contacts' && !singlePane && <ReaderToggle collapsed={readerCollapsed} onToggle={toggleReader} />}
         {capsuleShown && <AssistantCapsule view={assistantView} onOpen={openAssistant} facts={capsuleFacts} onAsk={askAssistant} />}
       </ShellLayout>
       <DragOverlay dropAnimation={null}>
@@ -3161,8 +3570,15 @@ export function Workbench({ client }: { client: UnificaMailClient }) {
       </DragOverlay>
       </DragDropProvider>
       </MailDndContext.Provider>
-      </AvatarSourceProvider>
+      <FloatingComposer
+        client={client}
+        accounts={displayAccounts}
+        inline={inline}
+        onAskAi={assistant.usable ? () => { inline.setMinimized(false); openAssistant() } : undefined}
+      />
       {dialog}
+      </ContactDirectoryProvider>
+      </AvatarSourceProvider>
       <ReaderAddonSources
         slots={addons}
         client={client}

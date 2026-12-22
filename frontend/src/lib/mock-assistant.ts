@@ -138,6 +138,14 @@ export function createMockAssistant(deps: MockAssistantDeps) {
     finish(run)
   }
 
+  async function nowBriefing(run: Run) {
+    const { unread, starred } = deps.overview()
+    await say(run, ptBr()
+      ? `- Você tem ${unread} mensagens não lidas na caixa de entrada, ${starred} com estrela, aguardando.\n- As mensagens pessoais recentes e os próximos compromissos estão destacados abaixo.`
+      : `- You have ${unread} unread messages (${starred} starred) waiting in your inbox.\n- Recent personal messages and upcoming items are highlighted below.`)
+    finish(run)
+  }
+
   function summaryText(style: CachedEmailSummary['style'], subject: string, sender: string): string {
     if (ptBr()) {
       if (style === 'points') return `- ${sender} escreveu sobre “${subject}”.\n- Trata do planejamento desta semana e de alguns detalhes a confirmar.\n- Links e dados de contato estão incluídos.\n\n**O que fazer**: responder confirmando até sexta-feira.`
@@ -311,7 +319,11 @@ export function createMockAssistant(deps: MockAssistantDeps) {
         return structuredClone(run.snap)
       }
       const run = create(tag, 'running', conversationId)
-      const body = kind.type === 'chat' ? chat(run, kind.message.trim()) : nowSummary(run)
+      const body = kind.type === 'chat'
+        ? chat(run, kind.message.trim())
+        : kind.type === 'nowBriefing'
+          ? nowBriefing(run)
+          : nowSummary(run)
       void body.catch(() => { emit(run, { type: 'failed', code: 'internal' }); emit(run, { type: 'state', state: 'failed' }) })
       return structuredClone(run.snap)
     },

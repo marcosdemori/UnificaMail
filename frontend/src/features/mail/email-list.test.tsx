@@ -332,7 +332,7 @@ describe('which mailbox a message belongs to', () => {
       <EmailList
         title="Caixa de entrada"
         account={outlook}
-        focusedInboxControl={{ enabled: true, onChange: vi.fn() }}
+        inboxViewControl={{ value: 'focused', onChange: vi.fn() }}
         emails={[email('a')]}
         accounts={null}
         loading={false}
@@ -455,6 +455,40 @@ describe('which mailbox a message belongs to', () => {
     expect(within(strip as HTMLElement).getByLabelText('Não lidas')).toBeInTheDocument()
     expect(within(rows[1]).queryByLabelText('Não lidas')).not.toBeInTheDocument()
     expect(rows[1].querySelector('[data-slot="email-state"]')).toHaveClass('w-3')
+  })
+
+  it('shows replied and forwarded markers at a fixed slot beneath the unread dot regardless of read state', () => {
+    const rows = renderList([
+      email('replied-read', { isRead: true, isReplied: true }),
+      email('replied-unread', { isRead: false, isReplied: true }),
+      email('forwarded', { isRead: true, isForwarded: true }),
+      email('both', { isRead: true, isReplied: true, isForwarded: true }),
+      email('local-sent', { isRead: true, isReplied: true, localOnly: true }),
+    ], null)
+
+    const readStrip = rows[0].querySelector('[data-slot="email-state"]') as HTMLElement
+    expect(readStrip).toHaveClass('w-3')
+    const readMarker = within(readStrip).getByRole('img', { name: 'Respondida' })
+    expect(readMarker).toHaveAttribute('data-response-state', 'replied')
+    expect(readMarker).toHaveClass('text-violet-600/75', 'top-[calc(100%+4px)]')
+
+    const unreadStrip = rows[1].querySelector('[data-slot="email-state"]') as HTMLElement
+    expect(unreadStrip).toHaveClass('w-3')
+    expect(within(unreadStrip).getByLabelText('Não lidas')).toBeInTheDocument()
+    const unreadMarker = within(unreadStrip).getByRole('img', { name: 'Respondida' })
+    expect(unreadMarker).toHaveClass('text-violet-600/75', 'top-[calc(100%+4px)]')
+
+    const forwardedMarker = within(rows[2].querySelector('[data-slot="email-state"]') as HTMLElement)
+      .getByRole('img', { name: 'Encaminhada' })
+    expect(forwardedMarker).toHaveAttribute('data-response-state', 'forwarded')
+    expect(forwardedMarker).toHaveClass('text-orange-600/75', 'top-[calc(100%+4px)]')
+
+    const bothMarker = within(rows[3].querySelector('[data-slot="email-state"]') as HTMLElement)
+      .getByRole('img', { name: 'Respondida e encaminhada' })
+    expect(bothMarker).toHaveAttribute('data-response-state', 'replied-forwarded')
+    expect(bothMarker).toHaveClass('text-violet-600/75')
+
+    expect(rows[4].querySelector('[data-response-state]')).toBeNull()
   })
 
   it('is not shown in a single-account view', () => {
@@ -1040,10 +1074,11 @@ describe('focused inbox category rows, mode switcher, and category sub-view', ()
     expect(onSelect).not.toHaveBeenCalled()
   })
 
-  it('switches between Focused Inbox and Classic list from the Inbox header dropdown', async () => {
+  it('switches between Focused List and Simple List from the Inbox header preview popover', async () => {
     const { default: userEvent } = await import('@testing-library/user-event')
     const user = userEvent.setup()
     const onChange = vi.fn()
+    const onOpenSettings = vi.fn()
     render(
       <EmailList
         title="Caixa de entrada"
@@ -1061,7 +1096,7 @@ describe('focused inbox category rows, mode switcher, and category sub-view', ()
         search=""
         selectedId={null}
         previewLines="one"
-        focusedInboxControl={{ enabled: true, onChange }}
+        inboxViewControl={{ value: 'focused', onChange, onOpenSettings }}
         onFilterChange={vi.fn()}
         onSelect={vi.fn()}
         onLoadMore={vi.fn()}
@@ -1074,10 +1109,16 @@ describe('focused inbox category rows, mode switcher, and category sub-view', ()
     expect(trigger).not.toHaveClass('-ml-1.5', 'max-w-full')
     expect(trigger.querySelector('h1')).toBeNull()
     await user.click(trigger)
-    const menu = await screen.findByRole('menu')
-    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Caixa de entrada focada', 'Lista simples'])
-    await user.click(within(menu).getByRole('menuitem', { name: 'Lista simples' }))
-    expect(onChange).toHaveBeenCalledWith(false)
+    const group = await screen.findByRole('radiogroup', { name: 'Escolha a visualização da caixa de entrada' })
+    const focusedOption = within(group).getByRole('radio', { name: /Caixa de entrada focada/ })
+    const simpleOption = within(group).getByRole('radio', { name: /Lista simples/ })
+    expect(focusedOption).toBeChecked()
+    expect(simpleOption).not.toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Abrir configurações da visualização da caixa de entrada' }))
+    expect(onOpenSettings).toHaveBeenCalledTimes(1)
+    await user.click(trigger)
+    await user.click(within(await screen.findByRole('radiogroup', { name: 'Escolha a visualização da caixa de entrada' })).getByRole('radio', { name: /Lista simples/ }))
+    expect(onChange).toHaveBeenCalledWith('simple')
   })
 
   it('shows back button, mark-all-read, and archive-all in the category sub-view header', async () => {
@@ -1208,6 +1249,7 @@ describe('focused inbox category rows, mode switcher, and category sub-view', ()
             active: false,
             count: 0,
             allSelected: false,
+            unreadSelected: false,
             truncated: false,
             items: [],
             isSelected: () => false,
@@ -1217,6 +1259,7 @@ describe('focused inbox category rows, mode switcher, and category sub-view', ()
             toggle: vi.fn(),
             extend: vi.fn(),
             selectAll: vi.fn(),
+            selectUnread: vi.fn(),
             deselectAll: vi.fn(),
             drop: vi.fn(),
             keep: vi.fn(),

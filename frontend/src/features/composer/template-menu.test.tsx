@@ -22,13 +22,26 @@ vi.mock('./mail-body-editor', async () => {
 const DRAFT_ID = '3f2b8c1e-9a4d-4e6f-8b1a-2c3d4e5f6a7b'
 const account = exampleAccount()
 
-function template(id: string, name: string, bodyHtml: string, subject = ''): Template {
-  return { id, name, subject, bodyHtml, bodyText: bodyHtml.replace(/<[^>]+>/g, ''), images: [], attachments: [], variables: [], createdAt: 't', updatedAt: 't' }
+function template(
+  id: string,
+  name: string,
+  bodyHtml: string,
+  subject = '',
+  recipients: Partial<Pick<Template, 'to' | 'cc' | 'bcc'>> = {},
+): Template {
+  return {
+    id, name, subject, to: recipients.to ?? [], cc: recipients.cc ?? [], bcc: recipients.bcc ?? [],
+    bodyHtml, bodyText: bodyHtml.replace(/<[^>]+>/g, ''), images: [], attachments: [], variables: [], createdAt: 't', updatedAt: 't',
+  }
 }
 
 const weekly = template('11111111-1111-4111-8111-111111111111', 'Relatório semanal', '<p>Concluído esta semana:</p>', 'Relatório semanal')
 const thanks = template('22222222-2222-4222-8222-222222222222', 'Agradecimento', '<p>Muito obrigado!</p>')
-const state: TemplatesState = { templates: [weekly, thanks], defaults: [], accountDefaults: [] }
+const autoCc = template('33333333-3333-4333-8333-333333333333', 'Cc automático', '<p>Segue em anexo</p>', 'Relatório', {
+  cc: [{ name: 'Sr. Silva', address: 'xie@corp.test' }],
+  bcc: [{ name: null, address: 'audit@corp.test' }],
+})
+const state: TemplatesState = { templates: [weekly, thanks, autoCc], defaults: [], accountDefaults: [] }
 
 function draft(overrides: Partial<Draft> = {}): Draft {
   const base: Draft = {
@@ -51,7 +64,21 @@ function setup(initial: Draft = draft()) {
     const picked = state.templates.find((item) => item.id === templateId) ?? null
     const bodyHtml = picked?.bodyHtml ?? '<p></p>'
     const subject = picked?.subject ?? ''
-    current = { ...current, subject, bodyHtml, revision: current.revision + 1, templateId: picked?.id ?? null, untouchedFingerprint: untouchedFingerprint(subject, bodyHtml) }
+    const cc = picked?.cc ?? []
+    const bcc = picked?.bcc ?? []
+    const to = picked?.to ?? []
+    const templateRecipients = {
+      to: to.map((item) => item.address.toLowerCase()),
+      cc: cc.map((item) => item.address.toLowerCase()),
+      bcc: bcc.map((item) => item.address.toLowerCase()),
+    }
+    const recipCount = templateRecipients.to.length + templateRecipients.cc.length + templateRecipients.bcc.length
+    current = {
+      ...current, to, cc, bcc, subject, bodyHtml, revision: current.revision + 1,
+      templateId: picked?.id ?? null,
+      templateRecipients: recipCount > 0 ? templateRecipients : undefined,
+      untouchedFingerprint: untouchedFingerprint(subject, bodyHtml, 0, recipCount),
+    }
     return structuredClone(current)
   })
   client.saveTemplateFromDraft.mockResolvedValue(state)
@@ -119,7 +146,7 @@ describe('composer templates', () => {
     expect(within(dialog).getByText('Digite um nome para o modelo.')).toBeInTheDocument()
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Nome do modelo' }), 'Frequente')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
-    await waitFor(() => expect(client.saveTemplateFromDraft).toHaveBeenCalledWith({ draftId: DRAFT_ID, name: 'Frequente', includeAttachments: false }))
+    await waitFor(() => expect(client.saveTemplateFromDraft).toHaveBeenCalledWith({ draftId: DRAFT_ID, name: 'Frequente', includeAttachments: false, includeRecipients: false }))
     expect(client.updateDraft).toHaveBeenCalled()
     expect(await screen.findByText('Salvo como modelo “Frequente”')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Salvar como modelo' })).not.toBeInTheDocument())
@@ -164,6 +191,46 @@ describe('composer templates', () => {
     expect(keep).toBeChecked()
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Nome do modelo' }), 'Relatório')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
-    await waitFor(() => expect(client.saveTemplateFromDraft).toHaveBeenCalledWith({ draftId: DRAFT_ID, name: 'Relatório', includeAttachments: true }))
+    await waitFor(() => expect(client.saveTemplateFromDraft).toHaveBeenCalledWith({ draftId: DRAFT_ID, name: 'Relatório', includeAttachments: true, includeRecipients: false }))
+  })
+
+  it('applies preset Cc and Bcc from a template, expands those rows, and treats untouched preset recipients as blank on discard', async () => {
+    const { client, onDiscarded } = setup()
+    await body()
+    await openMenu()
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Cc automático' }))
+    await waitFor(() => expect(client.applyDraftTemplate).toHaveBeenCalledWith({ draftId: DRAFT_ID, expectedRevision: 1, templateId: autoCc.id }))
+    expect(await screen.findByRole('combobox', { name: 'Cc' })).toBeInTheDocument()
+    expect(screen.getByText('Sr. Silva')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Cco' })).toBeInTheDocument()
+    expect(screen.getByText('audit@corp.test')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Descartar' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(client.deleteDraft).toHaveBeenCalledWith(DRAFT_ID))
+    expect(onDiscarded).toHaveBeenCalled()
+  })
+
+  it('offers an opt-in checkbox (unchecked by default) to include recipients when saving a draft as template', async () => {
+    const { client } = setup(draft({
+      bodyHtml: '<p>Corpo do relatório</p>',
+      cc: [{ name: 'Sr. Silva', address: 'xie@corp.test' }],
+    }))
+    await body()
+    await openMenu()
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Salvar como modelo…' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Salvar como modelo' })
+    const keepRecips = within(dialog).getByRole('checkbox', { name: 'Incluir o destinatário (1)' })
+    expect(keepRecips).not.toBeChecked()
+    await userEvent.click(keepRecips)
+    expect(keepRecips).toBeChecked()
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Nome do modelo' }), 'Modelo com Cc')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(client.saveTemplateFromDraft).toHaveBeenCalledWith({
+      draftId: DRAFT_ID,
+      name: 'Modelo com Cc',
+      includeAttachments: false,
+      includeRecipients: true,
+    }))
   })
 })

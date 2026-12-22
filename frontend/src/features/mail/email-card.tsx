@@ -14,7 +14,9 @@ import { displayName, formatFullTime, formatListTime, formatScheduledTime, recip
 import { EmailRowTags } from './tag-badge'
 import { LocalOnlyMarker } from './local-only-marker'
 import { OfflineReadyMarker } from './offline-ready-marker'
+import { ResponseMarker } from './response-marker'
 import { SenderAvatar } from './sender-avatar'
+import { useContactDirectory, withContactName } from '@/features/contacts/contact-directory'
 import { AccountAvatar } from '@/features/accounts/account-avatar'
 import { AccountBar, AccountTag } from '@/features/accounts/account-mark'
 import { readyVerificationCode, type ReadyVerificationCode, type VerificationCodes } from './use-verification-codes'
@@ -149,21 +151,23 @@ export type RowClick = { toggle: boolean; range: boolean }
 /** A message row with its state slot and quick actions kept outside the main link. */
 export function EmailCard({ email, swipes, sentView, account, selected: opened, listDensity = 'default', previewLines, showOfflineMarker = true, mailboxLabel = 'name', index, position = index, count, timeLabel, dateGroupLabel, style, ref, onFlag, onArchive, onUnsnooze, snoozedView = false, onDelete, onRemoveLocal, canArchive, verification, canSelect = false, selectionMode = false, picked = false, menuOpen = false, registerHover, onPointerHoverStart, onPointerHoverEnd, tagsById, activeTagId = null, highlightTerms, dragData = null, onSelect }: EmailCardProps) {
   useTranslation()
+  const contactDirectory = useContactDirectory()
   const density = ROW_DENSITY[listDensity]
   // While picking messages the opened-message highlight and the quick actions step aside.
   // A group row stands for a whole sender or category: it opens a list, never a message, so it has
   // no opened state, no quick actions and nothing to pick.
   const group = email.senderGroup
   const groupDisplayName = group
-    ? (group.customName?.trim() || group.displayName?.trim() || displayName(email.from))
+    ? (group.customName?.trim() || (group.senderName ? null : contactDirectory.nameFor(group.address)) || group.displayName?.trim() || displayName(email.from))
     : null
+  const resolvedFrom = withContactName(contactDirectory, email.from)
   // In a sent view the row is about who the mail went to. The avatar follows
   // the same person, so it never shows the account owner on every row.
   const counterpart = sentView
-    ? email.to.addresses[0] ?? email.from
+    ? withContactName(contactDirectory, email.to.addresses[0] ?? email.from)
     : group && groupDisplayName
       ? { name: groupDisplayName === group.address ? null : groupDisplayName, address: group.address }
-      : email.from
+      : resolvedFrom
   const categoryGroup = email.categoryGroup ?? null
   const isGroup = Boolean(group || categoryGroup)
   const avatarSelectable = canSelect && !isGroup
@@ -190,6 +194,7 @@ export function EmailCard({ email, swipes, sentView, account, selected: opened, 
   const rowRef = useRef<HTMLDivElement | null>(null)
   const hideTimer = useRef<number | null>(null)
   const armTimer = useRef<number | null>(null)
+  const draggedAt = useRef(0)
   const { ref: dragRef, isDragging } = useDraggable<MailDragData>({
     id: `mail-drag:${email.id}`,
     type: MAIL_DRAG_TYPE,
@@ -278,6 +283,15 @@ export function EmailCard({ email, swipes, sentView, account, selected: opened, 
     registerHover(email.id, controller)
     return () => { registerHover(email.id, null) }
   }, [email.id, registerHover])
+  useLayoutEffect(() => {
+    if (!isDragging) return
+    pointerDown.current = false
+    latestHover.current.hideActions()
+    draggedAt.current = Date.now()
+    return () => {
+      draggedAt.current = Date.now()
+    }
+  }, [isDragging])
   useEffect(() => {
     if (!actionsMounted) return
     // Paint the transparent controls once before fading them in.
@@ -420,6 +434,13 @@ export function EmailCard({ email, swipes, sentView, account, selected: opened, 
         // Shift+click picks a range; it must not also select the text in between.
         if (event.shiftKey) event.preventDefault()
       }}
+      onClickCapture={(event) => {
+        // Swallow stray clicks fired immediately after a drag ends or is Escape-canceled.
+        if (isDragging || Date.now() - draggedAt.current < 250) {
+          event.preventDefault()
+          event.stopPropagation()
+        }
+      }}
       onClick={(event) => {
         if ((event.target as HTMLElement).closest('[data-row-action]')) return
         onSelect({ toggle: event.metaKey || event.ctrlKey, range: event.shiftKey })
@@ -451,7 +472,7 @@ export function EmailCard({ email, swipes, sentView, account, selected: opened, 
           </button>
         )
       })}
-      <div className={cn('mail-row-surface relative flex items-center gap-1 rounded-[inherit] pr-3 pl-1', density.row)}>
+      <div className={cn('mail-row-surface relative flex items-center gap-1 rounded-[inherit] pr-3', mailboxBar && account.color ? 'pl-1.5' : 'pl-1', density.row)}>
         {mailboxBar && account.color && (
           <AccountBar
             data-slot="mailbox-bar"
@@ -498,6 +519,7 @@ export function EmailCard({ email, swipes, sentView, account, selected: opened, 
             // not encounter two duplicate toggle controls per row.
             <span
               data-slot="email-avatar-select"
+              title={picked ? t('mail:deselectMessage') : t('mail:selectMessage')}
               className="mail-avatar-select group/avatar-pick relative block cursor-pointer rounded-full"
             >
               <SenderAvatar sender={counterpart} accountId={email.accountId} className={density.avatar} />
@@ -580,7 +602,7 @@ export function EmailCard({ email, swipes, sentView, account, selected: opened, 
                       ? categoryTitle
                       : sentView
                         ? <HighlightedRecipients to={email.to} terms={highlightTerms} />
-                        : <HighlightText text={groupDisplayName ?? displayName(email.from)} terms={highlightTerms} />}
+                        : <HighlightText text={groupDisplayName ?? displayName(resolvedFrom)} terms={highlightTerms} />}
                   </span>
                   {categoryGroup && (
                     <>
@@ -662,11 +684,19 @@ export function EmailCard({ email, swipes, sentView, account, selected: opened, 
             )}
           </div>
         </button>
-        {/* A fixed narrow strip, the same on every row so the dots line up. It only
-            shows the unread dot; read rows leave it empty. */}
-        <div data-slot="email-state" className="order-1 flex h-2 w-3 shrink-0 items-center justify-center">
+        {/* A fixed narrow strip, the same on every row so the dots line up.
+            Unread stays centered; replied / forwarded stays fixed 4px beneath it
+            so toggling read state never shifts its position. */}
+        <div data-slot="email-state" className="order-1 relative flex h-2 w-3 shrink-0 items-center justify-center">
           {(categoryGroup ? categoryGroup.unread > 0 : group ? group.unread > 0 : !email.isRead) && (
             <span role="img" aria-label={t('mail:unread')} className="pointer-events-none size-2 rounded-full bg-blue-500 dark:bg-blue-400" />
+          )}
+          {!isGroup && !email.localOnly && (email.isReplied || email.isForwarded) && (
+            <ResponseMarker
+              isReplied={email.isReplied}
+              isForwarded={email.isForwarded}
+              className="absolute top-[calc(100%+4px)] left-1/2 -translate-x-1/2"
+            />
           )}
         </div>
         <div className={cn('order-4 absolute right-3 flex h-7 items-center justify-end', density.actions)}>
@@ -753,15 +783,19 @@ export function EmailCard({ email, swipes, sentView, account, selected: opened, 
 
 /** Highlights only the actual recipient name inside the localized sent-row label (never "Para:" / "To:" / "No recipients"). */
 function HighlightedRecipients({ to, terms }: { to: EmailRecipients; terms?: readonly HighlightTerm[] }) {
+  const contactDirectory = useContactDirectory()
   const first = to.addresses[0]
-  if (!first || !terms || terms.length === 0) return recipientsLabel(to)
-  const name = displayName(first)
+  const effectiveTo: EmailRecipients = first
+    ? { ...to, addresses: [withContactName(contactDirectory, first), ...to.addresses.slice(1)] }
+    : to
+  if (!first || !terms || terms.length === 0) return <>{recipientsLabel(effectiveTo)}</>
+  const name = displayName(effectiveTo.addresses[0])
   const sentinel = '\0'
   const template = to.total > 1
     ? t('mail:toRecipientsMany', { name: sentinel, count: to.total })
     : t('mail:toRecipient', { name: sentinel })
   const splitAt = template.indexOf(sentinel)
-  if (splitAt < 0) return recipientsLabel(to)
+  if (splitAt < 0) return <>{recipientsLabel(effectiveTo)}</>
   const prefix = template.slice(0, splitAt)
   const suffix = template.slice(splitAt + sentinel.length)
   return (

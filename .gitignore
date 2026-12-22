@@ -142,4 +142,18 @@ trufflehog-*.json
 /mobile/ios/
 /mobile/android/
 /mobile/modules/unificamail-core-bridge/ios/UnificaMailMobileFfi.xcframework/
+/mobile/modules/unificamail-core-bridge/android/build/
 /mobile/modules/unificamail-core-bridge/android/src/main/jniLibs/
+
+# --- Segredos e ambiente: nunca versionar (exceto .env.example) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+CREDENCIAIS*
+SERVER_CREDENTIALS*

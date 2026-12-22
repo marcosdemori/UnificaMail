@@ -13,7 +13,7 @@ export const sidebar = [
   {
     label: 'Uso diário',
     translations: { en: 'Everyday Mail' },
-    items: ['docs/reading', 'docs/writing'],
+    items: ['docs/reading', 'docs/writing', 'docs/contacts'],
   },
   {
     label: 'Tradução e IA',

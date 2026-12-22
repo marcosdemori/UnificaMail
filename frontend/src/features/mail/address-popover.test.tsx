@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@/test/render'
+import { act, render, screen, waitFor, within } from '@/test/render'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Toaster } from '@/components/ui/toast'
@@ -21,6 +21,7 @@ import type {
   Folder,
   MailAddress,
 } from '@/generated/accounts'
+import { i18n } from '@/i18n'
 import { withTitleBar } from '@/test/title-bar'
 import { EmailView } from './email-view'
 import { distinctReplyTo } from './format'
@@ -202,7 +203,8 @@ describe('reader address chips and popovers', () => {
       await user.click(screen.getByRole('button', { name: 'Mostrar detalhes dos destinatários' }))
 
       const fromButtons = screen.getAllByRole('button', { name: 'Alice <alice@example.com>' })
-      const fullFromTrigger = fromButtons[1]
+      expect(fromButtons).toHaveLength(1)
+      const fullFromTrigger = fromButtons[0]
       expect(within(fullFromTrigger).getByText('Alice')).toHaveClass('font-bold')
       expect(within(fullFromTrigger).getByText('alice@example.com')).toHaveClass('text-blue-600')
       expect(fullFromTrigger).not.toHaveTextContent('<alice@example.com>')
@@ -212,8 +214,10 @@ describe('reader address chips and popovers', () => {
       expect(within(toTrigger).getByText('Bob')).toHaveClass('font-semibold')
       expect(within(toTrigger).getByText('<bob@example.com>')).toBeInTheDocument()
 
+      expect(screen.getByText('Para')).toBeInTheDocument()
+      expect(screen.getByText('Cc')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Carol <carol@example.com>' })).toBeInTheDocument()
-      expect(screen.getByText('Local:')).toBeInTheDocument()
+      expect(screen.getByText('Local')).toBeInTheDocument()
       expect(screen.getByText(/Caixa de entrada/)).toBeInTheDocument()
 
       await user.click(fromButtons[0])
@@ -250,6 +254,100 @@ describe('reader address chips and popovers', () => {
     }
   })
 
+  it('keeps sender inline without duplicating the address when the display name is absent or equals the address', () => {
+    const client = testClient([account])
+    const renderView = (from: MailAddress) => (
+      <TooltipProvider>
+        <EmailView
+          client={client}
+          email={makeDetail(makeSummary({ from }))}
+          accounts={[account]}
+          folders={[inbox]}
+          loading={false}
+          error={null}
+          downloading={false}
+          onDownload={vi.fn()}
+          onFlag={vi.fn()}
+          onClose={vi.fn()}
+          onRespond={vi.fn()}
+        />
+      </TooltipProvider>
+    )
+    const { rerender } = render(renderView(ALICE))
+    const namedButton = screen.getByRole('button', { name: 'Alice <alice@example.com>' })
+    expect(Array.from(namedButton.children).map((child) => child.textContent)).toEqual([
+      'Alice',
+      'alice@example.com',
+    ])
+
+    const addressOnly: MailAddress = { name: null, address: 'plain@example.com' }
+    rerender(renderView(addressOnly))
+    const addressOnlyButton = screen.getByRole('button', { name: addressOnly.address })
+    expect(Array.from(addressOnlyButton.children).map((child) => child.textContent)).toEqual([
+      addressOnly.address,
+    ])
+
+    rerender(renderView({ name: 'PLAIN@example.com', address: addressOnly.address }))
+    const duplicateNameButton = screen.getByRole('button', { name: addressOnly.address })
+    expect(Array.from(duplicateNameButton.children).map((child) => child.textContent)).toEqual([
+      addressOnly.address,
+    ])
+  })
+
+  it('shows a compact second-row recipient summary with up to five names and accurate remaining counts in pt-BR and en', async () => {
+    const client = testClient([account])
+    const renderView = (detail: EmailDetail) => (
+      <TooltipProvider>
+        <EmailView
+          client={client}
+          email={detail}
+          accounts={[account]}
+          folders={[inbox]}
+          loading={false}
+          error={null}
+          downloading={false}
+          onDownload={vi.fn()}
+          onFlag={vi.fn()}
+          onClose={vi.fn()}
+          onRespond={vi.fn()}
+        />
+      </TooltipProvider>
+    )
+    const user = userEvent.setup()
+    const { rerender } = render(renderView(makeDetail(makeSummary(), {
+      to: [BOB, CAROL, ALICE],
+      cc: [REPLY],
+      replyTo: [],
+    })))
+
+    expect(screen.getByText('Para:')).toBeInTheDocument()
+    expect(screen.getByText('Bob, Carol, Alice, Reply Desk')).toBeInTheDocument()
+
+    const many = Array.from({ length: 6 }, (_, index) => ({
+      name: `Person ${index + 1}`,
+      address: `p${index + 1}@example.com`,
+    }))
+    rerender(renderView(makeDetail(makeSummary(), { to: many, cc: [], replyTo: [] })))
+    expect(screen.getByText('Person 1, Person 2, Person 3, Person 4, Person 5 +1')).toBeInTheDocument()
+
+    try {
+      await act(async () => { await i18n.changeLanguage('en') })
+      expect(screen.getByText('To:')).toBeInTheDocument()
+      expect(screen.getByText('Person 1, Person 2, Person 3, Person 4, Person 5 +1 more')).toBeInTheDocument()
+    } finally {
+      await act(async () => { await i18n.changeLanguage('pt-BR') })
+    }
+
+    await user.click(screen.getByRole('button', { name: 'Mostrar detalhes dos destinatários' }))
+    const toggle = screen.getByRole('button', { name: 'Ocultar detalhes dos destinatários' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const details = screen.getByText('Local').closest('dl')!
+    expect(within(details).queryByText(/\+1/)).not.toBeInTheDocument()
+    expect(within(details).getByRole('button', { name: 'Person 6 <p6@example.com>' })).toBeInTheDocument()
+    expect(within(details).getByText('Para')).toBeInTheDocument()
+    expect(within(details).getByText('Local')).toBeInTheDocument()
+  })
+
   it('activates inactive ConversationView card on compact sender click and exposes expanded From/To/Cc/Reply-To chips', async () => {
     const client = testClient([account])
     const m1 = makeSummary({ id: 'm1', receivedAt: '2026-10-18T08:00:00.000Z' })
@@ -283,13 +381,16 @@ describe('reader address chips and popovers', () => {
     expect(await screen.findByRole('dialog', { name: 'Cartão de contato de alice@example.com' })).toBeInTheDocument()
     expect(screen.getByText('Corpo m1').closest('article')).toHaveAttribute('data-active', 'true')
 
-    // Expand m1's recipient summary to reveal clickable From/To/Cc/Reply-To chips.
+    // Expand m1's recipient summary to reveal clickable To/Cc/Reply-To chips, and verify clicking inside details does not collapse the card.
     await user.keyboard('{Escape}')
     const m1Card = screen.getByText('Corpo m1').closest('article')!
     await user.click(within(m1Card).getByRole('button', { name: 'Mostrar detalhes dos destinatários' }))
     expect(within(m1Card).getByRole('button', { name: 'Bob <bob@example.com>' })).toBeInTheDocument()
     expect(within(m1Card).getByRole('button', { name: 'Carol <carol@example.com>' })).toBeInTheDocument()
     expect(within(m1Card).getByRole('button', { name: 'Reply Desk <reply@example.com>' })).toBeInTheDocument()
+    await user.click(within(m1Card).getByText('Local'))
+    expect(within(m1Card).getByText('Corpo m1')).toBeInTheDocument()
+    expect(within(m1Card).getByRole('button', { name: 'Ocultar detalhes dos destinatários' })).toBeInTheDocument()
   })
 
   it('supports compose (+Shift), view contact, search exit from contact view, group, notifications, auto-summary, and Escape in Workbench', async () => {
@@ -354,7 +455,7 @@ describe('reader address chips and popovers', () => {
     card = await screen.findByRole('dialog', { name: 'Cartão de contato de bob@example.com' })
     await user.click(within(card).getByRole('button', { name: 'Mostrar e-mails deste contato' }))
     await waitFor(() => expect(client.listEmails).toHaveBeenCalledWith(
-      expect.objectContaining({ fromAddress: 'bob@example.com' }),
+      expect.objectContaining({ correspondentAddresses: ['bob@example.com'] }),
     ))
     expect(screen.getByText('Corpo m1')).toBeInTheDocument()
 

@@ -5,11 +5,24 @@ use std::{cmp::Reverse, collections::HashMap, collections::HashSet};
 use super::AccountService;
 use crate::{
     AppError,
+    contacts::{
+        CollectedContact, Contact, ContactEmail, ContactGroup, ContactInteractionStats,
+        ContactSource, CorrespondentAttachmentsPage, CsvExportResult, CsvImportResult,
+        EmailContextSnapshot, ExtractedContactProfile, LOCAL_DEFAULT_BOOK_ID,
+        MAX_CONTACT_DISPLAY_NAME_CHARS, MAX_CONTACT_EMAIL_LABEL_CHARS, MAX_CONTACT_EMAILS,
+        MAX_CONTACT_FIELD_CHARS, MAX_CONTACT_GROUP_NAME_CHARS, MAX_CONTACT_NOTES_CHARS,
+        MAX_CORRESPONDENT_ADDRESSES, MergeContactsInput, OrganizationPeer, UpsertContactGroupInput,
+        UpsertContactInput, VcardExportResult, VcardImportResult, csv, pinyin_match,
+        signature_extract, vcard,
+    },
     mail::{
-        ContactAggregation, ContactSenderPreview, ContactSuggestion, MailCategory,
+        ContactAggregation, ContactSenderPreview, ContactSuggestion, MailAddress, MailCategory,
         SavedContactAggregation, SenderRuleState, SenderRulesSnapshot,
     },
-    storage::contacts::{CandidateFilter, ContactStats},
+    storage::{
+        contacts::{CandidateFilter, ContactStats},
+        contacts_book::{ValidatedContactUpsert, ValidatedGroupUpsert, ValidatedMergeContacts},
+    },
 };
 
 /// Suggestions returned when the caller names no limit.
@@ -355,20 +368,39 @@ impl AccountService {
     }
 
     /// Recipient suggestions for a composer address field (sending.md
-    /// section 17.4): people written to first, then by weighted count, the
-    /// newest exchange and the address. Reads only mail already cached.
+    /// section 17.4): matching groups (when enabled), saved contacts, then
+    /// auto-collected history ranked by sent-first weighted score.
     pub fn mail_contacts(
         &self,
         query: &str,
         limit: Option<u32>,
     ) -> Result<Vec<ContactSuggestion>, AppError> {
-        self.suggest_contacts_scoped(query, limit, None)
+        self.suggest_contacts_with_options(query, limit, false, None)
+    }
+
+    pub fn mail_contacts_with_options(
+        &self,
+        query: &str,
+        limit: Option<u32>,
+        include_groups: bool,
+    ) -> Result<Vec<ContactSuggestion>, AppError> {
+        self.suggest_contacts_with_options(query, limit, include_groups, None)
     }
 
     pub(crate) fn suggest_contacts_scoped(
         &self,
         query: &str,
         limit: Option<u32>,
+        account_ids: Option<&[String]>,
+    ) -> Result<Vec<ContactSuggestion>, AppError> {
+        self.suggest_contacts_with_options(query, limit, false, account_ids)
+    }
+
+    pub(crate) fn suggest_contacts_with_options(
+        &self,
+        query: &str,
+        limit: Option<u32>,
+        include_groups: bool,
         account_ids: Option<&[String]>,
     ) -> Result<Vec<ContactSuggestion>, AppError> {
         let limit = limit.unwrap_or(DEFAULT_CONTACT_SUGGESTIONS);
@@ -379,21 +411,158 @@ impl AccountService {
         if query.chars().count() > MAX_SUGGESTION_QUERY_CHARS {
             return Err(AppError::validation("query"));
         }
-        if query.is_empty() {
+        if query.is_empty() || account_ids.is_some_and(|ids| ids.is_empty()) {
             return Ok(vec![]);
         }
         let wanted = query.to_lowercase();
+        let limit_usize = limit as usize;
+
+        let mut results: Vec<ContactSuggestion> = Vec::new();
+        let mut emitted_addresses: HashSet<String> = HashSet::new();
+
+        // Load saved contacts once (shared by group expansion, saved matching, and history dedup).
+        let saved_contacts = self.storage.list_contacts()?;
+        let saved_by_id: HashMap<&str, &Contact> =
+            saved_contacts.iter().map(|c| (c.id.as_str(), c)).collect();
+        let saved_addresses: HashSet<String> = saved_contacts
+            .iter()
+            .flat_map(|c| c.emails.iter().map(|e| e.address.clone()))
+            .collect();
+
+        // 1. Contact groups (when requested by composer).
+        if include_groups && results.len() < limit_usize {
+            let groups = self.storage.list_contact_groups()?;
+            for group in groups {
+                if results.len() >= limit_usize {
+                    break;
+                }
+                if group.member_contact_ids.is_empty() {
+                    continue;
+                }
+                let Some(name_match) = pinyin_match::match_name_span(&wanted, &group.name) else {
+                    continue;
+                };
+                let mut members = Vec::new();
+                let mut seen_member_addr = HashSet::new();
+                for cid in &group.member_contact_ids {
+                    if let Some(contact) = saved_by_id.get(cid.as_str())
+                        && let Some(primary) = contact
+                            .emails
+                            .iter()
+                            .find(|e| e.is_primary)
+                            .or_else(|| contact.emails.first())
+                        && seen_member_addr.insert(primary.address.clone())
+                    {
+                        members.push(MailAddress {
+                            name: Some(contact.display_name.clone()),
+                            address: primary.address.clone(),
+                        });
+                    }
+                }
+                if !members.is_empty() {
+                    results.push(ContactSuggestion {
+                        name: Some(group.name),
+                        name_match: Some(name_match),
+                        address: String::new(),
+                        contact_id: None,
+                        group_id: Some(group.id),
+                        group_members: members,
+                        is_saved: true,
+                    });
+                }
+            }
+        }
+
+        // 2. Saved contacts matching display_name, company, or any bound email address.
+        if results.len() < limit_usize && !saved_contacts.is_empty() {
+            let mut matched_saved: Vec<(&Contact, &ContactEmail, Option<[u32; 2]>)> = Vec::new();
+            for contact in &saved_contacts {
+                let display_match = pinyin_match::match_name_span(&wanted, &contact.display_name);
+                let company_hit = display_match.is_none()
+                    && !contact.company.is_empty()
+                    && pinyin_match::matches_name(&wanted, &contact.company);
+                for email in &contact.emails {
+                    if display_match.is_some()
+                        || company_hit
+                        || matches(&wanted, &email.address, None)
+                    {
+                        matched_saved.push((contact, email, display_match));
+                    }
+                }
+            }
+            if !matched_saved.is_empty() {
+                let matched_addrs: Vec<String> = matched_saved
+                    .iter()
+                    .map(|(_, e, _)| e.address.clone())
+                    .collect();
+                let mut stats_by_addr: HashMap<String, Person> = HashMap::new();
+                for (addr, st) in self.storage.contact_sent(&matched_addrs, account_ids)? {
+                    if st.count > 0 {
+                        let p = stats_by_addr.entry(addr).or_default();
+                        p.sent_to = true;
+                        p.add(st, SENT_WEIGHT);
+                    }
+                }
+                for (addr, st) in self.storage.contact_received(&matched_addrs, account_ids)? {
+                    stats_by_addr.entry(addr).or_default().add(st, 1);
+                }
+                matched_saved.sort_by_cached_key(|(contact, email, _)| {
+                    let st = stats_by_addr.get(&email.address);
+                    (
+                        !contact.is_starred,
+                        !email.is_primary,
+                        !st.is_some_and(|p| p.sent_to),
+                        Reverse(st.map_or(0, |p| p.score)),
+                        contact.display_name.to_lowercase(),
+                        email.address.clone(),
+                    )
+                });
+                for (contact, email, display_match) in matched_saved {
+                    if results.len() >= limit_usize {
+                        break;
+                    }
+                    if emitted_addresses.insert(email.address.clone()) {
+                        results.push(ContactSuggestion {
+                            name: Some(contact.display_name.clone()),
+                            name_match: display_match,
+                            address: email.address.clone(),
+                            contact_id: Some(contact.id.clone()),
+                            group_id: None,
+                            group_members: Vec::new(),
+                            is_saved: true,
+                        });
+                    }
+                }
+            }
+        }
+
+        // 3. Auto-collected history candidates (scoped by `account_ids`).
+        let remaining = limit_usize.saturating_sub(results.len());
+        if remaining == 0 {
+            return Ok(results);
+        }
+
         let own: HashSet<String> = self
             .storage
             .contact_own_addresses(account_ids)?
             .into_iter()
             .collect();
+        let blocked = self.storage.blocked_sender_addresses()?;
+        let suppressed = self.storage.suppressed_suggestion_set()?;
         let candidates: Vec<String> = self
             .storage
             .contact_candidates(&prefilter(query), account_ids)?
             .into_iter()
-            .filter(|address| !own.contains(address) && !no_reply(address))
+            .filter(|address| {
+                !own.contains(address)
+                    && !no_reply(address)
+                    && !saved_addresses.contains(address)
+                    && !emitted_addresses.contains(address)
+                    && !blocked.contains(address)
+                    && !suppressed.contains(address)
+            })
             .collect();
+
         // People written to rank first, so the others are counted only when
         // too few of them match.
         let mut written: HashMap<String, Person> = HashMap::new();
@@ -420,7 +589,7 @@ impl AccountService {
             })
         };
         let mut ranked: Vec<(String, Person)> = matching(written).collect();
-        if ranked.len() < limit as usize {
+        if ranked.len() < remaining {
             let mut received: HashMap<String, Person> = HashMap::new();
             for (address, stats) in self.storage.contact_received(&others, account_ids)? {
                 received.entry(address).or_default().add(stats, 1);
@@ -435,15 +604,571 @@ impl AccountService {
                 address.clone(),
             )
         });
-        ranked.truncate(limit as usize);
-        Ok(ranked
-            .into_iter()
-            .map(|(address, person)| ContactSuggestion {
-                name: person.name.map(|(_, name)| name),
+        ranked.truncate(remaining);
+        results.extend(ranked.into_iter().map(|(address, person)| {
+            let name = person.name.map(|(_, name)| name);
+            let name_match = name
+                .as_deref()
+                .and_then(|value| pinyin_match::match_name_span(&wanted, value));
+            ContactSuggestion {
+                name,
+                name_match,
                 address,
+                contact_id: None,
+                group_id: None,
+                group_members: Vec::new(),
+                is_saved: false,
+            }
+        }));
+        Ok(results)
+    }
+
+    // ---------------------------------------------------------------------
+    // Local-first Contact Book CRUD, Collected Contacts, Suppressions & vCard
+    // ---------------------------------------------------------------------
+
+    pub fn list_contacts(&self) -> Result<Vec<Contact>, AppError> {
+        self.storage.list_contacts()
+    }
+
+    pub fn get_contact(&self, id: &str) -> Result<Option<Contact>, AppError> {
+        let id = id.trim();
+        if id.is_empty() {
+            return Err(AppError::validation("id"));
+        }
+        self.storage.get_contact(id)
+    }
+
+    pub fn upsert_contact(&mut self, input: UpsertContactInput) -> Result<Contact, AppError> {
+        let display_name = clean_required_field(
+            &input.display_name,
+            MAX_CONTACT_DISPLAY_NAME_CHARS,
+            "displayName",
+        )?;
+        let company = clean_optional_field(&input.company, MAX_CONTACT_FIELD_CHARS, "company")?;
+        let title = clean_optional_field(&input.title, MAX_CONTACT_FIELD_CHARS, "title")?;
+        let phone = clean_optional_field(&input.phone, MAX_CONTACT_FIELD_CHARS, "phone")?;
+        let notes = clean_notes_field(&input.notes, MAX_CONTACT_NOTES_CHARS, "notes")?;
+
+        if input.emails.is_empty() || input.emails.len() > MAX_CONTACT_EMAILS {
+            return Err(AppError::validation("emails"));
+        }
+        let mut seen = HashSet::new();
+        let mut emails = Vec::with_capacity(input.emails.len());
+        for item in input.emails {
+            let address = normalize_exact_sender_address(&item.address, "emails")?;
+            if !seen.insert(address.clone()) {
+                return Err(AppError::validation("emails"));
+            }
+            let label = clean_optional_field(&item.label, MAX_CONTACT_EMAIL_LABEL_CHARS, "emails")?;
+            emails.push(ContactEmail {
+                address,
+                label,
+                is_primary: item.is_primary,
+            });
+        }
+        // Guarantee exactly one primary email.
+        if let Some(primary_idx) = emails.iter().position(|e| e.is_primary) {
+            for (idx, email) in emails.iter_mut().enumerate() {
+                email.is_primary = idx == primary_idx;
+            }
+        } else if let Some(first) = emails.first_mut() {
+            first.is_primary = true;
+        }
+
+        let id = input
+            .id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned);
+
+        self.storage.upsert_contact(ValidatedContactUpsert {
+            id,
+            book_id: LOCAL_DEFAULT_BOOK_ID.to_owned(),
+            display_name,
+            emails,
+            company,
+            title,
+            phone,
+            notes,
+            is_starred: input.is_starred,
+            source: ContactSource::Manual,
+            group_ids: input.group_ids,
+        })
+    }
+
+    pub fn delete_contact(&mut self, id: &str) -> Result<bool, AppError> {
+        let id = id.trim();
+        if id.is_empty() {
+            return Err(AppError::validation("id"));
+        }
+        self.storage.delete_contact(id)
+    }
+
+    pub fn list_contact_groups(&self) -> Result<Vec<ContactGroup>, AppError> {
+        self.storage.list_contact_groups()
+    }
+
+    pub fn upsert_contact_group(
+        &mut self,
+        input: UpsertContactGroupInput,
+    ) -> Result<(ContactGroup, Vec<String>), AppError> {
+        let name = clean_required_field(&input.name, MAX_CONTACT_GROUP_NAME_CHARS, "name")?;
+        let id = input
+            .id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned);
+        self.storage.upsert_contact_group(ValidatedGroupUpsert {
+            id,
+            book_id: LOCAL_DEFAULT_BOOK_ID.to_owned(),
+            name,
+            member_contact_ids: input.member_contact_ids,
+        })
+    }
+
+    pub fn delete_contact_group(&mut self, id: &str) -> Result<(bool, Vec<String>), AppError> {
+        let id = id.trim();
+        if id.is_empty() {
+            return Err(AppError::validation("id"));
+        }
+        self.storage.delete_contact_group(id)
+    }
+
+    /// Auto-collected correspondents discovered from cached mail & sent outbox,
+    /// excluding own addresses, `noreply`, already-saved contacts, blocked
+    /// senders, and explicitly suppressed suggestion addresses.
+    pub fn list_collected_contacts(
+        &self,
+        query: Option<&str>,
+        limit: Option<u32>,
+    ) -> Result<Vec<CollectedContact>, AppError> {
+        const DEFAULT_COLLECTED_LIMIT: u32 = 200;
+        const MAX_COLLECTED_LIMIT: u32 = 500;
+        let limit = limit.unwrap_or(DEFAULT_COLLECTED_LIMIT);
+        if !(1..=MAX_COLLECTED_LIMIT).contains(&limit) {
+            return Err(AppError::validation("limit"));
+        }
+        let trimmed_query = query.map(str::trim).filter(|q| !q.is_empty());
+        if let Some(q) = trimmed_query
+            && q.chars().count() > MAX_SUGGESTION_QUERY_CHARS
+        {
+            return Err(AppError::validation("query"));
+        }
+
+        let own: HashSet<String> = self
+            .storage
+            .contact_own_addresses(None)?
+            .into_iter()
+            .collect();
+        let saved = self.storage.saved_contact_addresses()?;
+        let blocked = self.storage.blocked_sender_addresses()?;
+        let suppressed = self.storage.suppressed_suggestion_set()?;
+
+        let filter = trimmed_query.map(prefilter).unwrap_or(CandidateFilter::All);
+        let candidates: Vec<String> = self
+            .storage
+            .contact_candidates(&filter, None)?
+            .into_iter()
+            .filter(|address| {
+                !own.contains(address)
+                    && !no_reply(address)
+                    && !saved.contains(address)
+                    && !blocked.contains(address)
+                    && !suppressed.contains(address)
+            })
+            .collect();
+        if candidates.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        #[derive(Default)]
+        struct Row {
+            sent_count: u32,
+            received_count: u32,
+            last: String,
+            name: Option<(String, String)>,
+        }
+        let mut by_addr: HashMap<String, Row> = HashMap::new();
+        for (address, st) in self.storage.contact_sent(&candidates, None)? {
+            let entry = by_addr.entry(address).or_default();
+            entry.sent_count = entry.sent_count.saturating_add(st.count);
+            if entry.last < st.last {
+                entry.last = st.last;
+            }
+            if let Some(named) = st.name
+                && entry.name.as_ref().is_none_or(|cur| cur < &named)
+            {
+                entry.name = Some(named);
+            }
+        }
+        for (address, st) in self.storage.contact_received(&candidates, None)? {
+            let entry = by_addr.entry(address).or_default();
+            entry.received_count = entry.received_count.saturating_add(st.count);
+            if entry.last < st.last {
+                entry.last = st.last;
+            }
+            if let Some(named) = st.name
+                && entry.name.as_ref().is_none_or(|cur| cur < &named)
+            {
+                entry.name = Some(named);
+            }
+        }
+
+        let wanted = trimmed_query.map(str::to_lowercase);
+        let mut items: Vec<(String, Row)> = by_addr
+            .into_iter()
+            .filter(|(addr, row)| {
+                if row.sent_count == 0 && row.received_count == 0 {
+                    return false;
+                }
+                match &wanted {
+                    Some(w) => matches(w, addr, row.name.as_ref().map(|(_, n)| n.as_str())),
+                    None => true,
+                }
+            })
+            .collect();
+        items.sort_by_cached_key(|(addr, row)| {
+            let score = row
+                .sent_count
+                .saturating_mul(SENT_WEIGHT)
+                .saturating_add(row.received_count);
+            (
+                row.sent_count == 0,
+                Reverse(score),
+                Reverse(row.last.clone()),
+                addr.clone(),
+            )
+        });
+        items.truncate(limit as usize);
+        Ok(items
+            .into_iter()
+            .map(|(address, row)| CollectedContact {
+                address,
+                name: row.name.map(|(_, n)| n),
+                sent_count: row.sent_count,
+                received_count: row.received_count,
+                last_interaction_at: row.last,
             })
             .collect())
     }
+
+    pub fn list_suppressed_suggestions(&self) -> Result<Vec<String>, AppError> {
+        self.storage.list_suppressed_suggestions()
+    }
+
+    pub fn set_suggestion_suppression(
+        &mut self,
+        address: &str,
+        suppressed: bool,
+    ) -> Result<(), AppError> {
+        let address = normalize_exact_sender_address(address, "address")?;
+        self.storage
+            .set_suggestion_suppression(&address, suppressed)
+    }
+
+    pub fn import_contacts_vcard(
+        &mut self,
+        vcard_text: &str,
+    ) -> Result<(VcardImportResult, Vec<String>, Vec<String>), AppError> {
+        let parsed = vcard::parse_vcards(vcard_text)?;
+        self.storage
+            .import_parsed_vcards(parsed.cards, parsed.skipped)
+    }
+
+    pub fn export_contacts_vcard(
+        &self,
+        contact_ids: Option<&[String]>,
+    ) -> Result<VcardExportResult, AppError> {
+        let mut contacts = self.storage.list_contacts()?;
+        if let Some(ids) = contact_ids {
+            let wanted: HashSet<&str> = ids.iter().map(String::as_str).collect();
+            contacts.retain(|c| wanted.contains(c.id.as_str()));
+        }
+        let groups = self.storage.list_contact_groups()?;
+        let group_names: HashMap<String, String> =
+            groups.into_iter().map(|g| (g.id, g.name)).collect();
+        let ids: Vec<String> = contacts.iter().map(|c| c.id.clone()).collect();
+        let extras = self.storage.export_contact_vcard_extras(&ids)?;
+        let vcard_text = vcard::export_vcards(&contacts, &group_names, &extras);
+        let count = u32::try_from(contacts.len()).unwrap_or(u32::MAX);
+        Ok(VcardExportResult { vcard_text, count })
+    }
+
+    pub fn merge_contacts(
+        &mut self,
+        input: MergeContactsInput,
+    ) -> Result<(Contact, Vec<String>), AppError> {
+        let target_id = input.target_id.trim();
+        if target_id.is_empty() {
+            return Err(AppError::validation("targetId"));
+        }
+        if input.source_ids.is_empty() || input.source_ids.len() > 32 {
+            return Err(AppError::validation("sourceIds"));
+        }
+        let mut source_ids = Vec::with_capacity(input.source_ids.len());
+        let mut seen = HashSet::new();
+        for raw in &input.source_ids {
+            let sid = raw.trim();
+            if sid.is_empty() || sid == target_id || !seen.insert(sid.to_owned()) {
+                return Err(AppError::validation("sourceIds"));
+            }
+            source_ids.push(sid.to_owned());
+        }
+        let display_name = clean_required_field(
+            &input.display_name,
+            MAX_CONTACT_DISPLAY_NAME_CHARS,
+            "displayName",
+        )?;
+        let primary_address = match input.primary_address.as_deref().map(str::trim) {
+            Some(addr) if !addr.is_empty() => {
+                Some(normalize_exact_sender_address(addr, "primaryAddress")?)
+            }
+            _ => None,
+        };
+        let company = clean_optional_field(&input.company, MAX_CONTACT_FIELD_CHARS, "company")?;
+        let title = clean_optional_field(&input.title, MAX_CONTACT_FIELD_CHARS, "title")?;
+        let phone = clean_optional_field(&input.phone, MAX_CONTACT_FIELD_CHARS, "phone")?;
+        let notes = clean_notes_field(&input.notes, MAX_CONTACT_NOTES_CHARS, "notes")?;
+
+        self.storage.merge_contacts(ValidatedMergeContacts {
+            target_id: target_id.to_owned(),
+            source_ids,
+            display_name,
+            primary_address,
+            company,
+            title,
+            phone,
+            notes,
+            is_starred: input.is_starred,
+        })
+    }
+
+    pub fn import_contacts_csv(
+        &mut self,
+        csv_text: &str,
+    ) -> Result<(CsvImportResult, Vec<String>, Vec<String>), AppError> {
+        let parsed = csv::parse_csv_contacts(csv_text)?;
+        let (res, touched, groups) = self
+            .storage
+            .import_parsed_vcards(parsed.cards, parsed.skipped)?;
+        Ok((
+            CsvImportResult {
+                imported: res.imported,
+                updated: res.updated,
+                skipped: res.skipped,
+            },
+            touched,
+            groups,
+        ))
+    }
+
+    pub fn export_contacts_csv(
+        &self,
+        contact_ids: Option<&[String]>,
+    ) -> Result<CsvExportResult, AppError> {
+        let mut contacts = self.storage.list_contacts()?;
+        if let Some(ids) = contact_ids {
+            let wanted: HashSet<&str> = ids.iter().map(String::as_str).collect();
+            contacts.retain(|c| wanted.contains(c.id.as_str()));
+        }
+        let groups = self.storage.list_contact_groups()?;
+        let group_names: HashMap<String, String> =
+            groups.into_iter().map(|g| (g.id, g.name)).collect();
+        let csv_text = csv::export_csv_contacts(&contacts, &group_names);
+        let count = u32::try_from(contacts.len()).unwrap_or(u32::MAX);
+        Ok(CsvExportResult { csv_text, count })
+    }
+
+    pub fn list_contact_interaction_stats(
+        &self,
+        account_ids: Option<&[String]>,
+    ) -> Result<Vec<ContactInteractionStats>, AppError> {
+        self.storage.list_contact_interaction_stats(account_ids)
+    }
+
+    pub fn list_correspondent_attachments(
+        &self,
+        addresses: &[String],
+        account_ids: Option<&[String]>,
+        limit: Option<u32>,
+    ) -> Result<CorrespondentAttachmentsPage, AppError> {
+        if addresses.is_empty() || addresses.len() > MAX_CORRESPONDENT_ADDRESSES {
+            return Err(AppError::validation("addresses"));
+        }
+        let limit = limit.unwrap_or(40).clamp(1, 100);
+        let mut normalized = Vec::with_capacity(addresses.len());
+        for raw in addresses {
+            let addr = normalize_exact_sender_address(raw, "addresses")?;
+            if !normalized.contains(&addr) {
+                normalized.push(addr);
+            }
+        }
+        self.storage
+            .list_correspondent_attachments(&normalized, account_ids, limit)
+    }
+
+    pub fn list_organization_peers(
+        &self,
+        addresses: &[String],
+        company: Option<&str>,
+        account_ids: Option<&[String]>,
+        exclude_contact_id: Option<&str>,
+        limit: Option<u32>,
+    ) -> Result<Vec<OrganizationPeer>, AppError> {
+        if addresses.len() > MAX_CORRESPONDENT_ADDRESSES {
+            return Err(AppError::validation("addresses"));
+        }
+        let mut normalized = Vec::with_capacity(addresses.len());
+        for raw in addresses {
+            if let Ok(addr) = normalize_exact_sender_address(raw, "addresses")
+                && !normalized.contains(&addr)
+            {
+                normalized.push(addr);
+            }
+        }
+        let limit = limit.unwrap_or(8).clamp(1, 32) as usize;
+        self.storage.list_organization_peers(
+            &normalized,
+            company,
+            account_ids,
+            exclude_contact_id,
+            limit,
+        )
+    }
+
+    pub fn email_context_snapshot(
+        &self,
+        email_id: &str,
+        account_ids: Option<&[String]>,
+        focus_address: Option<&str>,
+    ) -> Result<EmailContextSnapshot, AppError> {
+        let email_id = email_id.trim();
+        if email_id.is_empty() {
+            return Err(AppError::validation("emailId"));
+        }
+        let focus = match focus_address.map(str::trim).filter(|s| !s.is_empty()) {
+            Some(addr) => Some(normalize_exact_sender_address(addr, "focusAddress")?),
+            None => None,
+        };
+        self.storage
+            .email_context_snapshot(email_id, account_ids, focus.as_deref())
+    }
+
+    pub fn extract_contact_signature_offline(
+        &self,
+        addresses: &[String],
+    ) -> Result<ExtractedContactProfile, AppError> {
+        if addresses.is_empty() || addresses.len() > MAX_CONTACT_EMAILS {
+            return Err(AppError::validation("addresses"));
+        }
+        let mut normalized = Vec::with_capacity(addresses.len());
+        for raw in addresses {
+            let addr = normalize_exact_sender_address(raw, "addresses")?;
+            if !normalized.contains(&addr) {
+                normalized.push(addr);
+            }
+        }
+        let bodies = self
+            .storage
+            .latest_inbound_plain_bodies(&normalized, None, 3)?;
+        for (email_id, received_at, plain_text) in bodies {
+            let extracted = signature_extract::extract_from_plain_text(
+                &plain_text,
+                Some(email_id),
+                Some(received_at),
+            );
+            if extracted.phone.is_some() || extracted.company.is_some() || extracted.title.is_some()
+            {
+                return Ok(extracted);
+            }
+        }
+        Ok(ExtractedContactProfile::default())
+    }
+
+    pub(crate) fn latest_inbound_plain_bodies(
+        &self,
+        addresses: &[String],
+        allowed_account_ids: Option<&[String]>,
+        limit: usize,
+    ) -> Result<Vec<(String, String, String)>, AppError> {
+        self.storage
+            .latest_inbound_plain_bodies(addresses, allowed_account_ids, limit)
+    }
+
+    /// Saves explicit UI-composed draft recipients into `local-default` when
+    /// undo-send finishes and `compose.auto_save_contacts` is enabled.
+    /// Returns the created contact IDs for E2EE sync dirty marking.
+    pub(crate) fn auto_save_sent_draft_recipients(
+        &mut self,
+        draft_id: &str,
+    ) -> Result<Vec<String>, AppError> {
+        let Some((origin, addresses)) = self.storage.draft_recipients_for_auto_save(draft_id)?
+        else {
+            return Ok(Vec::new());
+        };
+        if origin != crate::drafts::types::DraftOrigin::User {
+            return Ok(Vec::new());
+        }
+        let own: HashSet<String> = self
+            .storage
+            .contact_own_addresses(None)?
+            .into_iter()
+            .collect();
+        let mut eligible = Vec::new();
+        for addr in addresses {
+            let Ok(normalized) = normalize_exact_sender_address(&addr.address, "address") else {
+                continue;
+            };
+            if own.contains(&normalized) || no_reply(&normalized) {
+                continue;
+            }
+            eligible.push((addr.name, normalized));
+        }
+        self.storage.auto_save_sent_recipients(&eligible)
+    }
+}
+
+fn clean_required_field(
+    raw: &str,
+    max_chars: usize,
+    field: &'static str,
+) -> Result<String, AppError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed.chars().count() > max_chars
+        || trimmed.chars().any(char::is_control)
+    {
+        return Err(AppError::validation(field));
+    }
+    Ok(trimmed.to_owned())
+}
+
+fn clean_optional_field(
+    raw: &str,
+    max_chars: usize,
+    field: &'static str,
+) -> Result<String, AppError> {
+    let trimmed = raw.trim();
+    if trimmed.chars().count() > max_chars || trimmed.chars().any(char::is_control) {
+        return Err(AppError::validation(field));
+    }
+    Ok(trimmed.to_owned())
+}
+
+fn clean_notes_field(raw: &str, max_chars: usize, field: &'static str) -> Result<String, AppError> {
+    let normalized = raw.replace("\r\n", "\n").replace('\r', "\n");
+    let trimmed = normalized.trim();
+    if trimmed.chars().count() > max_chars
+        || trimmed
+            .chars()
+            .any(|c| c.is_control() && c != '\n' && c != '\t')
+    {
+        return Err(AppError::validation(field));
+    }
+    Ok(trimmed.to_owned())
 }
 
 /// One candidate address with both sources merged.
@@ -477,19 +1202,24 @@ impl Person {
 /// position in SQL; otherwise its longest such run must be contained, and
 /// without one every address is a candidate.
 fn prefilter(query: &str) -> CandidateFilter {
+    let pinyin = query.to_lowercase().bytes().any(|b| b.is_ascii_lowercase());
     let caseless = |c: char| {
         c.is_ascii()
             || (c.to_lowercase().eq(std::iter::once(c)) && c.to_uppercase().eq(std::iter::once(c)))
     };
     if query.chars().all(caseless) {
-        return CandidateFilter::Prefix(query.to_ascii_lowercase());
+        return CandidateFilter::Prefix {
+            text: query.to_ascii_lowercase(),
+            pinyin,
+        };
     }
     query
         .split(|c: char| !caseless(c))
         .max_by_key(|run| run.chars().count())
         .filter(|run| !run.is_empty())
-        .map_or(CandidateFilter::All, |run| {
-            CandidateFilter::Contains(run.to_ascii_lowercase())
+        .map_or(CandidateFilter::All, |run| CandidateFilter::Contains {
+            text: run.to_ascii_lowercase(),
+            pinyin,
         })
 }
 
@@ -502,7 +1232,8 @@ fn no_reply(address: &str) -> bool {
 
 /// `wanted` is the lowercased query. Matches the start of the address, the
 /// start of its domain, or the start of any word of the name (words split at
-/// whitespace, `.`, `-` and `_`); a name with CJK text matches anywhere.
+/// whitespace, `.`, `-` and `_`); names with CJK text also match substrings
+/// and Han Pinyin initials / full or prefix Pinyin.
 pub(crate) fn matches(wanted: &str, address: &str, name: Option<&str>) -> bool {
     let address = address.to_lowercase();
     if address.starts_with(wanted)
@@ -512,33 +1243,7 @@ pub(crate) fn matches(wanted: &str, address: &str, name: Option<&str>) -> bool {
     {
         return true;
     }
-    let Some(name) = name.map(str::to_lowercase) else {
-        return false;
-    };
-    if name.chars().any(is_cjk) {
-        return name.contains(wanted);
-    }
-    name.match_indices(wanted).any(|(at, _)| {
-        name[..at]
-            .chars()
-            .next_back()
-            .is_none_or(|c| c.is_whitespace() || matches!(c, '.' | '-' | '_'))
-    })
-}
-
-/// Han, kana and Hangul.
-fn is_cjk(c: char) -> bool {
-    matches!(c as u32,
-        0x1100..=0x11FF
-        | 0x2E80..=0x2FDF
-        | 0x3040..=0x30FF
-        | 0x3130..=0x318F
-        | 0x31F0..=0x31FF
-        | 0x3400..=0x4DBF
-        | 0x4E00..=0x9FFF
-        | 0xAC00..=0xD7AF
-        | 0xF900..=0xFAFF
-        | 0x20000..=0x3134F)
+    name.is_some_and(|value| pinyin_match::matches_name(wanted, value))
 }
 
 #[cfg(test)]
@@ -599,12 +1304,211 @@ mod tests {
     #[test]
     fn the_sql_prefilter_never_loses_a_match() {
         use CandidateFilter::{All, Contains, Prefix};
-        assert_eq!(prefilter("Alice L"), Prefix("alice l".into()));
-        assert_eq!(prefilter("张三"), Prefix("张三".into()));
+        assert_eq!(
+            prefilter("Alice L"),
+            Prefix {
+                text: "alice l".into(),
+                pinyin: true,
+            }
+        );
+        assert_eq!(
+            prefilter("张三"),
+            Prefix {
+                text: "张三".into(),
+                pinyin: false,
+            }
+        );
         // Cased non-ASCII text is folded only in Rust, so the longest run
         // without it must be contained, or nothing is filtered.
-        assert_eq!(prefilter("Özil"), Contains("zil".into()));
-        assert_eq!(prefilter("josé"), Contains("jos".into()));
+        assert_eq!(
+            prefilter("Özil"),
+            Contains {
+                text: "zil".into(),
+                pinyin: true,
+            }
+        );
+        assert_eq!(
+            prefilter("josé"),
+            Contains {
+                text: "jos".into(),
+                pinyin: true,
+            }
+        );
+        // Even when the longest caseless run has no ASCII letters, `pinyin` stays true
+        // because another segment of the full query contains ASCII letters.
+        assert_eq!(
+            prefilter("张三Éz"),
+            Contains {
+                text: "张三".into(),
+                pinyin: true,
+            }
+        );
         assert_eq!(prefilter("É"), All);
+    }
+    #[test]
+    fn auto_save_sent_recipients_only_saves_eligible_user_draft_addresses() {
+        use std::sync::Arc;
+
+        use serde_json::json;
+        use tempfile::TempDir;
+        use uuid::Uuid;
+
+        use crate::accounts::sync_plan::tests::config;
+        use crate::drafts::types::DraftOrigin;
+        use crate::secrets::test_support::MemorySecrets;
+
+        let dir = TempDir::new().unwrap();
+        let mut service =
+            AccountService::open(dir.path(), Arc::new(MemorySecrets::default())).unwrap();
+        let mut account_config = config(json!({"kind": "direct"}));
+        account_config["emailAddress"] = json!("me@example.com");
+        service
+            .create(
+                serde_json::from_value(json!({
+                    "requestId": Uuid::new_v4().to_string(),
+                    "config": account_config,
+                }))
+                .unwrap(),
+            )
+            .unwrap();
+
+        // An already-saved address stays untouched.
+        service
+            .upsert_contact(UpsertContactInput {
+                id: None,
+                display_name: "旧联系人".into(),
+                emails: vec![crate::contacts::ContactEmailInput {
+                    address: "saved@example.org".into(),
+                    label: String::new(),
+                    is_primary: true,
+                }],
+                ..Default::default()
+            })
+            .unwrap();
+        // A suppressed address (a past typo) is skipped.
+        service
+            .set_suggestion_suppression("typo@example.org", true)
+            .unwrap();
+
+        let draft = service
+            .draft_create(
+                serde_json::from_value(json!({
+                    "accountId": null,
+                    "to": [
+                        {"name": "新朋友", "address": "new@example.org"},
+                        {"name": "Saved", "address": "saved@example.org"},
+                        {"name": "Me", "address": "me@example.com"},
+                        {"name": null, "address": "noreply@example.org"},
+                        {"name": null, "address": "typo@example.org"}
+                    ],
+                    "cc": [{"name": null, "address": "cc@example.org"}],
+                    "bcc": [{"name": "密送", "address": "bcc@example.org"}],
+                    "subject": "Hi",
+                    "bodyHtml": "<p>Hi</p>",
+                    "clientMutationId": Uuid::new_v4().to_string(),
+                }))
+                .unwrap(),
+                "",
+                DraftOrigin::User,
+            )
+            .unwrap();
+
+        let created = service.auto_save_sent_draft_recipients(&draft.id).unwrap();
+        assert_eq!(created.len(), 3);
+        let mut by_address: HashMap<String, String> = HashMap::new();
+        for contact in service.list_contacts().unwrap() {
+            for email in contact.emails {
+                by_address.insert(email.address, contact.display_name.clone());
+            }
+        }
+        assert_eq!(
+            by_address.get("new@example.org").map(String::as_str),
+            Some("新朋友")
+        );
+        assert_eq!(
+            by_address.get("cc@example.org").map(String::as_str),
+            Some("cc")
+        );
+        assert_eq!(
+            by_address.get("bcc@example.org").map(String::as_str),
+            Some("密送")
+        );
+        assert!(!by_address.contains_key("me@example.com"));
+        assert!(!by_address.contains_key("noreply@example.org"));
+        assert!(!by_address.contains_key("typo@example.org"));
+        assert_eq!(
+            by_address.get("saved@example.org").map(String::as_str),
+            Some("旧联系人")
+        );
+
+        // A second run is idempotent, and a missing draft is a no-op.
+        assert!(
+            service
+                .auto_save_sent_draft_recipients(&draft.id)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            service
+                .auto_save_sent_draft_recipients("00000000-0000-4000-8000-000000000000")
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(service.list_contacts().unwrap().len(), 4);
+    }
+
+    #[test]
+    fn auto_save_ignores_mcp_and_ai_drafts() {
+        use std::sync::Arc;
+
+        use serde_json::json;
+        use tempfile::TempDir;
+        use uuid::Uuid;
+
+        use crate::accounts::sync_plan::tests::config;
+        use crate::drafts::types::DraftOrigin;
+        use crate::secrets::test_support::MemorySecrets;
+
+        let dir = TempDir::new().unwrap();
+        let mut service =
+            AccountService::open(dir.path(), Arc::new(MemorySecrets::default())).unwrap();
+        let mut account_config = config(json!({"kind": "direct"}));
+        account_config["emailAddress"] = json!("me@example.com");
+        service
+            .create(
+                serde_json::from_value(json!({
+                    "requestId": Uuid::new_v4().to_string(),
+                    "config": account_config,
+                }))
+                .unwrap(),
+            )
+            .unwrap();
+
+        for origin in [DraftOrigin::Mcp, DraftOrigin::Ai] {
+            let draft = service
+                .draft_create(
+                    serde_json::from_value(json!({
+                        "accountId": null,
+                        "to": [{"name": null, "address": "ai-sent@example.org"}],
+                        "cc": [],
+                        "bcc": [],
+                        "subject": "Hi",
+                        "bodyHtml": "<p>Hi</p>",
+                        "clientMutationId": Uuid::new_v4().to_string(),
+                    }))
+                    .unwrap(),
+                    "",
+                    origin,
+                )
+                .unwrap();
+            assert!(
+                service
+                    .auto_save_sent_draft_recipients(&draft.id)
+                    .unwrap()
+                    .is_empty(),
+                "{origin:?}"
+            );
+        }
+        assert!(service.list_contacts().unwrap().is_empty());
     }
 }

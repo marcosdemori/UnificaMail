@@ -6,7 +6,7 @@ pub(crate) use attachments::inline_image_supported;
 mod alias_smtp;
 pub mod backend;
 pub(crate) mod bodies;
-mod contacts;
+pub(crate) mod contacts;
 mod deletions;
 pub(crate) mod draft_connection;
 mod drafts;
@@ -16,6 +16,7 @@ mod identities;
 mod moves;
 pub(crate) mod oauth;
 pub(crate) mod oauth_sessions;
+mod offline;
 mod openpgp;
 mod openpgp_send;
 pub(crate) mod outbox;
@@ -116,7 +117,16 @@ impl AccountService {
     }
 
     pub fn open(path: &Path, secrets: Arc<dyn SecretStore>) -> Result<Self, AppError> {
-        let storage = Storage::open(path)?;
+        Self::open_with(path, secrets, None, None)
+    }
+
+    pub(crate) fn open_with(
+        path: &Path,
+        secrets: Arc<dyn SecretStore>,
+        diagnostics: Option<crate::diagnostics::DiagnosticSink>,
+        on_migration_progress: Option<&dyn Fn(crate::MigrationProgress)>,
+    ) -> Result<Self, AppError> {
+        let storage = Storage::open_with(path, diagnostics, on_migration_progress)?;
         let diagnostics = storage.diagnostics.clone();
         let mut service = Self {
             storage,

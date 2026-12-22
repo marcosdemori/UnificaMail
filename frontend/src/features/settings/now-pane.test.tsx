@@ -20,7 +20,19 @@ async function renderPane(now?: Partial<NowSettings>) {
   return { client, group }
 }
 
-const ID = { 'Códigos de verificação': 'codes', Rascunhos: 'drafts', 'Enquanto você esteve fora': 'away', 'Caixa de entrada': 'inbox', Limpeza: 'cleanup', Ultimamente: 'activity', 'Anexos recentes': 'attachments' } as Record<string, string>
+const ID = {
+  'Códigos de verificação': 'codes',
+  Rascunhos: 'drafts',
+  'Eventos e tarefas': 'actions',
+  'Aguardando sua resposta': 'replies',
+  'Enquanto você esteve fora': 'away',
+  'Caixa de entrada': 'inbox',
+  'Agendados e adiados': 'schedule',
+  Limpeza: 'cleanup',
+  Ultimamente: 'activity',
+  'Revisão semanal': 'weekly',
+  'Anexos recentes': 'attachments',
+} as Record<string, string>
 const names = (group: HTMLElement) => [...group.querySelectorAll('li label')].map((label) => ID[label.textContent!])
 
 describe('Now settings', () => {
@@ -42,8 +54,8 @@ describe('Now settings', () => {
   it('lists the modules that can be hidden, all shown, and none that cannot', async () => {
     const { group } = await renderPane()
     expect(within(group).getByRole('radio', { name: 'Automático' })).toBeChecked()
-    expect(names(group)).toEqual(['codes', 'drafts', 'away', 'inbox', 'cleanup', 'activity', 'attachments'])
-    for (const name of ['Códigos de verificação', 'Rascunhos', 'Enquanto você esteve fora', 'Caixa de entrada', 'Limpeza', 'Ultimamente', 'Anexos recentes']) expect(within(group).getByRole('switch', { name: name })).toBeChecked()
+    expect(names(group)).toEqual(['codes', 'drafts', 'actions', 'replies', 'away', 'inbox', 'schedule', 'cleanup', 'activity', 'weekly', 'attachments'])
+    for (const name of ['Códigos de verificação', 'Rascunhos', 'Eventos e tarefas', 'Aguardando sua resposta', 'Enquanto você esteve fora', 'Caixa de entrada', 'Agendados e adiados', 'Limpeza', 'Ultimamente', 'Revisão semanal', 'Anexos recentes']) expect(within(group).getByRole('switch', { name })).toBeChecked()
     expect(within(group).queryByRole('switch', { name: 'Precisa de atenção' })).not.toBeInTheDocument()
     // Nothing to reorder while the arrangement is automatic.
     expect(within(group).queryByRole('button', { name: /^Mover .* para cima/ })).not.toBeInTheDocument()
@@ -62,23 +74,23 @@ describe('Now settings', () => {
     const { client, group } = await renderPane()
     await userEvent.click(within(group).getByRole('radio', { name: 'Fixo' }))
     expect(lastNow(client)).toEqual({ arrangement: 'fixed', order: [], hidden: [] })
-    await waitFor(() => expect(within(group).getAllByRole('button', { name: /^Reordenar .*$/ })).toHaveLength(7))
+    await waitFor(() => expect(within(group).getAllByRole('button', { name: /^Reordenar .*$/ })).toHaveLength(11))
     expect(within(group).getByRole('button', { name: 'Mover Códigos de verificação para cima' })).toBeDisabled()
     expect(within(group).getByRole('button', { name: 'Mover Anexos recentes para baixo' })).toBeDisabled()
 
     await userEvent.click(within(group).getByRole('button', { name: 'Mover Códigos de verificação para baixo' }))
-    expect(lastNow(client)).toEqual({ arrangement: 'fixed', order: ['drafts', 'codes', 'away', 'inbox', 'cleanup', 'activity', 'attachments'], hidden: [] })
-    await waitFor(() => expect(names(group)).toEqual(['drafts', 'codes', 'away', 'inbox', 'cleanup', 'activity', 'attachments']))
+    expect(lastNow(client)).toEqual({ arrangement: 'fixed', order: ['drafts', 'codes', 'actions', 'replies', 'away', 'inbox', 'schedule', 'cleanup', 'activity', 'weekly', 'attachments'], hidden: [] })
+    await waitFor(() => expect(names(group)).toEqual(['drafts', 'codes', 'actions', 'replies', 'away', 'inbox', 'schedule', 'cleanup', 'activity', 'weekly', 'attachments']))
     await userEvent.click(within(group).getByRole('button', { name: 'Mover Ultimamente para cima' }))
-    expect(lastNow(client)?.order).toEqual(['drafts', 'codes', 'away', 'inbox', 'activity', 'cleanup', 'attachments'])
+    expect(lastNow(client)?.order).toEqual(['drafts', 'codes', 'actions', 'replies', 'away', 'inbox', 'schedule', 'activity', 'cleanup', 'weekly', 'attachments'])
   })
 
   it('follows a saved order, keeps ids this version does not know, and keeps hidden ones listed', async () => {
     const { client, group } = await renderPane({ arrangement: 'fixed', order: ['activity', 'future', 'inbox'], hidden: ['inbox'] })
-    expect(names(group)).toEqual(['activity', 'inbox', 'codes', 'drafts', 'away', 'cleanup', 'attachments'])
+    expect(names(group)).toEqual(['activity', 'inbox', 'codes', 'drafts', 'actions', 'replies', 'away', 'schedule', 'cleanup', 'weekly', 'attachments'])
     expect(within(group).getByRole('switch', { name: 'Caixa de entrada' })).not.toBeChecked()
     await userEvent.click(within(group).getByRole('button', { name: 'Mover Caixa de entrada para cima' }))
-    expect(lastNow(client)?.order).toEqual(['inbox', 'activity', 'codes', 'drafts', 'away', 'cleanup', 'attachments', 'future'])
+    expect(lastNow(client)?.order).toEqual(['inbox', 'activity', 'codes', 'drafts', 'actions', 'replies', 'away', 'schedule', 'cleanup', 'weekly', 'attachments', 'future'])
   })
 
   it('restores the defaults for this group only', async () => {

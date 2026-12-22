@@ -33,9 +33,10 @@ import {
   Tag01Icon,
   UnavailableIcon,
   UserAdd01Icon,
+  UserMultiple02Icon,
 } from '@hugeicons/core-free-icons'
 import { useQuery } from '@tanstack/react-query'
-import type { Account, EmailListQuery, EmailSummary, Folder, MailTag, ThemeMode } from '@/generated/accounts'
+import type { Account, EmailListQuery, EmailSummary, Folder, MailAddress, MailTag, ThemeMode } from '@/generated/accounts'
 import {
   Command,
   CommandDialog,
@@ -52,9 +53,11 @@ import { useAssistantUsable } from '@/features/ai/use-assistant-usable'
 import type { SettingsTarget } from '@/features/settings/settings-dialog'
 import type { EmailTranslation } from './translation/use-email-translation'
 import type { UnificaMailClient } from '@/lib/unificamail-client'
-import { mailKeys } from '@/lib/query-client'
+import { matchesTextOrPinyinInitials } from '@/lib/pinyin-match'
+import { contactKeys, mailKeys } from '@/lib/query-client'
 import { AccountBar } from '@/features/accounts/account-mark'
 import { displayName, emailQuery, formatListTime } from './format'
+import { useContactDirectory, withContactName } from '@/features/contacts/contact-directory'
 import { folderLabel, totalSnoozedCount, type Mailbox } from './mailbox'
 import { pinnedFolderLabel } from './folder-tree'
 import { cn } from '@/lib/utils'
@@ -105,12 +108,17 @@ export type CommandPaletteProps = {
   onAddAccount: () => void
   onOpenSettings: (target: SettingsTarget) => void
   onCompose: () => void
+  onComposeTo?: (recipient: MailAddress) => void
+  onComposeToGroup?: (recipients: MailAddress[]) => void
+  onOpenContact?: (contactId: string) => void
   /** "Ask AI": the caller opens the Now page and focuses its input. Offered only while the assistant is usable. */
   onAskAi?: () => void
   /** Opens the snooze picker for the currently open/selected inbox email(s). */
   onSnoozeCurrent?: () => void
   /** Cancels snooze on the currently open snoozed email. */
   onUnsnoozeCurrent?: () => void
+  /** Opens the currently open message as a brand-new draft ("Edit as New"). */
+  onEditAsNewCurrent?: () => void
   /** "Connect AI": offered while the assistant is enabled but no model is configured yet. */
   onConnectAi?: () => void
   /** Translation of the open message; null when no translatable message is on screen. */
@@ -145,7 +153,7 @@ export function CommandPalette(props: CommandPaletteProps) {
 
 function PaletteBody({
   client, open, onOpenChange, scope, search, now, scopeQuery, sourceIdentity, allScope, allScopeQuery, allSourceIdentity, preferCurrentScope = false, preferredScope, onPreferredScopeChange, accounts, folders,
-  onApplySearch, onOpenEmail, onSelectMailbox, onOpenCategory, onOpenAccounts, onAddAccount, onOpenSettings, onCompose, onAskAi, onSnoozeCurrent, onUnsnoozeCurrent, onConnectAi, translation, showBlocked = false, tags = [], profileCommands = [], syncAccounts = accounts,
+  onApplySearch, onOpenEmail, onSelectMailbox, onOpenCategory, onOpenAccounts, onAddAccount, onOpenSettings, onCompose, onComposeTo, onComposeToGroup, onOpenContact, onAskAi, onSnoozeCurrent, onUnsnoozeCurrent, onEditAsNewCurrent, onConnectAi, translation, showBlocked = false, tags = [], profileCommands = [], syncAccounts = accounts,
 }: CommandPaletteProps) {
   const { i18n } = useTranslation()
   const [text, setText] = useState('')
@@ -166,10 +174,12 @@ function PaletteBody({
   const shell = useShell()
   const updater = useOptionalUpdater()
   const settings = useSettings(client)
+  const contactDirectory = useContactDirectory()
   const assistant = useAssistantUsable(client)
   const updateAppearance = useUpdateAppearance(client)
   const updateMailSettings = useUpdateMailSettings(client)
-  const focusedInboxEnabled = settings.data?.settings.mail.focusedInbox ?? true
+  const inboxView = settings.data?.settings.mail.inboxView ?? 'focused'
+  const focusedInboxEnabled = inboxView === 'focused'
   const theme = settings.data?.settings.appearance.theme
   const appearance = settings.data?.settings.appearance
   const weekStartsOn = appearance?.weekStartsOn ?? 'monday'
@@ -246,6 +256,11 @@ function PaletteBody({
     placeholderData: (previous, prior) =>
       prior?.queryKey[2] === previewScope.identity && prior?.queryKey[3] === previewScope.mode ? previous : undefined,
   })
+  const contactGroupsQuery = useQuery({
+    queryKey: contactKeys.groups(),
+    queryFn: () => client.listContactGroups(),
+    enabled: open && !calendarOpen && trimmed.length > 0 && Boolean(onComposeToGroup),
+  })
 
   const close = () => onOpenChange(false)
   const act = (run: () => void) => () => {
@@ -276,6 +291,7 @@ function PaletteBody({
   // The same views, in the same order, as the top of the sidebar.
   const views: [string, string, Entry['icon'], Mailbox][] = [
     ['now', t('mail:nowView'), SunriseIcon, { kind: 'now' }],
+    ['contacts', t('mail:contactsView'), UserMultiple02Icon, { kind: 'contacts' }],
     ['inbox', t('mail:allInboxes'), InboxIcon, { kind: 'unified', role: 'inbox' }],
     ['unread', t('mail:allUnread'), Mail01Icon, { kind: 'unread' }],
     ['starred', t('mail:starredView'), StarIcon, { kind: 'starred' }],
@@ -392,6 +408,7 @@ function PaletteBody({
     ...(!assistant.usable && (settings.data?.settings.assistant.enabled ?? true) && onConnectAi ? [{ id: 'cmd:connect-ai', title: t('mail:connectAi'), keywords: 'ai ask assistant chat connect setup assistente conectar configurar', icon: SparklesIcon, run: onConnectAi }] : []),
     ...(onSnoozeCurrent ? [{ id: 'cmd:snooze', title: t('mail:snoozeCommand'), keywords: 'snooze remind later adiar lembrar depois', icon: Clock01Icon, run: onSnoozeCurrent }] : []),
     ...(onUnsnoozeCurrent ? [{ id: 'cmd:unsnooze', title: t('mail:unsnooze'), keywords: 'unsnooze cancel snooze cancelar adiamento voltar para caixa de entrada', icon: Cancel01Icon, run: onUnsnoozeCurrent }] : []),
+    ...(onEditAsNewCurrent ? [{ id: 'cmd:edit-as-new', title: t('mail:editAsNew'), keywords: 'edit as new reuse resend copy editar como novo reutilizar reenviar copiar', icon: PencilEdit02Icon, run: onEditAsNewCurrent }] : []),
     ...translationCommand,
     ...(accounts.length > 0 ? [{ id: 'cmd:compose', title: t('mail:compose'), keywords: 'compose new mail novo e-mail escrever redigir', icon: PencilEdit02Icon, run: onCompose }] : []),
     ...(accounts.length > 0 && settings.data ? [{
@@ -399,7 +416,7 @@ function PaletteBody({
       title: focusedInboxEnabled ? t('mail:switchToClassicInboxCommand') : t('mail:switchToFocusedInboxCommand'),
       keywords: 'focused inbox simple classic category foco caixa de entrada simples clássico lista categoria',
       icon: InboxIcon,
-      run: () => updateMailSettings.mutate({ focusedInbox: !focusedInboxEnabled }),
+      run: () => updateMailSettings.mutate({ inboxView: focusedInboxEnabled ? 'simple' : 'focused' }),
     }] : []),
     { id: 'cmd:settings', title: t('mail:openSettings'), keywords: 'settings preferences configurações preferências', icon: Settings01Icon, run: () => onOpenSettings({ section: 'general' }) },
     ...updateCommand,
@@ -433,10 +450,62 @@ function PaletteBody({
   const profileEntries = profileCommands.map((profile) => ({ ...profile, icon: Layers01Icon, keywords: 'profile perfil grupo de contas' }))
   const exactSwitch = profileEntries.find((entry) => entry.preferExactMatch && entry.title.toLowerCase() === trimmed.toLowerCase())
   const shownCommands = [...commands, ...profileEntries].filter((entry) => entry !== exactSwitch && matches(trimmed, entry))
+  const contactEntries: { id: string; title: string; subtitle?: string; icon: Entry['icon']; run: () => void }[] = []
+  if (trimmed) {
+    const q = trimmed.toLowerCase()
+    for (const contact of contactDirectory.contacts) {
+      const primary = contact.emails.find((e) => e.isPrimary) ?? contact.emails[0]
+      if (!primary) continue
+      const hit = matchesTextOrPinyinInitials(contact.displayName, q)
+        || matchesTextOrPinyinInitials(contact.company, q)
+        || contact.emails.some((e) => e.address.toLowerCase().includes(q))
+      if (!hit) continue
+      if (onOpenContact) {
+        contactEntries.push({
+          id: `contact:open:${contact.id}`,
+          title: contact.displayName,
+          subtitle: contact.company.trim() || primary.address,
+          icon: UserMultiple02Icon,
+          run: () => onOpenContact(contact.id),
+        })
+      }
+      if (onComposeTo) {
+        contactEntries.push({
+          id: `contact:compose:${contact.id}`,
+          title: t('mail:paletteContactCompose', { name: contact.displayName }),
+          subtitle: primary.address,
+          icon: PencilEdit02Icon,
+          run: () => onComposeTo({ name: contact.displayName, address: primary.address }),
+        })
+      }
+      if (contactEntries.length >= 6) break
+    }
+    if (onComposeToGroup && contactEntries.length < 8) {
+      const byId = new Map(contactDirectory.contacts.map((c) => [c.id, c]))
+      for (const group of contactGroupsQuery.data ?? []) {
+        if (!matchesTextOrPinyinInitials(group.name, q) || group.memberContactIds.length === 0) continue
+        const recipients: MailAddress[] = []
+        for (const cid of group.memberContactIds) {
+          const c = byId.get(cid)
+          const p = c?.emails.find((e) => e.isPrimary) ?? c?.emails[0]
+          if (c && p) recipients.push({ name: c.displayName, address: p.address })
+        }
+        if (recipients.length > 0) {
+          contactEntries.push({
+            id: `contact-group:compose:${group.id}`,
+            title: t('mail:paletteGroupCompose', { name: group.name, count: recipients.length }),
+            icon: Mail01Icon,
+            run: () => onComposeToGroup(recipients),
+          })
+        }
+        if (contactEntries.length >= 8) break
+      }
+    }
+  }
   const mails = previewEnabled ? results.data?.items ?? [] : []
   // The search item is always offered, so this only reports that nothing else matched.
   const nothingElse = trimmed !== '' && debounced === trimmed && !results.isFetching &&
-    !exactSwitch && mails.length === 0 && shownJumps.length === 0 && shownCommands.length === 0
+    !exactSwitch && mails.length === 0 && contactEntries.length === 0 && shownJumps.length === 0 && shownCommands.length === 0
 
   const entryItem = (entry: Entry) => (
     <CommandItem key={entry.id} value={entry.id} onSelect={entry.keepOpen ? entry.run : act(entry.run)}>
@@ -544,7 +613,7 @@ function PaletteBody({
                   {emailAccount?.color && <AccountBar color={emailAccount.color} title={emailAccount.displayName} className="h-3.5 w-[2px]" />}
                   <HugeiconsIcon icon={Mail01Icon} strokeWidth={2} />
                   <span className="w-24 shrink-0 truncate font-medium">
-                    <HighlightText text={displayName(email.from)} terms={mailHighlightTerms} />
+                    <HighlightText text={displayName(withContactName(contactDirectory, email.from))} terms={mailHighlightTerms} />
                   </span>
                   <span className="min-w-0 flex-1 truncate text-muted-foreground">
                     {email.subject ? <HighlightText text={email.subject} terms={mailHighlightTerms} /> : t('mail:noSubject')}
@@ -558,6 +627,19 @@ function PaletteBody({
                 </CommandItem>
               )
             })}
+          </CommandGroup>
+        )}
+        {contactEntries.length > 0 && (
+          <CommandGroup heading={t('mail:paletteContactsGroup')}>
+            {contactEntries.map((entry) => (
+              <CommandItem key={entry.id} value={entry.id} onSelect={act(entry.run)}>
+                <HugeiconsIcon icon={entry.icon} strokeWidth={2} />
+                <span className="truncate">{entry.title}</span>
+                {entry.subtitle && (
+                  <span className="ml-auto max-w-44 truncate text-xs text-muted-foreground">{entry.subtitle}</span>
+                )}
+              </CommandItem>
+            ))}
           </CommandGroup>
         )}
         {/* With nothing typed the short command list comes first; the folder list can be long. */}

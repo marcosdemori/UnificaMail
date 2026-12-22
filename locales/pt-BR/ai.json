@@ -149,12 +149,30 @@
         "done_many": "Leu anexos em {{count}} e-mails",
         "done_other": "Leu anexos em {{count}} e-mails"
       },
-      "accounts_list": { "running": "Verificando contas…", "done": "Verificou contas" },
-      "mail_folders": { "running": "Verificando pastas…", "done": "Verificou pastas" },
-      "tags_list": { "running": "Verificando etiquetas…", "done": "Verificou etiquetas" },
-      "draft_list": { "running": "Verificando rascunhos…", "done": "Verificou rascunhos" },
-      "draft_read": { "running": "Lendo um rascunho…", "done": "Leu um rascunho" },
-      "outbox_read": { "running": "Verificando a caixa de saída…", "done": "Verificou a caixa de saída" },
+      "accounts_list": {
+        "running": "Verificando contas…",
+        "done": "Verificou contas"
+      },
+      "mail_folders": {
+        "running": "Verificando pastas…",
+        "done": "Verificou pastas"
+      },
+      "tags_list": {
+        "running": "Verificando etiquetas…",
+        "done": "Verificou etiquetas"
+      },
+      "draft_list": {
+        "running": "Verificando rascunhos…",
+        "done": "Verificou rascunhos"
+      },
+      "draft_read": {
+        "running": "Lendo um rascunho…",
+        "done": "Leu um rascunho"
+      },
+      "outbox_read": {
+        "running": "Verificando a caixa de saída…",
+        "done": "Verificou a caixa de saída"
+      },
       "mail_archive": {
         "running": "Arquivando…",
         "done_one": "Arquivou {{count}} e-mail",
@@ -173,18 +191,54 @@
         "done_many": "Atualizou etiquetas em {{count}} e-mails",
         "done_other": "Atualizou etiquetas em {{count}} e-mails"
       },
-      "accounts_refresh_sync": { "running": "Atualizando…", "done": "Atualizado" },
-      "draft_create": { "running": "Escrevendo um rascunho…", "done": "Escreveu um rascunho" },
-      "draft_reply": { "running": "Escrevendo uma resposta…", "done": "Escreveu uma resposta" },
-      "draft_update": { "running": "Editando o rascunho…", "done": "Editou o rascunho" },
-      "draft_delete": { "running": "Excluindo o rascunho…", "done": "Excluiu o rascunho" },
-      "draft_attachments": { "running": "Editando o rascunho…", "done": "Atualizou os anexos do rascunho" },
-      "outbox_send": { "running": "Enviando…", "done": "Na fila para envio" },
-      "outbox_cancel": { "running": "Cancelando o envio…", "done": "Envio cancelado" },
-      "mail_help": { "running": "Consultando como usar…", "done": "Consultou como usar" },
-      "show_in_app": { "running": "Abrindo…", "done": "Aberto" },
-      "mail_save_attachment": { "running": "Salvando o anexo…", "done": "Salvou o anexo" },
-      "other": { "running": "Trabalhando…", "done": "Concluiu uma etapa" },
+      "accounts_refresh_sync": {
+        "running": "Atualizando…",
+        "done": "Atualizado"
+      },
+      "draft_create": {
+        "running": "Escrevendo um rascunho…",
+        "done": "Escreveu um rascunho"
+      },
+      "draft_reply": {
+        "running": "Escrevendo uma resposta…",
+        "done": "Escreveu uma resposta"
+      },
+      "draft_update": {
+        "running": "Editando o rascunho…",
+        "done": "Editou o rascunho"
+      },
+      "draft_delete": {
+        "running": "Excluindo o rascunho…",
+        "done": "Excluiu o rascunho"
+      },
+      "draft_attachments": {
+        "running": "Editando o rascunho…",
+        "done": "Atualizou os anexos do rascunho"
+      },
+      "outbox_send": {
+        "running": "Enviando…",
+        "done": "Na fila para envio"
+      },
+      "outbox_cancel": {
+        "running": "Cancelando o envio…",
+        "done": "Envio cancelado"
+      },
+      "mail_help": {
+        "running": "Consultando como usar…",
+        "done": "Consultou como usar"
+      },
+      "show_in_app": {
+        "running": "Abrindo…",
+        "done": "Aberto"
+      },
+      "mail_save_attachment": {
+        "running": "Salvando o anexo…",
+        "done": "Salvou o anexo"
+      },
+      "other": {
+        "running": "Trabalhando…",
+        "done": "Concluiu uma etapa"
+      },
       "failed": "Esta etapa não funcionou",
       "denied": "Esta etapa não foi executada"
     },
@@ -314,5 +368,12 @@
       "subject": "Sugerir um assunto",
       "typos": "Há algum erro de digitação ou gramática?"
     }
+  },
+  "mentions": {
+    "label": "Referenciar um contato, e-mail, pasta ou etiqueta",
+    "contact": "Contato",
+    "email": "E-mail",
+    "folder": "Pasta",
+    "tag": "Etiqueta"
   }
 }

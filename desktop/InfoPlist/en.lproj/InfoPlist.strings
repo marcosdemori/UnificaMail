@@ -1,0 +1,5 @@
+/* Permission prompts macOS shows for UnificaMail (EventKit calendar and reminders access). */
+"NSCalendarsUsageDescription" = "UnificaMail saves events you explicitly confirm in an email to Apple Calendar.";
+"NSCalendarsWriteOnlyAccessUsageDescription" = "UnificaMail only writes to your calendar, to save events you explicitly confirm in an email; it does not read your existing events.";
+"NSRemindersUsageDescription" = "UnificaMail saves tasks you explicitly confirm in an email to Apple Reminders.";
+"NSRemindersFullAccessUsageDescription" = "UnificaMail saves tasks you explicitly confirm in an email to Apple Reminders.";

@@ -34,5 +34,7 @@
   "loading": "Carregando",
   "dismissToast": "Dispensar notificação",
   "notifications": "Notificações",
-  "moreActions": "Mais ações"
+  "moreActions": "Mais ações",
+  "upgradingLocalData": "Atualizando dados locais ({{current}}/{{total}})",
+  "upgradingLocalDataHint": "Isso pode levar um momento em caixas de e-mail grandes. Mantenha a janela aberta."
 }

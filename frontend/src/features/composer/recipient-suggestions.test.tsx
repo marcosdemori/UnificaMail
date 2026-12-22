@@ -184,4 +184,93 @@ describe('recipient suggestions', () => {
     await userEvent.click(screen.getByRole('button', { name: 'elsewhere' }))
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
+
+  it('shows contact groups as suggestions and expands a group into its members', async () => {
+    const groupSuggestion: ContactSuggestion = {
+      name: '核心团队',
+      address: '',
+      groupId: 'g-1',
+      groupMembers: [{ name: '张三', address: 'zhang@example.com' }, { name: 'Zoe Li', address: 'zoe@corp.example' }],
+      isSaved: true,
+    }
+    const { input } = setup([groupSuggestion, zhang])
+    await userEvent.type(input, '核')
+    await listbox()
+    expect(options()[0].textContent).toBe('核心团队Grupo · 2 pessoas')
+    await userEvent.keyboard('{Enter}')
+    expect(addresses()).toBe('张三<zhang@example.com>|Zoe Li<zoe@corp.example>')
+    expect(input).toHaveValue('')
+  })
+
+  it('hides a group suggestion once all of its members are already added', async () => {
+    const groupSuggestion: ContactSuggestion = {
+      name: '核心团队',
+      address: '',
+      groupId: 'g-1',
+      groupMembers: [{ name: '张三', address: 'zhang@example.com' }, { name: 'Zoe Li', address: 'zoe@corp.example' }],
+      isSaved: true,
+    }
+    const { input } = setup([groupSuggestion], {
+      initial: [{ name: '张三', address: 'zhang@example.com', valid: true }],
+    })
+    await userEvent.type(input, '核心')
+    await listbox()
+    expect(options()[0].textContent).toBe('核心团队Grupo · 2 pessoas')
+    // Adding the second member via enter picks the group; adding both manually beforehand hides it.
+    await userEvent.keyboard('{Enter}')
+    await userEvent.type(input, '核心')
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
+
+  it('highlights matched Chinese characters from backend nameMatch without bolding unrelated names', async () => {
+    const fullPinyinHit: ContactSuggestion = {
+      name: '张三',
+      nameMatch: [0, 2],
+      address: '13800138000@163.com',
+    }
+    const addressOnlyHit: ContactSuggestion = {
+      name: '李四',
+      address: 'zhangs@corp.test',
+    }
+    const { input } = setup([fullPinyinHit, addressOnlyHit])
+    await userEvent.type(input, 'zhangs')
+    await listbox()
+    const firstStrongs = Array.from(options()[0].querySelectorAll('strong')).map((el) => el.textContent)
+    expect(firstStrongs).toEqual(['张三'])
+    const secondStrongs = Array.from(options()[1].querySelectorAll('strong')).map((el) => el.textContent)
+    expect(secondStrongs).toEqual(['zhangs'])
+  })
+
+  it('falls back to frontend pinyin-initial highlighting when nameMatch is absent', async () => {
+    const initialsFallbackHit: ContactSuggestion = {
+      name: '王晓明',
+      address: '556677@qq.com',
+    }
+    const { input } = setup([initialsFallbackHit])
+    await userEvent.type(input, 'xm')
+    await listbox()
+    const strongs = Array.from(options()[0].querySelectorAll('strong')).map((el) => el.textContent)
+    expect(strongs).toEqual(['晓明'])
+  })
+
+  it('ignores stale backend nameMatch while a newer query is still debouncing or in flight', async () => {
+    let finishSecond: (value: ContactSuggestion[]) => void = () => undefined
+    const suggest = vi.fn()
+      .mockImplementationOnce(async () => [{ name: '张三', nameMatch: [0, 1] as [number, number], address: '13800138000@163.com' }])
+      .mockImplementationOnce(() => new Promise<ContactSuggestion[]>((resolve) => { finishSecond = resolve }))
+    render(<Harness suggest={suggest} />)
+    const input = screen.getByRole('combobox', { name: 'Para' })
+    await userEvent.type(input, 'zh')
+    await listbox()
+    expect(Array.from(options()[0].querySelectorAll('strong')).map((el) => el.textContent)).toEqual(['张'])
+
+    // Append a non-matching character while the old list is still open during debounce / in-flight RPC:
+    // stale backend nameMatch [0, 1] must not stay bolded.
+    await userEvent.type(input, 'x')
+    expect(options()).toHaveLength(1)
+    expect(Array.from(options()[0].querySelectorAll('strong')).map((el) => el.textContent)).toEqual([])
+
+    await act(async () => finishSecond([]))
+  })
 })

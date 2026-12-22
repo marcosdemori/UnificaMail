@@ -23,6 +23,8 @@ pub(crate) mod attachments;
 pub(crate) mod bodies;
 pub(crate) mod calendar_events;
 pub(crate) mod contacts;
+pub(crate) mod contacts_book;
+pub(crate) mod contacts_context;
 pub(crate) mod conversations;
 pub(crate) mod deletions;
 pub(crate) mod drafts;
@@ -46,8 +48,10 @@ pub(crate) use flag_changes::{
 };
 pub(crate) mod messages;
 mod migrations;
+pub use migrations::MigrationProgress;
 pub(crate) use migrations::with_durable_synchronous_mut;
 pub(crate) mod moves;
+pub(crate) mod offline;
 pub(crate) mod openpgp;
 pub(crate) mod outbox;
 pub(crate) mod previews;
@@ -67,6 +71,8 @@ mod phase1_tests;
 mod phase2_tests;
 #[cfg(test)]
 mod phase3_tests;
+#[cfg(any(test, feature = "test-support"))]
+mod test_template;
 
 pub(crate) struct Storage {
     pub db: Connection,
@@ -150,7 +156,16 @@ impl Storage {
         })
     }
 
+    #[cfg(test)]
     pub fn open(directory: &Path) -> Result<Self, AppError> {
+        Self::open_with(directory, None, None)
+    }
+
+    pub(crate) fn open_with(
+        directory: &Path,
+        diagnostics: Option<crate::diagnostics::DiagnosticSink>,
+        on_migration_progress: Option<&dyn Fn(migrations::MigrationProgress)>,
+    ) -> Result<Self, AppError> {
         std::fs::create_dir_all(directory)
             .map_err(|_| AppError::new(ErrorCode::StorageUnavailable))?;
         let lock = OpenOptions::new()
@@ -171,15 +186,24 @@ impl Storage {
                 ErrorCode::StorageUnavailable
             })
         })?;
+        #[cfg(any(test, feature = "test-support"))]
+        test_template::seed(directory);
         let mut db = Connection::open(directory.join("unificamail.sqlite3"))?;
         db.busy_timeout(Duration::from_secs(5))?;
         db.pragma_update(None, "foreign_keys", true)?;
-        migrations::apply(&mut db, migrations::MIGRATIONS)?;
+        migrations::apply_with(
+            &mut db,
+            migrations::MIGRATIONS,
+            diagnostics.as_ref(),
+            on_migration_progress,
+        )?;
         let blobs = bodies::BlobStore::open(directory)?;
+        let shared_diagnostics = crate::diagnostics::SharedDiagnosticSink::default();
+        shared_diagnostics.set(diagnostics);
         let mut storage = Self {
             db,
             blobs,
-            diagnostics: crate::diagnostics::SharedDiagnosticSink::default(),
+            diagnostics: shared_diagnostics,
             startup_diagnostics: Vec::new(),
             reported_local_body_anomalies: std::sync::Arc::new(std::sync::Mutex::new(
                 std::collections::HashSet::new(),

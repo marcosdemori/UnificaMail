@@ -109,5 +109,6 @@
   "openPgpDecryptFailed": "Esta mensagem não pode ser descriptografada. Ela pode estar danificada ou usar um formato não suportado.",
   "openPgpLookupFailed": "Não foi possível buscar chaves online. Verifique suas configurações de rede ou proxy.",
   "openPgpRecipientKeyMissing": "Alguns destinatários não têm uma chave pública utilizável, portanto esta mensagem não pode ser enviada criptografada.",
-  "openPgpSenderKeyMissing": "O endereço de envio não tem uma chave pessoal utilizável para assinar ou criptografar."
+  "openPgpSenderKeyMissing": "O endereço de envio não tem uma chave pessoal utilizável para assinar ou criptografar.",
+  "attachmentOpenFailed": "Não foi possível abrir este anexo com o app padrão do sistema."
 }

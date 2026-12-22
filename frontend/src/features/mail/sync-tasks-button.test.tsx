@@ -127,4 +127,60 @@ describe('SyncTasksButton', () => {
 
     expect(offsetAt80).toBeLessThan(offsetAt20)
   })
+
+  it('aggregates active and paused offline downloads alongside backfill and links to offline storage', async () => {
+    const account = exampleAccount()
+    const client = testClient([account])
+    const onOpenOfflineStorage = vi.fn()
+
+    render(withTitleBar(
+      <SyncTasksButton
+        client={client}
+        accounts={[account]}
+        tasks={[]}
+        offlineStatuses={{
+          f1: {
+            folderId: 'f1',
+            accountId: account.id,
+            keepOffline: false,
+            windowOnly: true,
+            phase: 'paused',
+            pauseReason: 'network',
+            done: 3,
+            total: 10,
+            failed: 0,
+            bytes: 2048,
+            estimatedBytes: 4096,
+            failureReasons: [],
+          },
+          f2: {
+            folderId: 'f2',
+            accountId: account.id,
+            keepOffline: true,
+            windowOnly: false,
+            phase: 'complete',
+            done: 5,
+            total: 5,
+            failed: 0,
+            bytes: 5120,
+            estimatedBytes: 0,
+            failureReasons: [],
+          },
+        }}
+        onTasksChange={vi.fn()}
+        onOpenOfflineStorage={onOpenOfflineStorage}
+      />,
+    ))
+
+    const button = screen.getByRole('button', { name: 'Tarefas de sincronização' })
+    expect(screen.getByTestId('sync-tasks-dot')).toHaveClass('bg-amber-500')
+    fireEvent.click(button)
+    expect(await screen.findByText('Download offline')).toBeInTheDocument()
+    expect(screen.getByText('3 de 10 em cache')).toBeInTheDocument()
+    expect(screen.getByText('2 KB')).toBeInTheDocument()
+    expect(screen.getByText('Rede indisponível; tentando novamente de forma automática')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Armazenamento offline' }))
+    expect(onOpenOfflineStorage).toHaveBeenCalledTimes(1)
+  })
 })

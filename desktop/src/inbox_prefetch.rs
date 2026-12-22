@@ -1,36 +1,7 @@
-use tauri::{AppHandle, Emitter, EventTarget, Manager};
-use unificamail_core::{AccountSyncState, SyncPhase, UnificaMailCore};
+use tauri::{AppHandle, Emitter, EventTarget};
+use unificamail_core::UnificaMailCore;
 
-use crate::{state::DesktopState, window_chrome::MAIN_WINDOW};
-
-pub(crate) fn after_sync(app: &AppHandle, sync: &AccountSyncState) {
-    if sync.phase == SyncPhase::Idle
-        && sync.last_synced_at.is_some()
-        && let Some(state) = app.try_state::<DesktopState>()
-        && let Ok(core) = state.core()
-    {
-        request(app, &core, sync.account_id.clone());
-    }
-}
-
-pub(crate) fn start_synced_accounts(app: &AppHandle, core: &UnificaMailCore) {
-    for sync in core.sync_states() {
-        if sync.phase == SyncPhase::Idle && sync.last_synced_at.is_some() {
-            request(app, core, sync.account_id);
-        }
-    }
-}
-
-fn request(app: &AppHandle, core: &UnificaMailCore, account_id: String) {
-    let app = app.clone();
-    core.request_inbox_prefetch(account_id, move |ids| {
-        let _ = app.emit_to(
-            EventTarget::webview_window(MAIN_WINDOW),
-            "unificamail://inbox-bodies-cached",
-            ids,
-        );
-    });
-}
+use crate::window_chrome::MAIN_WINDOW;
 
 pub(crate) fn after_read(app: &AppHandle, core: &UnificaMailCore, email_id: String) {
     let app = app.clone();

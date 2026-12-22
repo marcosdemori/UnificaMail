@@ -38,6 +38,7 @@ const resources = {
     accounts: { ...ptBrAccounts, ...mobileCatalogPtBr.accounts },
     mail: { ...ptBrMail, ...mobileCatalogPtBr.mail },
     settings: { ...ptBrSettings, ...mobileCatalogPtBr.settings },
+    compose: mobileCatalogPtBr.compose,
   },
   en: {
     common: { ...enCommon, ...mobileCatalogEn.common },
@@ -45,6 +46,7 @@ const resources = {
     accounts: { ...enAccounts, ...mobileCatalogEn.accounts },
     mail: { ...enMail, ...mobileCatalogEn.mail },
     settings: { ...enSettings, ...mobileCatalogEn.settings },
+    compose: mobileCatalogEn.compose,
   },
 } as const;
 
@@ -54,7 +56,7 @@ if (!i18n.isInitialized) {
     lng: detectSystemLocale(),
     fallbackLng: "pt-BR",
     defaultNS: "common",
-    ns: ["common", "errors", "accounts", "mail", "settings"],
+    ns: ["common", "errors", "accounts", "mail", "settings", "compose"],
     interpolation: {
       escapeValue: false,
     },

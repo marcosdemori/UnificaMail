@@ -187,9 +187,9 @@ pub trait HostRpcContext: Send + Sync {
     /// (tightening `remote_images` or removing a trusted sender/domain).
     fn on_remote_images_revoked(&self) {}
 
-    /// Called after `settings_update` persists a new snapshot.
-    /// `prefetch_started` is true when `mail.prefetch_inbox_bodies` became enabled.
-    fn on_settings_updated(&self, _snapshot: &SettingsSnapshot, _prefetch_started: bool) {}
+    /// Called after `settings_update` (or settings-mutating commands like
+    /// `folders_offline_clear_all`) persists a new snapshot.
+    fn on_settings_updated(&self, _snapshot: &SettingsSnapshot) {}
 
     /// Called after `assistant_grant_consent`, `assistant_revoke_consent`, or
     /// `compose_assist_grant_consent` changes consent stored in settings.
@@ -230,7 +230,7 @@ pub const SHARED_RPC_COMMANDS: &[&str] = &[
     "accounts_verify_draft_connection",
     "accounts_cancel_draft_verification",
     "accounts_discover_ews_settings",
-    // folders (15)
+    // folders (24)
     "folders_list",
     "folders_create",
     "folders_rename",
@@ -239,6 +239,15 @@ pub const SHARED_RPC_COMMANDS: &[&str] = &[
     "folders_role_overrides_get",
     "folders_role_overrides_set",
     "folders_preferences_set",
+    "folders_offline_status",
+    "folders_offline_estimate",
+    "folders_offline_download",
+    "folders_offline_clear",
+    "folders_offline_clear_all",
+    "folders_offline_storage",
+    "folders_export_mbox",
+    "folders_backup_to_local",
+    "folders_transfer_cancel",
     "folders_pinned_reorder",
     "folders_reorder",
     "folders_order_reset",
@@ -246,7 +255,7 @@ pub const SHARED_RPC_COMMANDS: &[&str] = &[
     "folders_rename_local",
     "folders_delete_local",
     "local_import_undo",
-    // emails (26)
+    // emails (27)
     "emails_list",
     "emails_save_to_local",
     "emails_overview",
@@ -256,6 +265,7 @@ pub const SHARED_RPC_COMMANDS: &[&str] = &[
     "emails_security_inspect",
     "emails_verification_code_status",
     "emails_request_previews",
+    "emails_warm_body_session",
     "emails_set_flag",
     "emails_delete",
     "emails_undo_delete",
@@ -269,6 +279,7 @@ pub const SHARED_RPC_COMMANDS: &[&str] = &[
     "emails_unsnooze",
     "emails_undo_snooze",
     "emails_acknowledge_snooze",
+    "emails_set_reply_dismissed",
     "emails_set_flags",
     "emails_set_tags",
     "emails_mark_scope_read",
@@ -287,7 +298,28 @@ pub const SHARED_RPC_COMMANDS: &[&str] = &[
     "sync_backfill_tasks",
     "sync_load_older_folder",
     "sync_control_backfill",
-    // contacts (7)
+    // contacts (28)
+    "contacts_list",
+    "contacts_upsert",
+    "contacts_delete",
+    "contacts_list_groups",
+    "contacts_upsert_group",
+    "contacts_delete_group",
+    "contacts_list_collected",
+    "contacts_list_suppressions",
+    "contacts_set_suppression",
+    "contacts_import_vcard",
+    "contacts_export_vcard",
+    "contacts_merge",
+    "contacts_import_csv",
+    "contacts_export_csv",
+    "contacts_list_stats",
+    "contacts_list_attachments",
+    "contacts_list_org_peers",
+    "contacts_email_context",
+    "contacts_extract_signature",
+    "contacts_ai_extract_signature",
+    "contacts_set_auto_save_preference",
     "contacts_list_aggregations",
     "contacts_set_aggregation",
     "contacts_rename_aggregation",
@@ -495,6 +527,15 @@ fn domain_for_command(command: &str) -> Option<RpcDomain> {
         | "folders_role_overrides_get"
         | "folders_role_overrides_set"
         | "folders_preferences_set"
+        | "folders_offline_status"
+        | "folders_offline_estimate"
+        | "folders_offline_download"
+        | "folders_offline_clear"
+        | "folders_offline_clear_all"
+        | "folders_offline_storage"
+        | "folders_export_mbox"
+        | "folders_backup_to_local"
+        | "folders_transfer_cancel"
         | "folders_pinned_reorder"
         | "folders_reorder"
         | "folders_order_reset"
@@ -512,6 +553,7 @@ fn domain_for_command(command: &str) -> Option<RpcDomain> {
         | "emails_security_inspect"
         | "emails_verification_code_status"
         | "emails_request_previews"
+        | "emails_warm_body_session"
         | "emails_set_flag"
         | "emails_delete"
         | "emails_undo_delete"
@@ -525,6 +567,7 @@ fn domain_for_command(command: &str) -> Option<RpcDomain> {
         | "emails_unsnooze"
         | "emails_undo_snooze"
         | "emails_acknowledge_snooze"
+        | "emails_set_reply_dismissed"
         | "emails_set_flags"
         | "emails_set_tags"
         | "emails_mark_scope_read"
@@ -542,7 +585,28 @@ fn domain_for_command(command: &str) -> Option<RpcDomain> {
         | "sync_load_older_folder"
         | "sync_control_backfill" => Some(RpcDomain::Sync),
 
-        "contacts_list_aggregations"
+        "contacts_list"
+        | "contacts_upsert"
+        | "contacts_delete"
+        | "contacts_list_groups"
+        | "contacts_upsert_group"
+        | "contacts_delete_group"
+        | "contacts_list_collected"
+        | "contacts_list_suppressions"
+        | "contacts_set_suppression"
+        | "contacts_import_vcard"
+        | "contacts_export_vcard"
+        | "contacts_merge"
+        | "contacts_import_csv"
+        | "contacts_export_csv"
+        | "contacts_list_stats"
+        | "contacts_list_attachments"
+        | "contacts_list_org_peers"
+        | "contacts_email_context"
+        | "contacts_extract_signature"
+        | "contacts_ai_extract_signature"
+        | "contacts_set_auto_save_preference"
+        | "contacts_list_aggregations"
         | "contacts_set_aggregation"
         | "contacts_rename_aggregation"
         | "contacts_inspect_aggregation"
