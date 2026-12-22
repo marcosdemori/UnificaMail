@@ -27,7 +27,7 @@ fn bodystructure_plans_sections_and_synthesizes_a_readable_partial_mime_tree() {
     parts.insert("1.2".to_owned(), b"aW5saW5l\r\n".to_vec());
     let raw = synthesize_partial(&plan, &parts).unwrap();
     assert!(
-        raw.windows(18)
+        raw.windows(24)
             .any(|window| window == b"X-UnificaMail-Section: 2"),
         "deferred stubs name their section for an on-demand fetch"
     );
