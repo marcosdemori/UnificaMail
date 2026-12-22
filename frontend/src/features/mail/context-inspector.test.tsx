@@ -102,38 +102,38 @@ describe('Reader Context Inspector (#379)', () => {
     client.getEmailContext.mockResolvedValue(contextSnapshot)
 
     render(withTitleBar(<Workbench client={client} />))
-    const list = await screen.findByRole('list', { name: '邮件列表' })
+    const list = await screen.findByRole('list', { name: 'Lista de mensagens' })
     await userEvent.click(within(list).getByText('Q4 Launch Plan'))
     expect(await screen.findByRole('heading', { level: 2, name: 'Q4 Launch Plan' })).toBeInTheDocument()
 
     // Closed by default
-    expect(screen.queryByRole('complementary', { name: '关联上下文' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('complementary', { name: 'Contexto relacionado' })).not.toBeInTheDocument()
 
     // Open with single-key shortcut `i`
     await userEvent.keyboard('i')
-    const inspector = await screen.findByRole('complementary', { name: '关联上下文' })
+    const inspector = await screen.findByRole('complementary', { name: 'Contexto relacionado' })
     expect(await within(inspector).findByText('偏好周三下午沟通')).toBeInTheDocument()
-    expect(within(inspector).getByText('同组其他讨论')).toBeInTheDocument()
+    expect(within(inspector).getByText('Discussões do mesmo grupo')).toBeInTheDocument()
     expect(within(inspector).getByText('Budget Signoff')).toBeInTheDocument()
     expect(within(inspector).getByText('Contract Draft')).toBeInTheDocument()
     expect(within(inspector).getByText('contract.pdf')).toBeInTheDocument()
 
     // Right-click a shared attachment to access quick actions including Open source email.
     fireEvent.contextMenu(within(inspector).getByText('contract.pdf'))
-    const attachmentMenu = await screen.findByRole('menu', { name: '附件' })
-    expect(within(attachmentMenu).getByRole('menuitem', { name: '保存到…' })).toBeInTheDocument()
-    expect(within(attachmentMenu).getByRole('menuitem', { name: '复制文件名' })).toBeInTheDocument()
-    await userEvent.click(within(attachmentMenu).getByRole('menuitem', { name: '打开原邮件' }))
+    const attachmentMenu = await screen.findByRole('menu', { name: 'Anexos' })
+    expect(within(attachmentMenu).getByRole('menuitem', { name: 'Salvar como…' })).toBeInTheDocument()
+    expect(within(attachmentMenu).getByRole('menuitem', { name: 'Copiar nome do arquivo' })).toBeInTheDocument()
+    await userEvent.click(within(attachmentMenu).getByRole('menuitem', { name: 'Abrir mensagem' }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Contract Draft' })).toBeInTheDocument()
-    await userEvent.click(await within(inspector).findByRole('button', { name: /回到锚点邮件：Q4 Launch Plan/ }))
+    await userEvent.click(await within(inspector).findByRole('button', { name: /Voltar à âncora: Q4 Launch Plan/ }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Q4 Launch Plan' })).toBeInTheDocument()
 
     // Clicking a related email opens it in the reader and shows back-to-anchor pill
     await userEvent.click(within(inspector).getByText('Budget Signoff'))
     expect(await screen.findByRole('heading', { level: 2, name: 'Budget Signoff' })).toBeInTheDocument()
-    const backBtn = await within(inspector).findByRole('button', { name: /回到锚点邮件：Q4 Launch Plan/ })
+    const backBtn = await within(inspector).findByRole('button', { name: /Voltar à âncora: Q4 Launch Plan/ })
     await userEvent.click(backBtn)
     expect(await screen.findByRole('heading', { level: 2, name: 'Q4 Launch Plan' })).toBeInTheDocument()
-    await waitFor(() => expect(within(inspector).queryByRole('button', { name: /回到锚点邮件/ })).not.toBeInTheDocument())
+    await waitFor(() => expect(within(inspector).queryByRole('button', { name: /Voltar à âncora: / })).not.toBeInTheDocument())
   })
 })

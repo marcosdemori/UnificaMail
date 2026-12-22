@@ -230,7 +230,7 @@ describe('selecting messages in the list', () => {
     await user.click(dialog.getByRole('button', { name: 'Excluir' }))
     await waitFor(() => expect(client.deleteEmails).toHaveBeenCalledWith(['a'], true, true))
     await waitFor(() => expect(client.removeLocalCopy).toHaveBeenCalledExactlyOnceWith('local'))
-    expect((await screen.findAllByText('1 cópia somente local foi removida permanentemente; Desfazer restaura apenas as mensagens do servidor')).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('1 cópia somente local foi removida permanentemente; Desfazer restaura apenas mensagens do servidor')).length).toBeGreaterThan(0)
   })
 
   it('batch-removes local-only sent copies without calling deleteEmails', async () => {

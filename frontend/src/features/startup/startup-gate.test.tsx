@@ -91,15 +91,15 @@ describe('startup gate', () => {
       render(<StartupGate client={client} />)
       await act(async () => { await Promise.resolve() })
 
-      const status = screen.getByRole('status', { name: '正在初始化本地数据' })
+      const status = screen.getByRole('status', { name: 'Inicializando dados locais' })
       expect(status.textContent).toBe('')
 
       await act(async () => { vi.advanceTimersByTime(2999) })
       expect(status.textContent).toBe('')
 
       await act(async () => { vi.advanceTimersByTime(1) })
-      expect(screen.getByText('正在升级本地数据（2/3）')).toBeInTheDocument()
-      expect(screen.getByText('本地邮件较多时可能需要一点时间，请勿关闭窗口。')).toBeInTheDocument()
+      expect(screen.getByText('Atualizando dados locais (2/3)')).toBeInTheDocument()
+      expect(screen.getByText('Isso pode levar um momento em caixas de e-mail grandes. Mantenha a janela aberta.')).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }
@@ -113,7 +113,7 @@ describe('startup gate', () => {
       await act(async () => { await Promise.resolve() })
       await act(async () => { vi.advanceTimersByTime(3500) })
 
-      const status = screen.getByRole('status', { name: '正在初始化本地数据' })
+      const status = screen.getByRole('status', { name: 'Inicializando dados locais' })
       expect(status.textContent).toBe('')
     } finally {
       vi.useRealTimers()

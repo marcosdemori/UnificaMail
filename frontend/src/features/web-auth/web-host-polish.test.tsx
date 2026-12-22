@@ -94,7 +94,7 @@ describe('WebAuthGate and McpOAuthConsentPage polish', () => {
     expect(await screen.findByRole('heading', { name: 'UnificaMail' })).toBeInTheDocument()
     expect(screen.queryByText(/UnificaMail Cloud/i)).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: '切换语言' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mudar idioma' }))
     await userEvent.click(await screen.findByRole('button', { name: 'English' }))
     await waitFor(() => expect(i18n.language).toBe('en'))
     expect(consumePreauthLanguage()).toBe('en')
@@ -137,7 +137,7 @@ describe('WebAuthGate and McpOAuthConsentPage polish', () => {
     expect(await screen.findByText('Claude Desktop')).toBeInTheDocument()
     expect(screen.queryByText(/UnificaMail Cloud/i)).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: '切换语言' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mudar idioma' }))
     await userEvent.click(await screen.findByRole('button', { name: 'English' }))
     await waitFor(() =>
       expect(client.updateSettings).toHaveBeenCalledWith({
@@ -195,11 +195,11 @@ describe('Web sidebar bottom user menu and Settings WebAccountPane', () => {
         </WebUserSessionContext.Provider>
       </TooltipProvider>,
     )
-    const trigger = screen.getByRole('button', { name: '当前 Web 账号：Alice' })
+    const trigger = screen.getByRole('button', { name: 'Conta Web conectada: Alice' })
     expect(trigger).toBeInTheDocument()
     await userEvent.click(trigger)
-    expect(await screen.findByText('Authelia · 管理员')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('menuitem', { name: '账户与安全' }))
+    expect(await screen.findByText('Authelia · Administrador')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Conta e segurança' }))
     expect(onOpenWebAccount).toHaveBeenCalledOnce()
     unmountWeb()
 
@@ -213,7 +213,7 @@ describe('Web sidebar bottom user menu and Settings WebAccountPane', () => {
         </WebUserSessionContext.Provider>
       </TooltipProvider>,
     )
-    expect(screen.getByRole('button', { name: '当前 Web 账号：Alice' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Conta Web conectada: Alice' })).toBeInTheDocument()
   })
 
   it('shows Web Account & Security pane inside SettingsDialog only for Web sessions', async () => {
@@ -235,11 +235,11 @@ describe('Web sidebar bottom user menu and Settings WebAccountPane', () => {
       </WebInstanceSecurityContext.Provider>,
     )
 
-    const dialog = screen.getByRole('dialog', { name: '设置' })
-    expect(within(dialog).getByRole('button', { name: '账户与安全' })).toBeInTheDocument()
+    const dialog = screen.getByRole('dialog', { name: 'Configurações' })
+    expect(within(dialog).getByRole('button', { name: 'Conta e segurança' })).toBeInTheDocument()
     expect(within(dialog).getByText('alice@example.com')).toBeInTheDocument()
-    expect(await within(dialog).findByText('剩余可用恢复码：6 个')).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: '管理远程 MCP' })).toBeInTheDocument()
+    expect(await within(dialog).findByText('6 códigos de recuperação restantes')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Gerenciar MCP remoto' })).toBeInTheDocument()
   })
 })
 
@@ -301,10 +301,10 @@ describe('Floating composer title preservation', () => {
     expect(await screen.findByText('Floating Subject')).toBeInTheDocument()
     expect(document.title).toBe('(3) UnificaMail')
 
-    await userEvent.click(screen.getByRole('button', { name: '最小化' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Minimizar' }))
     expect(setMinimized).toHaveBeenCalledWith(true)
 
-    await userEvent.click(screen.getByRole('button', { name: '关闭' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Fechar' }))
     expect(leave).toHaveBeenCalledOnce()
   })
 })

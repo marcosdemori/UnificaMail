@@ -28,7 +28,7 @@ function renderPane(client = testClient(), section: SettingsSection = 'diagnosti
       <SettingsDialog client={client} target={{ section }} onClose={() => undefined} />
     </UpdaterProvider>
   )
-  return { client, dialog: screen.getByRole('dialog', { name: '设置' }) }
+  return { client, dialog: screen.getByRole('dialog', { name: 'Configurações' }) }
 }
 
 afterEach(() => vi.restoreAllMocks())
@@ -39,41 +39,41 @@ describe('diagnostic logs settings page', () => {
     client.getDiagnosticsOverview.mockResolvedValue(overview)
     const { dialog } = renderPane(client)
 
-    expect(within(dialog).getByRole('heading', { name: '诊断日志' })).toBeInTheDocument()
-    expect(await within(dialog).findByText('诊断事件 6 条 · 报错 3 条')).toBeInTheDocument()
-    expect(within(dialog).getByText(/当前占用 2\.0 KB/)).toBeInTheDocument()
-    expect(within(dialog).getByText('同步失败')).toBeInTheDocument()
+    expect(within(dialog).getByRole('heading', { name: 'Logs de diagnóstico' })).toBeInTheDocument()
+    expect(await within(dialog).findByText('Eventos de diagnóstico: 6 · Erros: 3')).toBeInTheDocument()
+    expect(within(dialog).getByText(/uso atual: 2\.0 KB/)).toBeInTheDocument()
+    expect(within(dialog).getByText('Falha na sincronização')).toBeInTheDocument()
     expect(within(dialog).getByText('network')).toBeInTheDocument()
-    expect(within(dialog).getByText('界面渲染失败')).toBeInTheDocument()
+    expect(within(dialog).getByText('Falha ao renderizar uma área da interface')).toBeInTheDocument()
     expect(within(dialog).getByText('readingPane')).toBeInTheDocument()
-    expect(within(dialog).getByText('图片加载失败')).toBeInTheDocument()
+    expect(within(dialog).getByText('Falha ao carregar a imagem')).toBeInTheDocument()
     expect(within(dialog).getByText('unsupportedType')).toBeInTheDocument()
 
     // Field disclosure starts folded with a calm privacy summary, matching UnificaMail settings rhythm.
-    expect(within(dialog).getByText('不含邮件内容、地址与凭据')).toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('button', { name: /导出包含的字段/ }))
-    expect(within(dialog).getByText('会包含')).toBeInTheDocument()
-    expect(within(dialog).getByText(/账号的随机数字编号与收信后端类型/)).toBeInTheDocument()
-    expect(within(dialog).getByText(/Content-Type 白名单值/)).toBeInTheDocument()
-    expect(within(dialog).getByText('不会包含')).toBeInTheDocument()
-    expect(within(dialog).getByText(/密码、授权码、同步口令与 AI 密钥/)).toBeInTheDocument()
-    expect(within(dialog).getByText(/邮件主题、正文、附件与验证码/)).toBeInTheDocument()
+    expect(within(dialog).getByText('Sem conteúdo de e-mails, endereços ou credenciais')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: /Campos incluídos na exportação/ }))
+    expect(within(dialog).getByText('Incluído')).toBeInTheDocument()
+    expect(within(dialog).getByText(/Um identificador numérico aleatório da conta/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/valores de Content-Type de resposta permitidos/)).toBeInTheDocument()
+    expect(within(dialog).getByText('Não incluído')).toBeInTheDocument()
+    expect(within(dialog).getByText(/Senhas, códigos de autorização, frases secretas de sincronização e chaves de AI/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Assuntos, corpos, anexos e códigos de verificação das mensagens/)).toBeInTheDocument()
   })
 
   it('opens from About and returns to About without adding a top-level navigation item', async () => {
     const client = testClient()
     client.getDiagnosticsOverview.mockResolvedValue(overview)
     const { dialog } = renderPane(client, 'about')
-    const nav = within(dialog).getByRole('navigation', { name: '设置' })
-    expect(within(nav).queryByRole('button', { name: '诊断日志' })).not.toBeInTheDocument()
+    const nav = within(dialog).getByRole('navigation', { name: 'Configurações' })
+    expect(within(nav).queryByRole('button', { name: 'Logs de diagnóstico' })).not.toBeInTheDocument()
 
-    await userEvent.click(within(dialog).getByRole('button', { name: /诊断日志/ }))
-    expect(within(dialog).getByRole('heading', { name: '诊断日志' })).toBeInTheDocument()
-    expect(await within(dialog).findByText('诊断事件 6 条 · 报错 3 条')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: /Logs de diagnóstico/ }))
+    expect(within(dialog).getByRole('heading', { name: 'Logs de diagnóstico' })).toBeInTheDocument()
+    expect(await within(dialog).findByText('Eventos de diagnóstico: 6 · Erros: 3')).toBeInTheDocument()
 
-    const header = within(dialog).getByRole('heading', { name: '诊断日志' }).closest('header')!
-    await userEvent.click(within(header).getByRole('button', { name: '关于' }))
-    expect(within(dialog).getByRole('heading', { name: '关于' })).toBeInTheDocument()
+    const header = within(dialog).getByRole('heading', { name: 'Logs de diagnóstico' }).closest('header')!
+    await userEvent.click(within(header).getByRole('button', { name: 'Sobre' }))
+    expect(within(dialog).getByRole('heading', { name: 'Sobre' })).toBeInTheDocument()
   })
 
   it('copies a privacy-safe recent error summary to the clipboard', async () => {
@@ -83,12 +83,12 @@ describe('diagnostic logs settings page', () => {
     client.getDiagnosticsOverview.mockResolvedValue(overview)
     const { dialog } = renderPane(client)
 
-    await userEvent.click(await within(dialog).findByRole('button', { name: '复制摘要' }))
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Copiar resumo' }))
     expect(writeText).toHaveBeenCalledTimes(1)
     expect(writeText.mock.calls[0][0]).toContain('sync_failure (network)')
     expect(writeText.mock.calls[0][0]).toContain('ui_failure (readingPane)')
     expect(writeText.mock.calls[0][0]).toContain('remote_image_failure (unsupportedType)')
-    expect(await within(dialog).findByText('已复制最近报错摘要。')).toBeInTheDocument()
+    expect(await within(dialog).findByText('Resumo dos erros recentes copiado.')).toBeInTheDocument()
   })
 
   it('exports through the host save dialog and confirms when the file is saved', async () => {
@@ -96,10 +96,10 @@ describe('diagnostic logs settings page', () => {
     client.getDiagnosticsOverview.mockResolvedValue(overview)
     const { dialog } = renderPane(client)
 
-    const button = await within(dialog).findByRole('button', { name: '导出诊断日志' })
+    const button = await within(dialog).findByRole('button', { name: 'Exportar logs de diagnóstico' })
     await userEvent.click(button)
     expect(client.exportDiagnostics).toHaveBeenCalledTimes(1)
-    expect(await within(dialog).findByText('已导出诊断日志。')).toBeInTheDocument()
+    expect(await within(dialog).findByText('Logs de diagnóstico exportados.')).toBeInTheDocument()
   })
 
   it('stays quiet when the user cancels the save dialog', async () => {
@@ -108,10 +108,10 @@ describe('diagnostic logs settings page', () => {
     client.exportDiagnostics.mockResolvedValue('cancelled')
     const { dialog } = renderPane(client)
 
-    await userEvent.click(await within(dialog).findByRole('button', { name: '导出诊断日志' }))
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Exportar logs de diagnóstico' }))
     expect(client.exportDiagnostics).toHaveBeenCalledTimes(1)
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: '导出诊断日志' })).not.toBeDisabled())
-    expect(within(dialog).queryByText('已导出诊断日志。')).not.toBeInTheDocument()
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Exportar logs de diagnóstico' })).not.toBeDisabled())
+    expect(within(dialog).queryByText('Logs de diagnóstico exportados.')).not.toBeInTheDocument()
   })
 
   it('reports export failure with a controlled message', async () => {
@@ -120,11 +120,11 @@ describe('diagnostic logs settings page', () => {
     client.exportDiagnostics.mockRejectedValue(new UnificaMailClientError({ code: 'storageUnavailable', message: '', field: null }))
     const { dialog } = renderPane(client)
 
-    await userEvent.click(await within(dialog).findByRole('button', { name: '导出诊断日志' }))
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Exportar logs de diagnóstico' }))
     const alert = await within(dialog).findByRole('alert')
-    expect(alert).toHaveTextContent('无法导出诊断日志')
-    expect(alert).toHaveTextContent('无法读写本地数据，请检查可用空间与访问权限。')
-    expect(within(dialog).queryByText('已导出诊断日志。')).not.toBeInTheDocument()
+    expect(alert).toHaveTextContent('Não foi possível exportar os logs de diagnóstico')
+    expect(alert).toHaveTextContent('Não foi possível acessar os dados locais. Verifique o espaço disponível e as permissões.')
+    expect(within(dialog).queryByText('Logs de diagnóstico exportados.')).not.toBeInTheDocument()
   })
 
   it('offers nothing to copy or export when no diagnostic records exist yet', async () => {
@@ -135,11 +135,11 @@ describe('diagnostic logs settings page', () => {
     })
     const { dialog } = renderPane(client)
 
-    expect(await within(dialog).findByText('暂无诊断记录')).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: '导出诊断日志' })).toBeDisabled()
-    expect(within(dialog).getByRole('button', { name: '复制摘要' })).toBeDisabled()
-    expect(within(dialog).getByText('暂无报错记录。')).toBeInTheDocument()
-    expect(within(dialog).getByText('暂无')).toBeInTheDocument()
+    expect(await within(dialog).findByText('Ainda não há registros de diagnóstico')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Exportar logs de diagnóstico' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'Copiar resumo' })).toBeDisabled()
+    expect(within(dialog).getByText('Nenhum erro registrado.')).toBeInTheDocument()
+    expect(within(dialog).getByText('Nenhum')).toBeInTheDocument()
   })
 
   it('notes when only the newest errors are listed', async () => {
@@ -147,7 +147,7 @@ describe('diagnostic logs settings page', () => {
     client.getDiagnosticsOverview.mockResolvedValue({ ...overview, errorCount: 12 })
     const { dialog } = renderPane(client)
 
-    expect(await within(dialog).findByText('仅显示最近 3 条报错，导出的文件包含全部诊断记录。')).toBeInTheDocument()
+    expect(await within(dialog).findByText('Mostrando apenas os últimos 3 erros; o arquivo exportado contém todos os registros de diagnóstico.')).toBeInTheDocument()
   })
 
   it('shows a readable failure and retries reading the logs', async () => {
@@ -155,9 +155,9 @@ describe('diagnostic logs settings page', () => {
     client.getDiagnosticsOverview.mockRejectedValueOnce(new Error('io')).mockResolvedValueOnce(overview)
     const { dialog } = renderPane(client)
 
-    expect(await within(dialog).findByText('无法读取诊断日志')).toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('button', { name: '重试' }))
-    expect(await within(dialog).findByText('诊断事件 6 条 · 报错 3 条')).toBeInTheDocument()
+    expect(await within(dialog).findByText('Não foi possível ler os logs de diagnóstico')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Tentar novamente' }))
+    expect(await within(dialog).findByText('Eventos de diagnóstico: 6 · Erros: 3')).toBeInTheDocument()
     expect(client.getDiagnosticsOverview).toHaveBeenCalledTimes(2)
   })
 })

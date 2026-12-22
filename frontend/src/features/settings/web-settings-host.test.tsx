@@ -34,22 +34,22 @@ describe('Web host-scoped settings panes', () => {
     const client = testClient([exampleAccount()])
 
     const aboutView = render(<UpdaterProvider client={client}><AboutPane client={client} /></UpdaterProvider>)
-    expect(screen.getByText('自托管实例')).toBeInTheDocument()
-    expect(screen.queryByText('自动更新')).not.toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: '检查更新' })).toBeInTheDocument()
+    expect(screen.getByText('Instância auto-hospedada')).toBeInTheDocument()
+    expect(screen.queryByText('Atualizações automáticas')).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Verificar atualizações' })).toBeInTheDocument()
     aboutView.unmount()
 
     const composeView = render(<ComposePane client={client} />)
-    expect(await screen.findByRole('radio', { name: '悬浮小窗' })).toBeChecked()
-    expect(screen.getByRole('radio', { name: '阅读区内' })).toBeInTheDocument()
-    expect(screen.queryByRole('radio', { name: '新窗口' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('radio', { name: 'Flutuante' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Painel de leitura' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Nova janela' })).not.toBeInTheDocument()
     composeView.unmount()
 
     const notifView = render(<NotificationsPane client={client} />)
-    expect(await screen.findByText('浏览器通知权限')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '请求浏览器授权' })).toBeInTheDocument()
-    expect(screen.getByText('标签页未读提示')).toBeInTheDocument()
-    expect(screen.queryByLabelText('提示音')).not.toBeInTheDocument()
+    expect(await screen.findByText('Permissão de notificações do navegador')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Permitir notificações' })).toBeInTheDocument()
+    expect(screen.getByText('Contagem de não lidas na aba do navegador')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Som')).not.toBeInTheDocument()
     notifView.unmount()
 
     render(
@@ -67,8 +67,8 @@ describe('Web host-scoped settings panes', () => {
         <NetworkPane client={client} />
       </WebInstanceSecurityContext.Provider>,
     )
-    expect(await screen.findByText(/当前实例未开启自定义出站代理/)).toBeInTheDocument()
-    expect(screen.getByText('跟随服务端宿主机的默认出站网络环境。')).toBeInTheDocument()
+    expect(await screen.findByText(/Proxies de saída personalizados estão desativados nesta instância/)).toBeInTheDocument()
+    expect(screen.getByText('Segue a configuração de rede de saída padrão do host do servidor.')).toBeInTheDocument()
   })
 
   it('hides the desktop pop-out button in FloatingComposer on Web', () => {
@@ -98,9 +98,9 @@ describe('Web host-scoped settings panes', () => {
       </TooltipProvider>,
     )
 
-    expect(screen.getByRole('button', { name: '最小化' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '展开大窗' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '关闭' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '在新窗口中打开' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Minimizar' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Expandir' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Fechar' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Abrir em nova janela' })).not.toBeInTheDocument()
   })
 })

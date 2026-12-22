@@ -81,7 +81,7 @@ describe('draft list multi-select', () => {
     await user.click(screen.getByText('第一封'))
     await user.keyboard('{/Control}')
     expect(onSelect).not.toHaveBeenCalled()
-    expect(screen.getByRole('toolbar', { name: '所选草稿的操作' })).toBeInTheDocument()
+    expect(screen.getByRole('toolbar', { name: 'Ações para os rascunhos selecionados' })).toBeInTheDocument()
     const rows = screen.getAllByRole('checkbox')
     expect(rows[0]).toHaveAttribute('aria-checked', 'true')
     expect(rows[1]).toHaveAttribute('aria-checked', 'false')
@@ -90,18 +90,18 @@ describe('draft list multi-select', () => {
     await user.keyboard('{Shift>}')
     await user.click(rows[2])
     await user.keyboard('{/Shift}')
-    expect(screen.getByText('已选 3 封')).toBeInTheDocument()
+    expect(screen.getByText('3 selecionadas')).toBeInTheDocument()
 
     // Deselect d2 and delete d1 & d3.
     await user.click(rows[1])
-    await user.click(screen.getByRole('button', { name: '删除' }))
+    await user.click(screen.getByRole('button', { name: 'Excluir' }))
     const dialog = await screen.findByRole('alertdialog')
-    expect(within(dialog).getByText('删除 2 份草稿？')).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: '删除' }))
+    expect(within(dialog).getByText('Excluir 2 rascunhos?')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Excluir' }))
 
     await waitFor(() => expect(client.deleteDraft).toHaveBeenCalledTimes(2))
     expect(client.deleteDraft.mock.calls.map(([id]) => id)).toEqual(['d1', 'd3'])
-    await waitFor(() => expect(screen.queryByRole('toolbar', { name: '所选草稿的操作' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('toolbar', { name: 'Ações para os rascunhos selecionados' })).not.toBeInTheDocument())
   })
 
   it('keeps draftLocked items picked with a localized reason and exits on Escape', async () => {
@@ -125,18 +125,18 @@ describe('draft list multi-select', () => {
       </>,
     )
 
-    await user.click(screen.getByRole('button', { name: '选择' }))
-    await user.click(screen.getByRole('button', { name: '全选' }))
-    await user.click(screen.getByRole('button', { name: '删除' }))
+    await user.click(screen.getByRole('button', { name: 'Selecionar' }))
+    await user.click(screen.getByRole('button', { name: 'Selecionar tudo' }))
+    await user.click(screen.getByRole('button', { name: 'Excluir' }))
     const dialog = await screen.findByRole('alertdialog')
-    await user.click(within(dialog).getByRole('button', { name: '删除' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Excluir' }))
 
-    expect((await screen.findAllByText('有 1 份草稿未能删除')).length).toBeGreaterThan(0)
-    expect((await screen.findAllByText('这封邮件已在发送队列中，不能删除')).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('Não foi possível excluir 1 rascunho')).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('Esta mensagem está na fila e não pode ser excluída')).length).toBeGreaterThan(0)
     expect(screen.getAllByRole('checkbox').map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true'])
 
     await user.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('toolbar', { name: '所选草稿的操作' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('toolbar', { name: 'Ações para os rascunhos selecionados' })).not.toBeInTheDocument())
   })
 })
 
@@ -172,38 +172,38 @@ describe('outbox list multi-select', () => {
       </>,
     )
 
-    await user.click(screen.getByRole('button', { name: '选择' }))
-    const toolbar = () => within(screen.getByRole('toolbar', { name: '所选发件箱邮件的操作' }))
+    await user.click(screen.getByRole('button', { name: 'Selecionar' }))
+    const toolbar = () => within(screen.getByRole('toolbar', { name: 'Ações para as mensagens selecionadas da Caixa de saída' }))
 
     // Pick scheduled + retry items and trigger send/retry now.
     const rows = () => screen.getAllByRole('checkbox')
     await user.click(rows()[0])
     await user.click(rows()[1])
-    await user.click(toolbar().getByRole('button', { name: '立即发送 / 重试' }))
+    await user.click(toolbar().getByRole('button', { name: 'Enviar ou tentar agora' }))
     await waitFor(() => expect(client.sendOutboxNow).toHaveBeenCalledWith('s1'))
     expect(client.retryOutboxNow).toHaveBeenCalledWith('r1')
-    expect(await screen.findByText('已触发立即发送 2 封邮件')).toBeInTheDocument()
+    expect(await screen.findByText('Envio imediato acionado para 2 mensagens')).toBeInTheDocument()
 
     // Re-enter selection, select all, and batch cancel only queued items (s1, r1); non-queued remain picked.
-    await user.click(screen.getByRole('button', { name: '选择' }))
-    await user.click(toolbar().getByRole('button', { name: '全选' }))
-    await user.click(toolbar().getByRole('button', { name: '取消发送' }))
+    await user.click(screen.getByRole('button', { name: 'Selecionar' }))
+    await user.click(toolbar().getByRole('button', { name: 'Selecionar tudo' }))
+    await user.click(toolbar().getByRole('button', { name: 'Cancelar envio' }))
     await waitFor(() => expect(client.cancelOutbox).toHaveBeenCalledTimes(2))
     expect(client.cancelOutbox.mock.calls.map(([id]) => id)).toEqual(['s1', 'r1'])
-    expect(await screen.findByText('已取消 2 封，另有 3 封不处于可取消状态')).toBeInTheDocument()
+    expect(await screen.findByText('2 mensagens canceladas; 3 não puderam ser canceladas no estado atual')).toBeInTheDocument()
     // f1, u1, ing1 stay picked.
-    expect(toolbar().getByText('已选 3 封')).toBeInTheDocument()
+    expect(toolbar().getByText('3 selecionadas')).toBeInTheDocument()
 
     // Delete now: only f1 is deletable; u1 & ing1 are protected and kept selected.
-    await user.click(toolbar().getByRole('button', { name: '删除' }))
+    await user.click(toolbar().getByRole('button', { name: 'Excluir' }))
     const dialog = await screen.findByRole('alertdialog')
-    expect(within(dialog).getByText('删除 1 封未发送邮件？')).toBeInTheDocument()
-    expect(within(dialog).getByText(/另有 2 封正在发送、状态未知或已发出的邮件会保持保留/)).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: '删除' }))
+    expect(within(dialog).getByText('Excluir esta mensagem não enviada?')).toBeInTheDocument()
+    expect(within(dialog).getByText(/2 protegidas \(em envio, desconhecidas ou aceitas\) serão mantidas\./)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Excluir' }))
     await waitFor(() => expect(client.deleteOutbox).toHaveBeenCalledExactlyOnceWith('f1'))
-    expect(toolbar().getByText('已选 2 封')).toBeInTheDocument()
+    expect(toolbar().getByText('2 selecionadas')).toBeInTheDocument()
     // Only unknown & sending remain picked -> Delete button is disabled.
-    expect(toolbar().getByRole('button', { name: '删除' })).toBeDisabled()
+    expect(toolbar().getByRole('button', { name: 'Excluir' })).toBeDisabled()
   })
 })
 
@@ -216,18 +216,18 @@ describe('workbench reader SelectionSummary for drafts and outbox', () => {
     const user = userEvent.setup()
 
     render(withTitleBar(<><Workbench client={client} /><Toaster /></>))
-    await user.click(await screen.findByRole('button', { name: /草稿/ }))
+    await user.click(await screen.findByRole('button', { name: /Rascunhos/ }))
     await screen.findByText('第一份草稿')
 
-    await user.click(screen.getByRole('button', { name: '选择' }))
+    await user.click(screen.getByRole('button', { name: 'Selecionar' }))
     await user.click(screen.getAllByRole('checkbox')[0])
-    expect(await screen.findByText('已选择 1 份草稿')).toBeInTheDocument()
+    expect(await screen.findByText('1 rascunho selecionado')).toBeInTheDocument()
 
     // Switch to Outbox -> Drafts selection exits automatically, Outbox selection shows summary too.
-    await user.click(screen.getByRole('button', { name: /发件箱/ }))
+    await user.click(screen.getByRole('button', { name: /Caixa de saída/ }))
     await screen.findByText('排队邮件')
-    await user.click(screen.getByRole('button', { name: '选择' }))
+    await user.click(screen.getByRole('button', { name: 'Selecionar' }))
     await user.click(screen.getAllByRole('checkbox')[0])
-    expect(await screen.findByText('已选择 1 封发件箱邮件')).toBeInTheDocument()
+    expect(await screen.findByText('1 mensagem da Caixa de saída selecionada')).toBeInTheDocument()
   })
 })

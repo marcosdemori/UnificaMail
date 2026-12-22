@@ -54,7 +54,7 @@ describe('receiving settings', () => {
     await waitFor(() => expect(client.updateSettings).toHaveBeenLastCalledWith({
       mail: { ...DEFAULT_MAIL_SETTINGS, offlineWindow: 'days90' },
     }))
-    expect(await screen.findByText(/Apenas as mensagens já sincronizadas/)).toBeInTheDocument()
+    expect(await screen.findByText(/Somente as mensagens já sincronizadas/)).toBeInTheDocument()
 
     await userEvent.click(offlineMarker)
     await waitFor(() => expect(offlineMarker).not.toBeChecked())

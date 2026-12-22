@@ -220,7 +220,7 @@ describe('composer templates', () => {
     await openMenu()
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Salvar como modelo…' }))
     const dialog = await screen.findByRole('dialog', { name: 'Salvar como modelo' })
-    const keepRecips = within(dialog).getByRole('checkbox', { name: 'Incluir o destinatário (1)' })
+    const keepRecips = within(dialog).getByRole('checkbox', { name: 'Incluir destinatário (1)' })
     expect(keepRecips).not.toBeChecked()
     await userEvent.click(keepRecips)
     expect(keepRecips).toBeChecked()

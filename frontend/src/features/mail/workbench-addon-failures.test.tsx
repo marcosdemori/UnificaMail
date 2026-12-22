@@ -139,12 +139,12 @@ describe('reader add-ons whose hooks fail', () => {
       settings: { ...base.settings, layout: { ...base.settings.layout, contextInspectorOpen: true } },
     })
     render(withTitleBar(<Workbench client={client} />))
-    const list = await screen.findByRole('list', { name: '邮件列表' })
+    const list = await screen.findByRole('list', { name: 'Lista de mensagens' })
     await userEvent.click(within(list).getAllByRole('listitem')[0])
-    expect(await screen.findByRole('heading', { level: 2, name: '生日快乐' })).toBeInTheDocument()
-    expect(screen.getByText('今天(11月22日)是你的生日')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '回复' })).toBeInTheDocument()
-    expect(screen.queryByText('这封邮件没能显示出来')).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Feliz aniversário' })).toBeInTheDocument()
+    expect(screen.getByText('Hoje (22 de novembro) é o seu aniversário')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Responder' })).toBeInTheDocument()
+    expect(screen.queryByText('Não foi possível exibir este e-mail')).not.toBeInTheDocument()
     await waitFor(() => expect(client.reportUiFailure).toHaveBeenCalledWith('contextInspector'))
   })
 

@@ -97,7 +97,7 @@ describe('formatWebNewMailNotification', () => {
     })
     expect(hidden).toEqual({
       title: 'Work',
-      body: '1 封新邮件',
+      body: '1 nova mensagem',
       tag: 'unificamail-mail-email-1',
       open: { accountId: 'acc-1', emailId: 'email-1' },
     })
@@ -128,7 +128,7 @@ describe('formatWebNewMailNotification', () => {
 
     const result = formatWebNewMailNotification(batch, DEFAULT_NOTIFICATIONS)
     expect(result?.title).toBe('Work')
-    expect(result?.body).toBe('2 封新邮件，来自 Alice、Bob')
+    expect(result?.body).toBe('2 novas mensagens de Alice, Bob')
     expect(result?.open).toEqual({ accountId: 'acc-1', emailId: null })
   })
 })
@@ -150,14 +150,14 @@ describe('formatWebSnoozeNotification', () => {
     }
 
     expect(formatWebSnoozeNotification(due, DEFAULT_NOTIFICATIONS)).toEqual({
-      title: '延后提醒',
-      body: 'Carol：Follow up',
+      title: 'Lembrete adiado',
+      body: 'Carol: Follow up',
       tag: 'unificamail-snooze-em-snooze',
       open: { accountId: 'acc-1', emailId: 'em-snooze' },
     })
     expect(
       formatWebSnoozeNotification(due, { ...DEFAULT_NOTIFICATIONS, showPreview: false })?.body,
-    ).toBe('有 1 封延后邮件已到期')
+    ).toBe('1 e-mail adiado chegou à hora')
   })
 })
 
@@ -207,8 +207,8 @@ describe('WebNotificationsSync', () => {
     })
 
     expect(created).toHaveLength(1)
-    expect(created[0]?.title).toBe('延后提醒')
-    expect(created[0]?.options?.body).toBe('Dana：Reminder')
+    expect(created[0]?.title).toBe('Lembrete adiado')
+    expect(created[0]?.options?.body).toBe('Dana: Reminder')
 
     unmount()
     expect(document.title).toBe('UnificaMail')

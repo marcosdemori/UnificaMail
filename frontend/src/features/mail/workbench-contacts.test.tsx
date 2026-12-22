@@ -47,11 +47,11 @@ async function setup(items: EmailSummary[], contacts: Contact[]) {
   client.getEmail.mockImplementation(async (id): Promise<EmailDetail> =>
     ({ summary: items.find((row) => row.id === id)!, to: [], cc: [], replyTo: [], body: null, receivedAs: null, bodyFailure: null, attachments: [] }))
   render(<>{withTitleBar(<Workbench client={client} />)}<Toaster /></>)
-  await screen.findByRole('list', { name: '邮件列表' })
+  await screen.findByRole('list', { name: 'Lista de mensagens' })
   return { client }
 }
 
-const rows = () => within(screen.getByRole('list', { name: '邮件列表' })).getAllByRole('listitem')
+const rows = () => within(screen.getByRole('list', { name: 'Lista de mensagens' })).getAllByRole('listitem')
 const rowFor = (subject: string) => rows().find((row) => within(row).queryByText(subject))!
 
 afterEach(() => vi.restoreAllMocks())
@@ -61,25 +61,25 @@ describe('Contacts workspace entry', () => {
     const zhang = savedContact('张总', 'zhang@corp.test')
     const { client } = await setup([email('z1', { name: 'Zhang San', address: 'zhang@corp.test' })], [zhang])
 
-    const nav = screen.getByRole('navigation', { name: '邮箱导航' })
-    await userEvent.click(within(nav).getByRole('button', { name: '联系人' }))
-    expect(await screen.findByRole('heading', { level: 1, name: '联系人' })).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'Navegação de caixas de correio' })
+    await userEvent.click(within(nav).getByRole('button', { name: 'Contatos' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Contatos' })).toBeInTheDocument()
 
-    const list = await screen.findByRole('list', { name: '联系人列表' })
+    const list = await screen.findByRole('list', { name: 'Lista de contatos' })
     await userEvent.click(within(list).getByText('张总'))
     expect(await screen.findByRole('heading', { level: 2, name: '张总' })).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: '查看往来邮件' }))
-    const backBtn = await screen.findByRole('button', { name: '返回联系人：张总' })
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar correspondência' }))
+    const backBtn = await screen.findByRole('button', { name: 'Voltar para Contato: 张总' })
     await waitFor(() => expect(client.listEmails).toHaveBeenCalledWith(expect.objectContaining({
       correspondentAddresses: ['zhang@corp.test'],
     })))
     expect(screen.getByRole('heading', { level: 1, name: '张总' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { level: 1, name: '联系人' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Contatos' })).not.toBeInTheDocument()
 
     // Clicking the contact back button returns straight to the Contacts workspace with state preserved.
     await userEvent.click(backBtn)
-    expect(await screen.findByRole('heading', { level: 1, name: '联系人' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Contatos' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { level: 2, name: '张总' })).toBeInTheDocument()
   })
 
@@ -109,13 +109,13 @@ describe('Contacts workspace entry', () => {
     const zhang = savedContact('张总', 'zhang@corp.test')
     const { client } = await setup([email('z1', { name: 'Zhang San', address: 'zhang@corp.test' })], [zhang])
 
-    const nav = screen.getByRole('navigation', { name: '邮箱导航' })
-    await userEvent.click(within(nav).getByRole('button', { name: '联系人' }))
-    const list = await screen.findByRole('list', { name: '联系人列表' })
+    const nav = screen.getByRole('navigation', { name: 'Navegação de caixas de correio' })
+    await userEvent.click(within(nav).getByRole('button', { name: 'Contatos' }))
+    const list = await screen.findByRole('list', { name: 'Lista de contatos' })
     await userEvent.click(within(list).getByText('张总'))
 
     await userEvent.click(await screen.findByRole('button', { name: /主题 z1/ }))
     await waitFor(() => expect(client.getEmail).toHaveBeenCalledWith('z1'))
-    expect(screen.queryByRole('heading', { level: 1, name: '联系人' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Contatos' })).not.toBeInTheDocument()
   })
 })

@@ -58,45 +58,45 @@ function setup(contacts: Contact[] = []) {
   return { client }
 }
 
-const recipientInput = () => screen.getByRole('combobox', { name: '收件人' })
-const hint = () => screen.queryByText('发信后自动将新收件人加入联系人？')
+const recipientInput = () => screen.getByRole('combobox', { name: 'Para' })
+const hint = () => screen.queryByText('Adicionar automaticamente novos destinatários aos contatos após o envio?')
 
 afterEach(() => vi.restoreAllMocks())
 
 describe('composer auto-save contacts hint', () => {
   it('appears non-blockingly for a new recipient and turns the preference on', async () => {
     const { client } = setup()
-    await screen.findByRole('combobox', { name: '收件人' })
+    await screen.findByRole('combobox', { name: 'Para' })
     expect(hint()).not.toBeInTheDocument()
 
     await userEvent.type(recipientInput(), 'new.person@example.org{Enter}')
     await waitFor(() => expect(hint()).toBeInTheDocument())
 
-    await userEvent.click(screen.getByRole('button', { name: '开启' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ativar' }))
     await waitFor(() => expect(client.setContactAutoSavePreference).toHaveBeenCalledWith({ autoSaveContacts: true }))
     await waitFor(() => expect(hint()).not.toBeInTheDocument())
-    await waitFor(() => expect(screen.getByText('已开启：撤销发送结束后会自动加入联系人')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Ativado: novos destinatários são salvos após o período de desfazer envio')).toBeInTheDocument())
   })
 
   it('records the dismissal without enabling the preference', async () => {
     const { client } = setup()
-    await screen.findByRole('combobox', { name: '收件人' })
+    await screen.findByRole('combobox', { name: 'Para' })
     await userEvent.type(recipientInput(), 'another@example.org{Enter}')
     await waitFor(() => expect(hint()).toBeInTheDocument())
 
-    await userEvent.click(screen.getByRole('button', { name: '不再提示' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Não mostrar novamente' }))
     await waitFor(() => expect(client.setContactAutoSavePreference).toHaveBeenCalledWith({ autoSaveContactsPromptDismissed: true }))
     expect(client.setContactAutoSavePreference).not.toHaveBeenCalledWith({ autoSaveContacts: true })
   })
 
   it('stays hidden for saved contacts, own addresses and no-reply addresses', async () => {
     setup([savedContact('known@example.org')])
-    await screen.findByRole('combobox', { name: '收件人' })
+    await screen.findByRole('combobox', { name: 'Para' })
 
     // A new address shows the hint once the directory is loaded, proving the query is ready.
     await userEvent.type(recipientInput(), 'new@example.org{Enter}')
     await waitFor(() => expect(hint()).toBeInTheDocument())
-    await userEvent.click(screen.getByRole('button', { name: '移除 new@example.org' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Remover new@example.org' }))
     await waitFor(() => expect(hint()).not.toBeInTheDocument())
 
     await userEvent.type(recipientInput(), 'known@example.org{Enter}')
@@ -124,7 +124,7 @@ describe('composer auto-save contacts hint', () => {
         <Composer client={client} draftId={DRAFT_ID} accounts={[account]} onSent={vi.fn()} onDiscarded={vi.fn()} />
       </ContactDirectoryProvider>,
     )
-    await screen.findByRole('combobox', { name: '收件人' })
+    await screen.findByRole('combobox', { name: 'Para' })
     expect(hint()).not.toBeInTheDocument()
 
     resolveContacts([savedContact('known.pending@example.org')])

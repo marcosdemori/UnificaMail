@@ -105,11 +105,11 @@ describe('add-ons of the reader', () => {
       }
       render(<TooltipProvider><EmailView client={client} email={detail} providerId={null} loading={false} error={null} downloading={false}
         onDownload={vi.fn()} onFlag={vi.fn()} onClose={vi.fn()} onRespond={vi.fn()} /></TooltipProvider>)
-      await userEvent.click(screen.getByRole('button', { name: '展开收件人详情' }))
-      expect(screen.getByRole('heading', { name: '生日快乐' })).toBeInTheDocument()
-      expect(screen.getByText('今天(11月22日)是你的生日')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: '回复' })).toBeInTheDocument()
-      expect(screen.queryByText('抄送')).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Mostrar detalhes dos destinatários' }))
+      expect(screen.getByRole('heading', { name: 'Feliz aniversário' })).toBeInTheDocument()
+      expect(screen.getByText('Hoje (22 de novembro) é o seu aniversário')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Responder' })).toBeInTheDocument()
+      expect(screen.queryByText('Cc')).not.toBeInTheDocument()
       await waitFor(() => {
         expect(client.reportUiFailure).toHaveBeenCalledWith('readingPane')
       })

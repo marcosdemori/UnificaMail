@@ -781,7 +781,7 @@ describe('sender picker', () => {
       signatures: [{ id: 'team-signature', name: 'Team', bodyHtml: '<p>Team</p>', bodyText: 'Team', editorMode: 'visual', images: [], isDefault: false, createdAt: '', updatedAt: '' }],
     })
     await body()
-    await userEvent.click(await screen.findByRole('combobox', { name: '发件人' }))
+    await userEvent.click(await screen.findByRole('combobox', { name: 'De' }))
     await userEvent.click(await screen.findByRole('option', { name: /help@team.test/ }))
     await waitFor(() => expect(client.updateDraft).toHaveBeenLastCalledWith(expect.objectContaining({ senderAddress: 'help@team.test' })))
     expect(client.applyDraftSignature).not.toHaveBeenCalled()
@@ -793,7 +793,7 @@ describe('sender picker', () => {
       signatures: [{ id: 'team-signature', name: 'Team', bodyHtml: '<p>Team</p>', bodyText: 'Team', editorMode: 'visual', images: [], isDefault: false, createdAt: '', updatedAt: '' }],
     })
     await body()
-    await userEvent.click(await screen.findByRole('combobox', { name: '发件人' }))
+    await userEvent.click(await screen.findByRole('combobox', { name: 'De' }))
     await userEvent.click(await screen.findByRole('option', { name: /help@team.test/ }))
     await waitFor(() => expect(client.updateDraft).toHaveBeenLastCalledWith(expect.objectContaining({ senderAddress: 'help@team.test' })))
     expect(client.applyDraftSignature).not.toHaveBeenCalled()
@@ -812,7 +812,7 @@ describe('sender picker', () => {
       revision: 3,
     }))
     await body()
-    await userEvent.click(await screen.findByRole('combobox', { name: '发件人' }))
+    await userEvent.click(await screen.findByRole('combobox', { name: 'De' }))
     await userEvent.click(await screen.findByRole('option', { name: /help@team.test/ }))
     await waitFor(() => expect(client.applyDraftSignature).toHaveBeenCalledWith({ draftId: DRAFT_ID, expectedRevision: 2, signatureId: 'team-signature' }))
   })

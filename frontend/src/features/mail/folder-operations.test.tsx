@@ -671,52 +671,52 @@ describe('mailbox folder operations', () => {
     )
 
     // Folder row shows throttled progress and a separate failure count.
-    expect(await screen.findByText('下载中 25%')).toBeInTheDocument()
-    expect(screen.getAllByText('失败 1').length).toBeGreaterThan(0)
+    expect(await screen.findByText('Baixando 25%')).toBeInTheDocument()
+    expect(screen.getAllByText('1 com falha').length).toBeGreaterThan(0)
 
     // Enabling keep-offline first shows the size/disk estimate and backfill hint.
     fireEvent.contextMenu(screen.getByRole('button', { name: 'Work' }))
-    await userEvent.hover(await screen.findByRole('menuitem', { name: /^离线/ }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: '离线保存此文件夹' }))
-    const enableDialog = await screen.findByRole('dialog', { name: '离线保存「Work」？' })
+    await userEvent.hover(await screen.findByRole('menuitem', { name: /^Offline/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Manter esta pasta offline' }))
+    const enableDialog = await screen.findByRole('dialog', { name: 'Manter “Work” offline?' })
     expect(within(enableDialog).getByText('2 KB')).toBeInTheDocument()
-    expect(within(enableDialog).getByText(/还有历史邮件尚未同步/)).toBeInTheDocument()
-    expect(within(enableDialog).getByRole('button', { name: '同步更早的邮件' })).toBeInTheDocument()
-    await userEvent.click(within(enableDialog).getByRole('button', { name: '开始离线保存' }))
+    expect(within(enableDialog).getByText(/ainda não foram sincronizados com este dispositivo/)).toBeInTheDocument()
+    expect(within(enableDialog).getByRole('button', { name: 'Sincronizar e-mails mais antigos' })).toBeInTheDocument()
+    await userEvent.click(within(enableDialog).getByRole('button', { name: 'Manter offline' }))
     await waitFor(() => expect(client.setFolderPreferences).toHaveBeenCalledWith({ folderId: 'f-work', keepOffline: true }))
     expect(onFoldersChanged).toHaveBeenCalled()
 
     // One-shot download does not change the switch and reuses the same dialog.
     fireEvent.contextMenu(screen.getByRole('button', { name: 'Work' }))
-    await userEvent.hover(await screen.findByRole('menuitem', { name: /^离线/ }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: '立即下载离线正文' }))
-    const downloadDialog = await screen.findByRole('dialog', { name: '下载「Work」的离线正文？' })
-    await userEvent.click(within(downloadDialog).getByRole('button', { name: '开始下载' }))
+    await userEvent.hover(await screen.findByRole('menuitem', { name: /^Offline/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Baixar corpos offline agora' }))
+    const downloadDialog = await screen.findByRole('dialog', { name: 'Baixar corpos offline de “Work”?' })
+    await userEvent.click(within(downloadDialog).getByRole('button', { name: 'Iniciar download' }))
     await waitFor(() => expect(client.downloadFolderOffline).toHaveBeenCalledWith('f-work'))
 
     // The menu exposes the skip reason and turns the switch off without deleting content.
     fireEvent.contextMenu(screen.getByRole('button', { name: /^Archive/ }))
-    await userEvent.hover(await screen.findByRole('menuitem', { name: /^离线/ }))
-    expect(await screen.findByText('1 封失败：超出大小限制 1 封')).toBeInTheDocument()
-    await userEvent.click(await screen.findByRole('menuitem', { name: '取消离线保存' }))
+    await userEvent.hover(await screen.findByRole('menuitem', { name: /^Offline/ }))
+    expect(await screen.findByText('1 com falha: grande demais: 1')).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Parar de manter offline' }))
     await waitFor(() => expect(client.setFolderPreferences).toHaveBeenCalledWith({ folderId: 'f-archive', keepOffline: false }))
 
     // Clearing the folder's offline cache asks for confirmation first.
     fireEvent.contextMenu(screen.getByRole('button', { name: /^Archive/ }))
-    await userEvent.hover(await screen.findByRole('menuitem', { name: /^离线/ }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: '清除本文件夹离线缓存' }))
-    const clearDialog = await screen.findByRole('dialog', { name: '清除「Archive」的离线缓存？' })
-    await userEvent.click(within(clearDialog).getByRole('button', { name: '清除离线缓存' }))
+    await userEvent.hover(await screen.findByRole('menuitem', { name: /^Offline/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Limpar o cache offline desta pasta' }))
+    const clearDialog = await screen.findByRole('dialog', { name: 'Limpar o cache offline de “Archive”?' })
+    await userEvent.click(within(clearDialog).getByRole('button', { name: 'Limpar cache offline' }))
     await waitFor(() => expect(client.clearFolderOfflineCache).toHaveBeenCalledWith('f-archive'))
 
     // A one-shot folder left with permanent failures can still be cleared to dismiss the reasons.
     fireEvent.contextMenu(screen.getByRole('button', { name: /^FailedOnly/ }))
-    await userEvent.hover(await screen.findByRole('menuitem', { name: /^离线/ }))
-    const clearFailed = await screen.findByRole('menuitem', { name: '清除本文件夹离线缓存' })
+    await userEvent.hover(await screen.findByRole('menuitem', { name: /^Offline/ }))
+    const clearFailed = await screen.findByRole('menuitem', { name: 'Limpar o cache offline desta pasta' })
     expect(clearFailed).not.toHaveAttribute('aria-disabled', 'true')
     await userEvent.click(clearFailed)
-    const failedClearDialog = await screen.findByRole('dialog', { name: '清除「FailedOnly」的离线缓存？' })
-    await userEvent.click(within(failedClearDialog).getByRole('button', { name: '取消' }))
+    const failedClearDialog = await screen.findByRole('dialog', { name: 'Limpar o cache offline de “FailedOnly”?' })
+    await userEvent.click(within(failedClearDialog).getByRole('button', { name: 'Cancelar' }))
   })
 })
 
@@ -931,7 +931,7 @@ describe('mail and folder pointer drag-and-drop', () => {
 
     // Dragging from a hover quick-action button (e.g. Star) does NOT start dragging the row.
     fireEvent.mouseEnter(row)
-    const starButton = await screen.findByRole('button', { name: '加星标' })
+    const starButton = await screen.findByRole('button', { name: 'Adicionar estrela' })
     onDragStart.mockClear()
     act(() => {
       dispatchPointer(starButton, 'pointerdown', 240, 40)

@@ -749,12 +749,12 @@ describe('conversation reader', () => {
     })
 
     render(<>{withTitleBar(<Workbench client={client} />)}<Toaster /></>)
-    const list = await screen.findByRole('list', { name: '邮件列表' })
+    const list = await screen.findByRole('list', { name: 'Lista de mensagens' })
     await userEvent.click(within(list).getAllByRole('listitem')[0])
 
-    expect(await screen.findByText('正文 m3')).toBeInTheDocument()
-    expect(screen.queryByText('正文 m1')).not.toBeInTheDocument()
-    expect(screen.queryByText('正文 m2')).not.toBeInTheDocument()
+    expect(await screen.findByText('Corpo m3')).toBeInTheDocument()
+    expect(screen.queryByText('Corpo m1')).not.toBeInTheDocument()
+    expect(screen.queryByText('Corpo m2')).not.toBeInTheDocument()
 
     // Expanded card displays the full timestamp.
     expect(screen.getByText(formatFullTime(thread[2].receivedAt))).toBeInTheDocument()

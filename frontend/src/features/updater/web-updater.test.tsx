@@ -52,20 +52,20 @@ describe('the self-hosted Web update notice', () => {
     await waitFor(() => expect(client.getUpdateState).toHaveBeenCalled())
 
     act(() => emit(available))
-    const button = await screen.findByRole('button', { name: 'UnificaMail 0.10.0 可用' })
+    const button = await screen.findByRole('button', { name: 'O UnificaMail 0.10.0 está disponível' })
     expect(screen.queryByRole('dialog', { name: 'UnificaMail 0.10.0' })).not.toBeInTheDocument()
-    expect(screen.queryByText('UnificaMail 0.10.0 可用', toastText)).not.toBeInTheDocument()
+    expect(screen.queryByText('O UnificaMail 0.10.0 está disponível', toastText)).not.toBeInTheDocument()
 
     await userEvent.click(button)
     const dialog = await screen.findByRole('dialog', { name: 'UnificaMail 0.10.0' })
     expect(within(dialog).getByText('Faster sync')).toBeInTheDocument()
     expect(within(dialog).getByText('0.9.7 → 0.10.0')).toBeInTheDocument()
-    expect(within(dialog).getByText('当前运行在自托管 UnificaMail Web 服务端上，版本升级由实例管理员通过容器镜像或服务端程序统一完成。')).toBeInTheDocument()
-    for (const name of ['立即更新', '下载更新', '立即重启', '稍后（退出时安装）', '取消下载', '后台继续', '稍后']) {
+    expect(within(dialog).getByText('Você está usando uma instância self-hosted do UnificaMail Web. As atualizações do servidor são gerenciadas pelo administrador da instância por meio de upgrades de imagem de contêiner ou de binário.')).toBeInTheDocument()
+    for (const name of ['Atualizar agora', 'Baixar atualização', 'Reiniciar agora', 'Depois (instalar ao sair)', 'Cancelar download', 'Continuar em segundo plano', 'Depois']) {
       expect(within(dialog).queryByRole('button', { name }), name).not.toBeInTheDocument()
     }
 
-    await userEvent.click(within(dialog).getByRole('button', { name: '在 GitHub 查看' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ver no GitHub' }))
     expect(client.openExternalLink).toHaveBeenCalledWith('https://github.com/marcosdemori/UnificaMail/releases/tag/v0.10.0')
     expect(client.downloadUpdate).not.toHaveBeenCalled()
     expect(client.restartToUpdate).not.toHaveBeenCalled()
@@ -74,9 +74,9 @@ describe('the self-hosted Web update notice', () => {
 
   it('shows the title-bar button for an already available version without an automatic toast or modal', async () => {
     const { client } = setupTitleBar(available)
-    expect(await screen.findByRole('button', { name: 'UnificaMail 0.10.0 可用' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'O UnificaMail 0.10.0 está disponível' })).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'UnificaMail 0.10.0' })).not.toBeInTheDocument()
-    expect(screen.queryByText('UnificaMail 0.10.0 可用', toastText)).not.toBeInTheDocument()
+    expect(screen.queryByText('O UnificaMail 0.10.0 está disponível', toastText)).not.toBeInTheDocument()
     expect(client.checkForUpdates).not.toHaveBeenCalled()
   })
 
@@ -92,17 +92,17 @@ describe('the self-hosted Web update notice', () => {
         </UpdaterProvider>
       </>,
     )
-    const settings = await screen.findByRole('dialog', { name: '设置' })
-    expect(within(settings).getByText(/当前运行在自托管 UnificaMail Web 服务端上/)).toBeInTheDocument()
-    expect(within(settings).queryByRole('switch', { name: '自动更新' })).not.toBeInTheDocument()
+    const settings = await screen.findByRole('dialog', { name: 'Configurações' })
+    expect(within(settings).getByText(/instância auto-hospedada do UnificaMail Web/)).toBeInTheDocument()
+    expect(within(settings).queryByRole('switch', { name: 'Atualizações automáticas' })).not.toBeInTheDocument()
 
-    await userEvent.click(within(settings).getByRole('button', { name: '检查更新' }))
+    await userEvent.click(within(settings).getByRole('button', { name: 'Verificar atualizações' }))
     expect(client.checkForUpdates).toHaveBeenCalledOnce()
     const dialog = await screen.findByRole('dialog', { name: 'UnificaMail 0.10.0' })
-    expect(within(dialog).getByRole('button', { name: '在 GitHub 查看' })).toBeInTheDocument()
-    expect(await within(settings).findByText('有可用更新：0.10.0')).toBeInTheDocument()
-    await userEvent.click(within(dialog).getAllByRole('button', { name: '关闭' })[0])
-    await userEvent.click(await within(settings).findByRole('button', { name: '查看更新' }))
+    expect(within(dialog).getByRole('button', { name: 'Ver no GitHub' })).toBeInTheDocument()
+    expect(await within(settings).findByText('Atualização disponível: 0.10.0')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getAllByRole('button', { name: 'Fechar' })[0])
+    await userEvent.click(await within(settings).findByRole('button', { name: 'Ver atualização' }))
     expect(await screen.findByRole('dialog', { name: 'UnificaMail 0.10.0' })).toBeInTheDocument()
   })
 
@@ -118,8 +118,8 @@ describe('the self-hosted Web update notice', () => {
         </UpdaterProvider>
       </>,
     )
-    const settings = await screen.findByRole('dialog', { name: '设置' })
-    await userEvent.click(within(settings).getByRole('button', { name: '检查更新' }))
-    expect(await within(settings).findByText('已是最新版本')).toBeInTheDocument()
+    const settings = await screen.findByRole('dialog', { name: 'Configurações' })
+    await userEvent.click(within(settings).getByRole('button', { name: 'Verificar atualizações' }))
+    expect(await within(settings).findByText('Você está atualizado')).toBeInTheDocument()
   })
 })

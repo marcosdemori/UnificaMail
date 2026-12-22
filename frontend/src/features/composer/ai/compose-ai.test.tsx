@@ -325,9 +325,9 @@ describe('writing help', () => {
 
   it('renders CJK bold labels ending with punctuation in preview and accepted body without literal stars', async () => {
     const { started, emit, body } = await setup({ bodyHtml: '<p>原文内容</p>' })
-    fireEvent.click(screen.getByRole('button', { name: 'AI 写作' }))
-    fireEvent.click(await screen.findByRole('menuitem', { name: '自定义要求…' }))
-    const prompt = await screen.findByRole('textbox', { name: '改写要求' })
+    fireEvent.click(screen.getByRole('button', { name: 'Escrita com IA' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Seu próprio pedido…' }))
+    const prompt = await screen.findByRole('textbox', { name: 'Como reescrever' })
     fireEvent.change(prompt, { target: { value: '分点优化' } })
     fireEvent.submit(prompt.closest('form')!)
     await waitFor(() => expect(started).toHaveLength(1))
@@ -345,7 +345,7 @@ describe('writing help', () => {
       '[时间]',
       '“提测”',
     ])
-    fireEvent.click(within(cardRegion()).getByRole('button', { name: /采用/ }))
+    fireEvent.click(within(cardRegion()).getByRole('button', { name: /Aceitar/ }))
     await waitFor(() => expect(body.textContent).toContain('知识库稳定性较差。'))
     expect(body.textContent).not.toContain('**')
     expect([...body.querySelectorAll('strong')].map((node) => node.textContent)).toEqual([

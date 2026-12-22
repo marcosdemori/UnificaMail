@@ -139,7 +139,7 @@ export function formatWebNewMailNotification(
       ? t('notifications:newMail', { count })
       : t('notifications:newMailFrom', {
           count,
-          senders: senders.join('、'),
+          senders: senders.join(', '),
           more: count > senders.length ? t('notifications:moreSenders') : '',
         })
   return {

@@ -32,12 +32,12 @@ describe('AddressChip contact actions', () => {
       </>,
     )
     await userEvent.click(screen.getByRole('button', { name: 'Alice <alice@example.com>' }))
-    const card = await screen.findByRole('dialog', { name: 'alice@example.com 联系人卡片' })
-    await userEvent.click(within(card).getByRole('button', { name: '保存为联系人' }))
-    const input = within(card).getByLabelText('联系人名称')
+    const card = await screen.findByRole('dialog', { name: 'Cartão de contato de alice@example.com' })
+    await userEvent.click(within(card).getByRole('button', { name: 'Salvar como contato' }))
+    const input = within(card).getByLabelText('Nome do contato')
     await userEvent.clear(input)
     await userEvent.type(input, '本地 Alice')
-    await userEvent.click(within(card).getByRole('button', { name: '保存' }))
+    await userEvent.click(within(card).getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(client.upsertContact).toHaveBeenCalledWith(expect.objectContaining({
       displayName: '本地 Alice',
       emails: [{ address: 'alice@example.com', label: '', isPrimary: true }],
@@ -62,13 +62,13 @@ describe('AddressChip contact actions', () => {
       </>,
     )
     await userEvent.click(await screen.findByRole('button', { name: '本地 Alice <alice@example.com>' }))
-    const card = await screen.findByRole('dialog', { name: 'alice@example.com 联系人卡片' })
-    expect(await within(card).findByText('原名：Alice')).toBeInTheDocument()
-    await userEvent.click(await within(card).findByRole('button', { name: '编辑备注名' }))
-    const input = within(card).getByLabelText('联系人名称')
+    const card = await screen.findByRole('dialog', { name: 'Cartão de contato de alice@example.com' })
+    expect(await within(card).findByText('Nome original: Alice')).toBeInTheDocument()
+    await userEvent.click(await within(card).findByRole('button', { name: 'Editar nome de exibição' }))
+    const input = within(card).getByLabelText('Nome do contato')
     await userEvent.clear(input)
     await userEvent.type(input, '新备注')
-    await userEvent.click(within(card).getByRole('button', { name: '保存' }))
+    await userEvent.click(within(card).getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(client.upsertContact).toHaveBeenCalledWith(expect.objectContaining({
       id: 'c-alice',
       displayName: '新备注',
@@ -119,7 +119,7 @@ describe('AddressChip contact actions', () => {
       </ContactDirectoryProvider>,
     )
     await userEvent.click(await screen.findByRole('button', { name: 'Alice Zhang <alice@example.com>' }))
-    const card = await screen.findByRole('dialog', { name: 'alice@example.com 联系人卡片' })
+    const card = await screen.findByRole('dialog', { name: 'Cartão de contato de alice@example.com' })
     expect(await within(card).findByText('Acme Corp · Staff Engineer')).toBeInTheDocument()
     expect(within(card).getByText('Preferred contact for billing escalations')).toBeInTheDocument()
   })

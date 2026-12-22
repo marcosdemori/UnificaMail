@@ -158,12 +158,12 @@ async function setup({ mode = 'floating', saved = [] }: { mode?: ComposeOpenMode
   client.updateSettings.mockClear()
   const user = userEvent.setup()
   const view = render(withTitleBar(<TooltipProvider><Toaster /><Workbench client={client} /></TooltipProvider>))
-  await screen.findByRole('list', { name: '邮件列表' })
+  await screen.findByRole('list', { name: 'Lista de mensagens' })
   return { client, user, drafts, unmount: view.unmount }
 }
 
-const rows = () => within(screen.getByRole('list', { name: '邮件列表' })).getAllByRole('listitem')
-const composeButton = () => screen.getAllByRole('button', { name: '写邮件' })[0]
+const rows = () => within(screen.getByRole('list', { name: 'Lista de mensagens' })).getAllByRole('listitem')
+const composeButton = () => screen.getAllByRole('button', { name: 'Escrever' })[0]
 const floatingRoot = () => document.querySelector<HTMLElement>('[data-slot="floating-composer"]')
 const shiftClick = (element: Element) => fireEvent.click(element, { shiftKey: true, detail: 1 })
 
@@ -230,16 +230,16 @@ describe('floating composer in the workbench', () => {
     // Reading pane stays visible behind the floating card.
     expect(screen.getByRole('heading', { level: 2, name: '季度计划' })).toBeInTheDocument()
 
-    await typeInto(within(root).getByRole('textbox', { name: '主题' }), '项目周报')
+    await typeInto(within(root).getByRole('textbox', { name: 'Assunto' }), '项目周报')
     expect(within(root).getByText('项目周报')).toBeInTheDocument()
 
     // Browsing another email and switching to Drafts keeps the floating composer open.
     await user.click(rows()[1])
     await screen.findByRole('heading', { level: 2, name: '周会纪要' })
     expect(floatingRoot()).not.toBeNull()
-    expect(within(floatingRoot()!).getByRole('textbox', { name: '主题' })).toHaveValue('项目周报')
+    expect(within(floatingRoot()!).getByRole('textbox', { name: 'Assunto' })).toHaveValue('项目周报')
 
-    await user.click(screen.getByRole('button', { name: /^草稿/ }))
+    await user.click(screen.getByRole('button', { name: /^Rascunhos/ }))
     expect(floatingRoot()).not.toBeNull()
   })
 
@@ -251,7 +251,7 @@ describe('floating composer in the workbench', () => {
       expect(node).not.toBeNull()
       return node!
     })
-    await typeInto(within(root).getByRole('textbox', { name: '主题' }), '预算草案')
+    await typeInto(within(root).getByRole('textbox', { name: 'Assunto' }), '预算草案')
 
     // Drag header and verify left/top stay clamped inside viewport.
     const header = root.querySelector<HTMLElement>('[data-slot="floating-composer-header"]')!
@@ -262,21 +262,21 @@ describe('floating composer in the workbench', () => {
     expect(root.style.top).toBe('36px')
 
     // Expand and restore size.
-    await user.click(within(root).getByRole('button', { name: '展开大窗' }))
+    await user.click(within(root).getByRole('button', { name: 'Expandir' }))
     expect(root).toHaveAttribute('data-expanded', 'true')
-    await user.click(within(root).getByRole('button', { name: '还原小窗' }))
+    await user.click(within(root).getByRole('button', { name: 'Restaurar tamanho' }))
     expect(root).not.toHaveAttribute('data-expanded')
 
     // Minimize keeps composer mounted & preserves input and host draft lock.
-    await user.click(within(root).getByRole('button', { name: '最小化' }))
+    await user.click(within(root).getByRole('button', { name: 'Minimizar' }))
     expect(root).toHaveAttribute('data-minimized', 'true')
     expect(client.setInlineComposer).toHaveBeenLastCalledWith(NEW_ID)
-    await user.click(within(root).getByRole('button', { name: '还原写信窗' }))
+    await user.click(within(root).getByRole('button', { name: 'Restaurar editor' }))
     expect(root).not.toHaveAttribute('data-minimized')
-    expect(within(root).getByRole('textbox', { name: '主题' })).toHaveValue('预算草案')
+    expect(within(root).getByRole('textbox', { name: 'Assunto' })).toHaveValue('预算草案')
 
     // Pop out to a standalone OS composer window.
-    await user.click(within(root).getByRole('button', { name: '在新窗口中打开' }))
+    await user.click(within(root).getByRole('button', { name: 'Abrir em nova janela' }))
     await waitFor(() => expect(client.openComposer).toHaveBeenCalledWith(NEW_ID, true))
     expect(drafts.get(NEW_ID)?.subject).toBe('预算草案')
     await waitFor(() => expect(floatingRoot()).toBeNull())
@@ -287,7 +287,7 @@ describe('floating composer in the workbench', () => {
     shiftClick(composeButton())
     await waitFor(() => expect(floatingRoot()).not.toBeNull())
     expect(first.client.openComposer).not.toHaveBeenCalled()
-    await userEvent.click(within(floatingRoot()!).getByRole('button', { name: '关闭' }))
+    await userEvent.click(within(floatingRoot()!).getByRole('button', { name: 'Fechar' }))
     await waitFor(() => expect(floatingRoot()).toBeNull())
     first.unmount()
 
@@ -309,7 +309,7 @@ describe('floating composer in the workbench', () => {
     })
 
     // Focus a non-text button inside the floating composer: single-key shortcuts & Esc must not affect the open email behind it.
-    act(() => within(root).getByRole('button', { name: '添加附件' }).focus())
+    act(() => within(root).getByRole('button', { name: 'Anexar arquivos' }).focus())
     await user.keyboard('e#s{Escape}')
     expect(client.archiveEmails).not.toHaveBeenCalled()
     expect(client.deleteEmails).not.toHaveBeenCalled()

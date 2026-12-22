@@ -159,15 +159,15 @@ describe('notification settings', () => {
     const { dialog } = renderPane(testClient([work, home]), { platform: 'macos', trayFlashAvailable: false })
     await within(dialog).findByRole('switch', { name: 'Mostrar emblema' })
     expect(within(dialog).queryByRole('switch', { name: 'Piscar o ícone na bandeja' })).not.toBeInTheDocument()
-    expect(within(dialog).queryByRole('group', { name: 'Ações rápidas de notificação' })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('group', { name: 'Ações rápidas da notificação' })).not.toBeInTheDocument()
     expect(within(dialog).getByText('Mostra a contagem de não lidos no ícone do aplicativo.')).toBeInTheDocument()
   })
 
   it('configures Windows notification quick actions with star, read, and archive enabled by default', async () => {
     const { client, dialog } = renderPane(testClient([work, home]), { platform: 'windows' })
-    const group = await within(dialog).findByRole('group', { name: 'Ações rápidas de notificação' })
-    const star = within(group).getByRole('checkbox', { name: 'Estrela' })
-    const read = within(group).getByRole('checkbox', { name: 'Lida' })
+    const group = await within(dialog).findByRole('group', { name: 'Ações rápidas da notificação' })
+    const star = within(group).getByRole('checkbox', { name: 'Marcar com estrela' })
+    const read = within(group).getByRole('checkbox', { name: 'Marcar como lida' })
     const archive = within(group).getByRole('checkbox', { name: 'Arquivar' })
     const del = within(group).getByRole('checkbox', { name: 'Excluir' })
 
@@ -205,7 +205,7 @@ describe('notification settings', () => {
       const { dialog } = renderPane()
       await within(dialog).findByRole('switch', { name: 'Mostrar conteúdo da notificação' })
       expect(within(dialog).getByText('Permissão de notificações do navegador')).toBeInTheDocument()
-      expect(within(dialog).getByText('Indicador de não lidas na aba')).toBeInTheDocument()
+      expect(within(dialog).getByText('Contagem de não lidas na aba do navegador')).toBeInTheDocument()
       expect(within(dialog).queryByRole('button', { name: 'Enviar notificação de teste' })).not.toBeInTheDocument()
       expect(within(dialog).queryByRole('button', { name: 'Ouvir som' })).not.toBeInTheDocument()
       expect(within(dialog).queryByRole('combobox', { name: 'Som' })).not.toBeInTheDocument()

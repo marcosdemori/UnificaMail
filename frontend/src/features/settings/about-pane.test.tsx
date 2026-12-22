@@ -76,8 +76,8 @@ describe('About project links', () => {
       lastRecordedAt: null, lastErrorAt: null, recentErrors: [],
     })
     renderAbout(client)
-    await userEvent.click(screen.getByText('查看运行中记录的报错并导出，方便反馈问题'))
-    expect(await screen.findByText('暂无诊断记录')).toBeInTheDocument()
+    await userEvent.click(screen.getByText('Revise os erros registrados e exporte-os ao relatar um problema'))
+    expect(await screen.findByText('Ainda não há registros de diagnóstico')).toBeInTheDocument()
     expect(client.getDiagnosticsOverview).toHaveBeenCalled()
   })
 

@@ -371,7 +371,7 @@ describe('attachment list', () => {
 
   it('opens non-image attachments directly and confirms risky or decrypted files before opening', async () => {
     const openAttachment = vi.fn()
-      .mockResolvedValueOnce({ status: 'opened', fileName: '季度报告.pdf' })
+      .mockResolvedValueOnce({ status: 'opened', fileName: 'relatorio-trimestral.pdf' })
       .mockResolvedValueOnce({
         status: 'confirmationRequired',
         fileName: 'setup.exe',
@@ -390,14 +390,14 @@ describe('attachment list', () => {
     const client = { ...testClient(), openAttachment }
     render(<AttachmentList client={client} emailId="mail-1" attachments={[report, setup]} />)
 
-    await userEvent.click(screen.getByRole('button', { name: '打开附件 季度报告.pdf' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir anexo relatorio-trimestral.pdf' }))
     await waitFor(() => expect(openAttachment).toHaveBeenCalledWith('mail-1', report.id, undefined))
 
     // Executable triggers risk confirmation dialog; cancelling does not call confirm.
-    await userEvent.click(screen.getByRole('button', { name: '打开附件 setup.exe' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir anexo setup.exe' }))
     const dialog = await screen.findByRole('alertdialog')
-    expect(within(dialog).getByText('确认打开此附件？')).toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('button', { name: '仍然打开' }))
+    expect(within(dialog).getByText('Abrir este anexo?')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Abrir mesmo assim' }))
     await waitFor(() => expect(openAttachment).toHaveBeenCalledWith('mail-1', 'mail-1:exe', { confirm: true }))
   })
 
@@ -429,11 +429,11 @@ describe('attachment list', () => {
       />,
     )
 
-    await userEvent.click(screen.getByRole('button', { name: '打开附件 secret.pdf' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir anexo secret.pdf' }))
     const dialog = await screen.findByRole('alertdialog')
-    expect(within(dialog).getByText('确认打开解密附件？')).toBeInTheDocument()
-    expect(within(dialog).getByText(/24 小时后自动清理/)).toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('button', { name: '生成副本并打开' }))
+    expect(within(dialog).getByText('Abrir anexo descriptografado?')).toBeInTheDocument()
+    expect(within(dialog).getByText(/24 horas/)).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Abrir cópia' }))
     await waitFor(() => expect(openOne).toHaveBeenCalledWith(secret, { confirm: true }))
   })
 
@@ -467,36 +467,36 @@ describe('attachment list', () => {
     render(<AttachmentList client={client} emailId="mail-1" attachments={[report, executable, unnamed]} />)
 
     // Right-click a regular attachment -> Open, Save as..., Save all as ZIP, Copy file name.
-    fireEvent.contextMenu(screen.getByText('季度报告.pdf'))
-    const menu = await screen.findByRole('menu', { name: '附件' })
-    expect(within(menu).getByRole('menuitem', { name: '打开' })).toBeInTheDocument()
-    expect(within(menu).getByRole('menuitem', { name: '保存到…' })).toBeInTheDocument()
-    expect(within(menu).getByRole('menuitem', { name: '打包下载全部附件' })).toBeInTheDocument()
-    expect(within(menu).getByRole('menuitem', { name: '复制文件名' })).toBeInTheDocument()
-    await userEvent.click(within(menu).getByRole('menuitem', { name: '打开' }))
+    fireEvent.contextMenu(screen.getByText('relatorio-trimestral.pdf'))
+    const menu = await screen.findByRole('menu', { name: 'Anexos' })
+    expect(within(menu).getByRole('menuitem', { name: 'Abrir' })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: 'Salvar como…' })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: 'Salvar tudo em ZIP' })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: 'Copiar nome do arquivo' })).toBeInTheDocument()
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Abrir' }))
     await waitFor(() => expect(openAttachment).toHaveBeenCalledWith('mail-1', report.id, undefined))
 
     // Copy file name uses host copyText.
-    fireEvent.contextMenu(screen.getByText('季度报告.pdf'))
-    await userEvent.click(within(await screen.findByRole('menu', { name: '附件' })).getByRole('menuitem', { name: '复制文件名' }))
-    expect(copyText).toHaveBeenCalledWith('季度报告.pdf')
+    fireEvent.contextMenu(screen.getByText('relatorio-trimestral.pdf'))
+    await userEvent.click(within(await screen.findByRole('menu', { name: 'Anexos' })).getByRole('menuitem', { name: 'Copiar nome do arquivo' }))
+    expect(copyText).toHaveBeenCalledWith('relatorio-trimestral.pdf')
 
     // Save all as ZIP from the context menu packs all listed attachments.
-    fireEvent.contextMenu(screen.getByText('季度报告.pdf'))
-    await userEvent.click(within(await screen.findByRole('menu', { name: '附件' })).getByRole('menuitem', { name: '打包下载全部附件' }))
+    fireEvent.contextMenu(screen.getByText('relatorio-trimestral.pdf'))
+    await userEvent.click(within(await screen.findByRole('menu', { name: 'Anexos' })).getByRole('menuitem', { name: 'Salvar tudo em ZIP' }))
     expect(client.saveAttachmentArchive).toHaveBeenCalledWith('mail-1', [report.id, executable.id, unnamed.id])
 
     // Risky executable opened via context menu still triggers AttachmentOpenDialog.
     fireEvent.contextMenu(screen.getByText('setup.exe'))
-    await userEvent.click(within(await screen.findByRole('menu', { name: '附件' })).getByRole('menuitem', { name: '打开' }))
+    await userEvent.click(within(await screen.findByRole('menu', { name: 'Anexos' })).getByRole('menuitem', { name: 'Abrir' }))
     const confirmDialog = await screen.findByRole('alertdialog')
-    await userEvent.click(within(confirmDialog).getByRole('button', { name: '仍然打开' }))
+    await userEvent.click(within(confirmDialog).getByRole('button', { name: 'Abrir mesmo assim' }))
     await waitFor(() => expect(openAttachment).toHaveBeenCalledWith('mail-1', executable.id, { confirm: true }))
 
     // Unnamed attachment omits "Copy file name".
-    fireEvent.contextMenu(screen.getByText('未命名附件'))
-    const unnamedMenu = await screen.findByRole('menu', { name: '附件' })
-    expect(within(unnamedMenu).queryByRole('menuitem', { name: '复制文件名' })).not.toBeInTheDocument()
+    fireEvent.contextMenu(screen.getByText('Anexo sem nome'))
+    const unnamedMenu = await screen.findByRole('menu', { name: 'Anexos' })
+    expect(within(unnamedMenu).queryByRole('menuitem', { name: 'Copiar nome do arquivo' })).not.toBeInTheDocument()
   })
 
   it('offers both Preview image and Open with default app when right-clicking a previewable image attachment', async () => {
@@ -512,15 +512,15 @@ describe('attachment list', () => {
     render(<AttachmentList client={client} emailId="mail-1" attachments={[photo]} />)
 
     // Inline chip buttons stay clean (no duplicate OS open button next to the eye icon).
-    expect(screen.queryByRole('button', { name: '打开' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Abrir' })).not.toBeInTheDocument()
 
     fireEvent.contextMenu(screen.getByText('photo.png'))
-    const menu = await screen.findByRole('menu', { name: '附件' })
-    expect(within(menu).getByRole('menuitem', { name: '预览图片' })).toBeInTheDocument()
-    expect(within(menu).getByRole('menuitem', { name: '用默认程序打开' })).toBeInTheDocument()
+    const menu = await screen.findByRole('menu', { name: 'Anexos' })
+    expect(within(menu).getByRole('menuitem', { name: 'Visualização de imagem' })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: 'Abrir com o app padrão' })).toBeInTheDocument()
     // Single attachment: Save all as ZIP is omitted.
-    expect(within(menu).queryByRole('menuitem', { name: '打包下载全部附件' })).not.toBeInTheDocument()
-    await userEvent.click(within(menu).getByRole('menuitem', { name: '用默认程序打开' }))
+    expect(within(menu).queryByRole('menuitem', { name: 'Salvar tudo em ZIP' })).not.toBeInTheDocument()
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Abrir com o app padrão' }))
     await waitFor(() => expect(openAttachment).toHaveBeenCalledWith('mail-1', photo.id, undefined))
   })
 
@@ -532,33 +532,33 @@ describe('attachment list', () => {
     render(<AttachmentList client={webLikeClient} emailId="mail-1" attachments={[report]} />)
 
     // Wait for directSave setting to load.
-    await screen.findByRole('button', { name: '另存附件 季度报告.pdf 到…' })
+    await screen.findByRole('button', { name: 'Salvar anexo relatorio-trimestral.pdf como…' })
 
-    fireEvent.contextMenu(screen.getByText('季度报告.pdf'))
-    let menu = await screen.findByRole('menu', { name: '附件' })
-    expect(within(menu).queryByRole('menuitem', { name: '打开' })).not.toBeInTheDocument()
-    expect(within(menu).getByRole('menuitem', { name: '保存到默认下载位置' })).toBeInTheDocument()
-    expect(within(menu).getByRole('menuitem', { name: '另存到…' })).toBeInTheDocument()
-    expect(within(menu).queryByRole('menuitem', { name: '在文件夹中显示' })).not.toBeInTheDocument()
+    fireEvent.contextMenu(screen.getByText('relatorio-trimestral.pdf'))
+    let menu = await screen.findByRole('menu', { name: 'Anexos' })
+    expect(within(menu).queryByRole('menuitem', { name: 'Abrir' })).not.toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: 'Salvar na pasta padrão' })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: 'Salvar como…' })).toBeInTheDocument()
+    expect(within(menu).queryByRole('menuitem', { name: 'Mostrar na pasta' })).not.toBeInTheDocument()
 
     // Save to default directory -> stores revealToken.
-    await userEvent.click(within(menu).getByRole('menuitem', { name: '保存到默认下载位置' }))
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Salvar na pasta padrão' }))
     expect(client.saveAttachment).toHaveBeenLastCalledWith('mail-1', report.id)
-    expect(await screen.findByRole('status')).toHaveTextContent('已保存')
+    expect(await screen.findByRole('status')).toHaveTextContent('Salvo')
 
     // After the 6s inline status clears, Show in folder remains accessible in the context menu.
     await act(async () => { await vi.advanceTimersByTimeAsync(6500) })
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
 
-    fireEvent.contextMenu(screen.getByText('季度报告.pdf'))
-    menu = await screen.findByRole('menu', { name: '附件' })
-    await userEvent.click(within(menu).getByRole('menuitem', { name: '在文件夹中显示' }))
+    fireEvent.contextMenu(screen.getByText('relatorio-trimestral.pdf'))
+    menu = await screen.findByRole('menu', { name: 'Anexos' })
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Mostrar na pasta' }))
     expect(client.revealSavedAttachment).toHaveBeenCalledWith('reveal-file-1')
 
     // Save as... prompts for location.
-    fireEvent.contextMenu(screen.getByText('季度报告.pdf'))
-    menu = await screen.findByRole('menu', { name: '附件' })
-    await userEvent.click(within(menu).getByRole('menuitem', { name: '另存到…' }))
+    fireEvent.contextMenu(screen.getByText('relatorio-trimestral.pdf'))
+    menu = await screen.findByRole('menu', { name: 'Anexos' })
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Salvar como…' }))
     expect(client.saveAttachment).toHaveBeenLastCalledWith('mail-1', report.id, { prompt: true })
   })
 
@@ -567,19 +567,19 @@ describe('attachment list', () => {
     const client = { ...testClient(), openAttachment }
     render(<AttachmentList client={client} emailId="mail-1" mode="hover" attachments={[notes]} />)
 
-    await userEvent.hover(screen.getByRole('button', { name: '查看全部' }))
-    const popover = await screen.findByRole('dialog', { name: '1 个附件' })
+    await userEvent.hover(screen.getByRole('button', { name: 'Ver todos' }))
+    const popover = await screen.findByRole('dialog', { name: '1 anexo' })
 
     fireEvent.contextMenu(within(popover).getByText('notes.txt'))
-    const menu = await screen.findByRole('menu', { name: '附件' })
+    const menu = await screen.findByRole('menu', { name: 'Anexos' })
     // Leaving the popover surface toward the portalled context menu must not unmount either.
     fireEvent.mouseLeave(popover)
     expect(popover).toBeInTheDocument()
-    expect(screen.getByRole('menu', { name: '附件' })).toBeInTheDocument()
+    expect(screen.getByRole('menu', { name: 'Anexos' })).toBeInTheDocument()
 
-    await userEvent.click(within(menu).getByRole('menuitem', { name: '打开' }))
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Abrir' }))
     await waitFor(() => expect(openAttachment).toHaveBeenCalledWith('mail-1', notes.id, undefined))
-    expect(screen.getByRole('dialog', { name: '1 个附件' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '1 anexo' })).toBeInTheDocument()
   })
 
   it('scopes the context menu properly for decrypted OpenPGP attachments', async () => {
@@ -624,19 +624,19 @@ describe('attachment list', () => {
       />,
     )
 
-    await screen.findByRole('button', { name: '另存附件 secret.png 到…' })
+    await screen.findByRole('button', { name: 'Salvar anexo secret.png como…' })
     fireEvent.contextMenu(screen.getByText('secret.png'))
-    const menu = await screen.findByRole('menu', { name: '附件' })
-    expect(within(menu).queryByRole('menuitem', { name: '预览图片' })).not.toBeInTheDocument()
-    expect(within(menu).queryByRole('menuitem', { name: '打包下载全部附件' })).not.toBeInTheDocument()
-    expect(within(menu).getByRole('menuitem', { name: '打开' })).toBeInTheDocument()
-    await userEvent.click(within(menu).getByRole('menuitem', { name: '另存到…' }))
+    const menu = await screen.findByRole('menu', { name: 'Anexos' })
+    expect(within(menu).queryByRole('menuitem', { name: 'Visualização de imagem' })).not.toBeInTheDocument()
+    expect(within(menu).queryByRole('menuitem', { name: 'Salvar tudo em ZIP' })).not.toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: 'Abrir' })).toBeInTheDocument()
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Salvar como…' }))
     expect(saveOne).toHaveBeenCalledWith(secret, { prompt: true })
 
     fireEvent.contextMenu(screen.getByText('secret.png'))
-    await userEvent.click(within(await screen.findByRole('menu', { name: '附件' })).getByRole('menuitem', { name: '打开' }))
+    await userEvent.click(within(await screen.findByRole('menu', { name: 'Anexos' })).getByRole('menuitem', { name: 'Abrir' }))
     const confirmDialog = await screen.findByRole('alertdialog')
-    await userEvent.click(within(confirmDialog).getByRole('button', { name: '生成副本并打开' }))
+    await userEvent.click(within(confirmDialog).getByRole('button', { name: 'Abrir cópia' }))
     await waitFor(() => expect(openOne).toHaveBeenCalledWith(secret, { confirm: true }))
   })
 })
