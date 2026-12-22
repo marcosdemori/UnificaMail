@@ -760,49 +760,52 @@ fn handle_mail_action(
         &account_id,
         || Some((account_id.clone(), email_id.clone())),
         |(account_id, email_id)| {
-            let result =
-                desktop.core().and_then(|core| match action {
-                    unificamail_core::NotificationAction::Star => core
-                        .set_emails_flag(
-                            std::slice::from_ref(&email_id),
-                            unificamail_core::MessageFlag::Starred,
-                            true,
-                        )
-                        .and_then(|outcome| {
-                            if outcome.results.iter().any(|item| {
-                                item.outcome == unificamail_core::FlagBatchItemOutcome::Failed
-                            }) {
-                                Err(unificamail_core::AppError::new(unificamail_core::ErrorCode::NotFound))
-                            } else {
-                                Ok(())
-                            }
-                        }),
-                    unificamail_core::NotificationAction::Read => core
-                        .set_emails_flag(
-                            std::slice::from_ref(&email_id),
-                            unificamail_core::MessageFlag::Read,
-                            true,
-                        )
-                        .and_then(|outcome| {
-                            if outcome.results.iter().any(|item| {
-                                item.outcome == unificamail_core::FlagBatchItemOutcome::Failed
-                            }) {
-                                Err(unificamail_core::AppError::new(unificamail_core::ErrorCode::NotFound))
-                            } else {
-                                Ok(())
-                            }
-                        }),
-                    unificamail_core::NotificationAction::Archive => core
-                        .change_email_archive(
-                            std::slice::from_ref(&email_id),
-                            true,
-                            unificamail_core::MailChangeSource::User,
-                        )
-                        .map(|_| ()),
-                    unificamail_core::NotificationAction::Delete => core
-                        .delete_emails(std::slice::from_ref(&email_id), false)
-                        .map(|_| ()),
-                });
+            let result = desktop.core().and_then(|core| match action {
+                unificamail_core::NotificationAction::Star => core
+                    .set_emails_flag(
+                        std::slice::from_ref(&email_id),
+                        unificamail_core::MessageFlag::Starred,
+                        true,
+                    )
+                    .and_then(|outcome| {
+                        if outcome.results.iter().any(|item| {
+                            item.outcome == unificamail_core::FlagBatchItemOutcome::Failed
+                        }) {
+                            Err(unificamail_core::AppError::new(
+                                unificamail_core::ErrorCode::NotFound,
+                            ))
+                        } else {
+                            Ok(())
+                        }
+                    }),
+                unificamail_core::NotificationAction::Read => core
+                    .set_emails_flag(
+                        std::slice::from_ref(&email_id),
+                        unificamail_core::MessageFlag::Read,
+                        true,
+                    )
+                    .and_then(|outcome| {
+                        if outcome.results.iter().any(|item| {
+                            item.outcome == unificamail_core::FlagBatchItemOutcome::Failed
+                        }) {
+                            Err(unificamail_core::AppError::new(
+                                unificamail_core::ErrorCode::NotFound,
+                            ))
+                        } else {
+                            Ok(())
+                        }
+                    }),
+                unificamail_core::NotificationAction::Archive => core
+                    .change_email_archive(
+                        std::slice::from_ref(&email_id),
+                        true,
+                        unificamail_core::MailChangeSource::User,
+                    )
+                    .map(|_| ()),
+                unificamail_core::NotificationAction::Delete => core
+                    .delete_emails(std::slice::from_ref(&email_id), false)
+                    .map(|_| ()),
+            });
             match result {
                 Ok(()) => {
                     if action == unificamail_core::NotificationAction::Delete {

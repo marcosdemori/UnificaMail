@@ -7,8 +7,8 @@
 //! or surfaces noisy errors.
 use std::time::Duration;
 
-use unificamail_core::{DECRYPTED_RETENTION_DAYS, REGULAR_RETENTION_DAYS};
 use tauri::{AppHandle, Manager};
+use unificamail_core::{DECRYPTED_RETENTION_DAYS, REGULAR_RETENTION_DAYS};
 
 use crate::state::DesktopState;
 

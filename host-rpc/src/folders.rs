@@ -395,12 +395,12 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
 
+    use serde_json::json;
     use unificamail_core::secrets::{SecretStore, SecretStoreError, SecretValue};
     use unificamail_core::{
-        AiService, AppError, Assistant, ErrorCode, MailSettings, UnificaMailCore, OfflineWindow,
-        SettingsPatch, SettingsSnapshot, SettingsStore,
+        AiService, AppError, Assistant, ErrorCode, MailSettings, OfflineWindow, SettingsPatch,
+        SettingsSnapshot, SettingsStore, UnificaMailCore,
     };
-    use serde_json::json;
     use uuid::Uuid;
 
     use crate::{HostRpcContext, RpcScope, dispatch};
@@ -409,7 +409,8 @@ mod tests {
 
     impl TempDir {
         fn new() -> Self {
-            let path = std::env::temp_dir().join(format!("unificamail-host-rpc-{}", Uuid::new_v4()));
+            let path =
+                std::env::temp_dir().join(format!("unificamail-host-rpc-{}", Uuid::new_v4()));
             std::fs::create_dir_all(&path).unwrap();
             Self(path)
         }

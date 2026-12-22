@@ -33,7 +33,8 @@ struct ScratchDir(PathBuf);
 
 impl ScratchDir {
     fn new() -> std::io::Result<Self> {
-        let path = std::env::temp_dir().join(format!("unificamail-tpl-build-{}", uuid::Uuid::new_v4()));
+        let path =
+            std::env::temp_dir().join(format!("unificamail-tpl-build-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&path)?;
         Ok(Self(path))
     }
@@ -53,9 +54,13 @@ impl Drop for ScratchDir {
 /// a database. Any failure leaves the directory as it was, so `Storage::open`
 /// then migrates from scratch exactly as before.
 pub(super) fn seed(directory: &Path) {
-    let present = [DATABASE, "unificamail.sqlite3-wal", "unificamail.sqlite3-journal"]
-        .iter()
-        .any(|name| directory.join(name).try_exists().unwrap_or(true));
+    let present = [
+        DATABASE,
+        "unificamail.sqlite3-wal",
+        "unificamail.sqlite3-journal",
+    ]
+    .iter()
+    .any(|name| directory.join(name).try_exists().unwrap_or(true));
     if present {
         return;
     }

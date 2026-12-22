@@ -1896,14 +1896,18 @@ pub fn extract_cookie(headers: &HeaderMap, name: &str) -> Option<String> {
 }
 
 fn print_setup_token_banner(token: &str, token_path: &Path) {
-    eprintln!("[unificamail-server] ================================================================");
+    eprintln!(
+        "[unificamail-server] ================================================================"
+    );
     eprintln!("[unificamail-server] First-time administrator setup required.");
     eprintln!("[unificamail-server] One-time setup token: {token}");
     eprintln!(
         "[unificamail-server] (Also saved at {}; deleted automatically after setup.)",
         token_path.display()
     );
-    eprintln!("[unificamail-server] ================================================================");
+    eprintln!(
+        "[unificamail-server] ================================================================"
+    );
 }
 
 pub fn build_session_set_cookie(cookie_value: &str, secure: bool, max_age_secs: i64) -> String {

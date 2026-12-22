@@ -212,7 +212,10 @@ pub(crate) fn overview(data_dir: &Path) -> std::io::Result<DiagnosticsOverview> 
 
 /// Streams existing log archives (oldest first, complete lines only) directly
 /// into an atomic file write at `destination`.
-pub(crate) fn export_to(data_dir: &Path, destination: &Path) -> Result<(), unificamail_core::AppError> {
+pub(crate) fn export_to(
+    data_dir: &Path,
+    destination: &Path,
+) -> Result<(), unificamail_core::AppError> {
     use std::io::Write;
 
     crate::attachment_save::write_atomically_with(destination, |file| {
@@ -409,8 +412,8 @@ pub(crate) async fn diagnostics_export(
     request: tauri::ipc::Request<'_>,
 ) -> Result<unificamail_core::ApiResult<crate::attachment_save::SaveOutcome>, ()> {
     use crate::attachment_save::{SaveOutcome, with_extension_if_missing};
-    use unificamail_core::{AppError, ErrorCode};
     use tauri_plugin_dialog::DialogExt;
+    use unificamail_core::{AppError, ErrorCode};
 
     let args = crate::commands::authorize(&window, "diagnostics_export")
         .and_then(|_| crate::commands::parse::<crate::commands::EmptyArgs>(request.body()));

@@ -22,8 +22,8 @@ use unificamail_core::AppError;
 use crate::body_protocol::{self, UnificaMailBodyResponse};
 use crate::secrets::{SECRET_STATUS_FAILED, SECRET_STATUS_OK, decode_encoded_secret_get};
 use crate::{
-    api_result_string, clone_handles, init_inner, invoke_inner, unificamail_set_event_listener,
-    unificamail_set_secret_store, shutdown_inner,
+    api_result_string, clone_handles, init_inner, invoke_inner, shutdown_inner,
+    unificamail_set_event_listener, unificamail_set_secret_store,
 };
 
 struct AndroidPlatformHandle {
@@ -324,7 +324,9 @@ pub extern "system" fn Java_com_unificamailapp_mobile_bridge_UnificaMailNativeBr
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_unificamailapp_mobile_bridge_UnificaMailNativeBridge_nativeInit<'caller>(
+pub extern "system" fn Java_com_unificamailapp_mobile_bridge_UnificaMailNativeBridge_nativeInit<
+    'caller,
+>(
     mut unowned_env: EnvUnowned<'caller>,
     _class: JClass<'caller>,
     data_dir: JString<'caller>,
@@ -343,7 +345,9 @@ pub extern "system" fn Java_com_unificamailapp_mobile_bridge_UnificaMailNativeBr
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_unificamailapp_mobile_bridge_UnificaMailNativeBridge_nativeShutdown<'caller>(
+pub extern "system" fn Java_com_unificamailapp_mobile_bridge_UnificaMailNativeBridge_nativeShutdown<
+    'caller,
+>(
     mut unowned_env: EnvUnowned<'caller>,
     _class: JClass<'caller>,
 ) -> JString<'caller> {
@@ -356,7 +360,9 @@ pub extern "system" fn Java_com_unificamailapp_mobile_bridge_UnificaMailNativeBr
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_unificamailapp_mobile_bridge_UnificaMailNativeBridge_nativeInvoke<'caller>(
+pub extern "system" fn Java_com_unificamailapp_mobile_bridge_UnificaMailNativeBridge_nativeInvoke<
+    'caller,
+>(
     mut unowned_env: EnvUnowned<'caller>,
     _class: JClass<'caller>,
     command: JString<'caller>,

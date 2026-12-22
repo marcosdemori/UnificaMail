@@ -654,7 +654,8 @@ mod tests {
         // Seed a minimal v1 schema database so DesktopState performs a real
         // multi-step upgrade on an existing profile.
         {
-            let db = rusqlite::Connection::open(directory.path().join("unificamail.sqlite3")).unwrap();
+            let db =
+                rusqlite::Connection::open(directory.path().join("unificamail.sqlite3")).unwrap();
             let v1_sql = include_str!("../../core/src/storage/schema.sql");
             db.execute_batch(v1_sql).unwrap();
             db.execute(
@@ -683,7 +684,8 @@ mod tests {
                     |row| row.get(0),
                 )
                 .unwrap();
-            let db = rusqlite::Connection::open(directory.path().join("unificamail.sqlite3")).unwrap();
+            let db =
+                rusqlite::Connection::open(directory.path().join("unificamail.sqlite3")).unwrap();
             db.execute(
                 "UPDATE schema_migrations SET checksum = ?1 WHERE version = 1",
                 [v1_checksum],

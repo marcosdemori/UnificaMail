@@ -15,8 +15,8 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use unificamail_core::NotificationAction;
 use tauri::{AppHandle, Manager};
+use unificamail_core::NotificationAction;
 use uuid::Uuid;
 use windows::{
     Data::Xml::Dom::XmlDocument,

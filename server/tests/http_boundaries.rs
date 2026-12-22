@@ -1112,7 +1112,9 @@ async fn declarative_web_branding_serves_fingerprinted_custom_assets_manifest_an
         let (d, c) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         let res = ServerConfig::from_lookup(|key| match key {
             "UNIFICAMAIL_DATA_DIR" => Some(d.path().to_string_lossy().into_owned()),
-            "UNIFICAMAIL_CUSTOM_STATIC_DIR" if has_dir => Some(c.path().to_string_lossy().into_owned()),
+            "UNIFICAMAIL_CUSTOM_STATIC_DIR" if has_dir => {
+                Some(c.path().to_string_lossy().into_owned())
+            }
             _ if key == k => Some(v.to_owned()),
             _ => None,
         });

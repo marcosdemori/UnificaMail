@@ -581,9 +581,9 @@ pub(crate) async fn folders_export_mbox(
     request: tauri::ipc::Request<'_>,
 ) -> Result<ApiResult<unificamail_core::FolderExportOutcome>, ()> {
     use crate::attachment_save::{StreamTempFile, with_extension_if_missing};
-    use unificamail_core::{FolderExportOutcome, FolderExportStatus};
     use std::sync::{Arc, Mutex};
     use tauri_plugin_dialog::DialogExt;
+    use unificamail_core::{FolderExportOutcome, FolderExportStatus};
 
     let args = authorize(&window, "folders_export_mbox")
         .and_then(|_| parse::<unificamail_host_rpc::folders::FolderTransferArgs>(request.body()));
@@ -1405,8 +1405,8 @@ pub(crate) async fn attachments_open(
     state: State<'_, DesktopState>,
     request: tauri::ipc::Request<'_>,
 ) -> Result<ApiResult<AttachmentOpenOutcome>, ()> {
-    use unificamail_core::{AttachmentCopyKey, StageRequest, attachment_part_index};
     use tauri_plugin_opener::OpenerExt;
+    use unificamail_core::{AttachmentCopyKey, StageRequest, attachment_part_index};
     let args = authorize(&window, "attachments_open")
         .and_then(|_| parse::<AttachmentOpenArgs>(request.body()));
     let result = async {
@@ -1432,8 +1432,11 @@ pub(crate) async fn attachments_open(
             }
             _ => return Err(AppError::validation("attachmentId")),
         };
-        let risk =
-            unificamail_core::attachment_risk(&file.info.file_name, &file.info.mime_type, &file.bytes);
+        let risk = unificamail_core::attachment_risk(
+            &file.info.file_name,
+            &file.info.mime_type,
+            &file.bytes,
+        );
         if (risk.is_risky() || decrypted) && !args.confirm {
             return Ok(AttachmentOpenOutcome::ConfirmationRequired {
                 file_name: file.info.file_name,

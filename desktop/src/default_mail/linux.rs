@@ -548,7 +548,8 @@ mod tests {
 
     #[test]
     fn recognizes_mailto_mime_type_and_known_desktop_ids() {
-        let entry = appimage_desktop_content("/opt/UnificaMail.AppImage", "unificamail-desktop").unwrap();
+        let entry =
+            appimage_desktop_content("/opt/UnificaMail.AppImage", "unificamail-desktop").unwrap();
         assert!(desktop_file_handles_mailto(&entry));
         assert!(desktop_file_matches_exec(
             &entry,
@@ -575,7 +576,8 @@ mod tests {
     fn writes_desktop_entry_atomically() {
         let dir = TempDir::new().unwrap();
         let target = dir.path().join("applications").join(APPIMAGE_DESKTOP_ID);
-        let content = appimage_desktop_content("/opt/UnificaMail.AppImage", "unificamail-desktop").unwrap();
+        let content =
+            appimage_desktop_content("/opt/UnificaMail.AppImage", "unificamail-desktop").unwrap();
         write_atomic(&target, content.as_bytes()).unwrap();
         let read = fs::read_to_string(&target).unwrap();
         assert_eq!(read, content);
@@ -583,7 +585,8 @@ mod tests {
 
     #[test]
     fn appimage_entry_names_its_icon_and_window_class() {
-        let entry = appimage_desktop_content("/opt/UnificaMail.AppImage", "unificamail-desktop").unwrap();
+        let entry =
+            appimage_desktop_content("/opt/UnificaMail.AppImage", "unificamail-desktop").unwrap();
         let lines: Vec<&str> = entry.lines().collect();
         assert!(lines.contains(&"Icon=com.unificamail.desktop"));
         assert!(lines.contains(&"StartupWMClass=unificamail-desktop"));
@@ -591,13 +594,22 @@ mod tests {
 
     #[test]
     fn window_class_keeps_safe_program_names_only() {
-        assert_eq!(window_class(Some("unificamail-desktop")), "unificamail-desktop");
+        assert_eq!(
+            window_class(Some("unificamail-desktop")),
+            "unificamail-desktop"
+        );
         assert_eq!(window_class(Some("AppRun.wrapped")), "AppRun.wrapped");
         assert_eq!(window_class(None), "unificamail-desktop");
         assert_eq!(window_class(Some("")), "unificamail-desktop");
         assert_eq!(window_class(Some("mail x")), "unificamail-desktop");
-        assert_eq!(window_class(Some("unificamail\nStartupNotify")), "unificamail-desktop");
-        assert_eq!(window_class(Some("unificamail\u{0}")), "unificamail-desktop");
+        assert_eq!(
+            window_class(Some("unificamail\nStartupNotify")),
+            "unificamail-desktop"
+        );
+        assert_eq!(
+            window_class(Some("unificamail\u{0}")),
+            "unificamail-desktop"
+        );
         assert_eq!(window_class(Some(&"a".repeat(256))), "unificamail-desktop");
     }
 
@@ -612,7 +624,12 @@ mod tests {
     #[test]
     fn writes_icon_and_entry_together() {
         let dir = TempDir::new().unwrap();
-        write_appimage_entry(dir.path(), "/opt/UnificaMail.AppImage", "unificamail-desktop").unwrap();
+        write_appimage_entry(
+            dir.path(),
+            "/opt/UnificaMail.AppImage",
+            "unificamail-desktop",
+        )
+        .unwrap();
         assert_eq!(
             fs::read(
                 dir.path()
@@ -635,7 +652,12 @@ mod tests {
 
         // No entry yet: the user never asked, so nothing is created.
         assert!(
-            !refresh_appimage_entry(dir.path(), "/opt/UnificaMail.AppImage", "unificamail-desktop").unwrap()
+            !refresh_appimage_entry(
+                dir.path(),
+                "/opt/UnificaMail.AppImage",
+                "unificamail-desktop"
+            )
+            .unwrap()
         );
         assert!(!entry.exists());
         assert!(!icon.exists());
@@ -644,10 +666,18 @@ mod tests {
         let old = "[Desktop Entry]\nType=Application\nName=UnificaMail\nComment=The local-first, AI-native email client\nExec=\"/opt/UnificaMail.AppImage\" %U\nMimeType=x-scheme-handler/mailto;\nCategories=Network;Email;\nTerminal=false\n";
         write_atomic(&entry, old.as_bytes()).unwrap();
         assert!(
-            refresh_appimage_entry(dir.path(), "/opt/UnificaMail.AppImage", "unificamail-desktop").unwrap()
+            refresh_appimage_entry(
+                dir.path(),
+                "/opt/UnificaMail.AppImage",
+                "unificamail-desktop"
+            )
+            .unwrap()
         );
         let refreshed = fs::read_to_string(&entry).unwrap();
-        assert!(appimage_entry_fields_current(&refreshed, "unificamail-desktop"));
+        assert!(appimage_entry_fields_current(
+            &refreshed,
+            "unificamail-desktop"
+        ));
         for line in old.lines() {
             assert!(refreshed.lines().any(|kept| kept == line));
         }
@@ -655,21 +685,39 @@ mod tests {
 
         // Up to date: no further writes.
         assert!(
-            !refresh_appimage_entry(dir.path(), "/opt/UnificaMail.AppImage", "unificamail-desktop").unwrap()
+            !refresh_appimage_entry(
+                dir.path(),
+                "/opt/UnificaMail.AppImage",
+                "unificamail-desktop"
+            )
+            .unwrap()
         );
 
         // A missing icon is written back.
         fs::remove_file(&icon).unwrap();
         assert!(
-            refresh_appimage_entry(dir.path(), "/opt/UnificaMail.AppImage", "unificamail-desktop").unwrap()
+            refresh_appimage_entry(
+                dir.path(),
+                "/opt/UnificaMail.AppImage",
+                "unificamail-desktop"
+            )
+            .unwrap()
         );
         assert!(icon.exists());
 
         // An entry for another AppImage path is left for the settings page.
-        let other = old.replace("/opt/UnificaMail.AppImage", "/opt/UnificaMail_0.9.3.AppImage");
+        let other = old.replace(
+            "/opt/UnificaMail.AppImage",
+            "/opt/UnificaMail_0.9.3.AppImage",
+        );
         write_atomic(&entry, other.as_bytes()).unwrap();
         assert!(
-            !refresh_appimage_entry(dir.path(), "/opt/UnificaMail.AppImage", "unificamail-desktop").unwrap()
+            !refresh_appimage_entry(
+                dir.path(),
+                "/opt/UnificaMail.AppImage",
+                "unificamail-desktop"
+            )
+            .unwrap()
         );
         assert_eq!(fs::read_to_string(&entry).unwrap(), other);
     }
@@ -684,12 +732,22 @@ mod tests {
 
         // Managed lines are current: only the missing icon is written, the entry is untouched.
         assert!(
-            refresh_appimage_entry(dir.path(), "/opt/UnificaMail.AppImage", "unificamail-desktop").unwrap()
+            refresh_appimage_entry(
+                dir.path(),
+                "/opt/UnificaMail.AppImage",
+                "unificamail-desktop"
+            )
+            .unwrap()
         );
         assert_eq!(fs::read_to_string(&entry).unwrap(), edited);
         assert_eq!(fs::read(&icon).unwrap(), APPIMAGE_ICON_PNG);
         assert!(
-            !refresh_appimage_entry(dir.path(), "/opt/UnificaMail.AppImage", "unificamail-desktop").unwrap()
+            !refresh_appimage_entry(
+                dir.path(),
+                "/opt/UnificaMail.AppImage",
+                "unificamail-desktop"
+            )
+            .unwrap()
         );
         assert_eq!(fs::read_to_string(&entry).unwrap(), edited);
 
@@ -699,10 +757,18 @@ mod tests {
             .replace("StartupWMClass=unificamail-desktop\n", "");
         write_atomic(&entry, missing.as_bytes()).unwrap();
         assert!(
-            refresh_appimage_entry(dir.path(), "/opt/UnificaMail.AppImage", "unificamail-desktop").unwrap()
+            refresh_appimage_entry(
+                dir.path(),
+                "/opt/UnificaMail.AppImage",
+                "unificamail-desktop"
+            )
+            .unwrap()
         );
         let patched = fs::read_to_string(&entry).unwrap();
-        assert!(appimage_entry_fields_current(&patched, "unificamail-desktop"));
+        assert!(appimage_entry_fields_current(
+            &patched,
+            "unificamail-desktop"
+        ));
         for kept in [
             "Name=My Mail",
             "Comment=Personal comment",
@@ -715,10 +781,18 @@ mod tests {
         // Stale values on the managed lines are corrected without touching the rest.
         let stale = edited
             .replace("Icon=com.unificamail.desktop", "Icon=utilities-mail")
-            .replace("StartupWMClass=unificamail-desktop", "StartupWMClass=UnificaMail");
+            .replace(
+                "StartupWMClass=unificamail-desktop",
+                "StartupWMClass=UnificaMail",
+            );
         write_atomic(&entry, stale.as_bytes()).unwrap();
         assert!(
-            refresh_appimage_entry(dir.path(), "/opt/UnificaMail.AppImage", "unificamail-desktop").unwrap()
+            refresh_appimage_entry(
+                dir.path(),
+                "/opt/UnificaMail.AppImage",
+                "unificamail-desktop"
+            )
+            .unwrap()
         );
         let patched = fs::read_to_string(&entry).unwrap();
         assert!(
@@ -749,7 +823,10 @@ mod tests {
             patched,
             "[Desktop Entry]\nType=Application\nExec=\"/opt/UnificaMail.AppImage\" %U\nMimeType=x-scheme-handler/mailto;\nIcon=com.unificamail.desktop\nStartupWMClass=unificamail-desktop\n\n[Desktop Action compose]\nName=New Message\nExec=\"/opt/UnificaMail.AppImage\" --compose\n"
         );
-        assert!(appimage_entry_fields_current(&patched, "unificamail-desktop"));
+        assert!(appimage_entry_fields_current(
+            &patched,
+            "unificamail-desktop"
+        ));
     }
 
     #[test]
@@ -757,7 +834,10 @@ mod tests {
         let entry = "[Desktop Entry]\nType=Application\nExec=\"/opt/UnificaMail.AppImage\" %U\nMimeType=x-scheme-handler/mailto;\nIcon= com.unificamail.desktop\n";
         assert!(!appimage_entry_fields_current(entry, "unificamail-desktop"));
         let action_only = "[Desktop Entry]\nType=Application\nExec=\"/opt/UnificaMail.AppImage\" %U\nMimeType=x-scheme-handler/mailto;\n\n[Desktop Action compose]\nIcon=com.unificamail.desktop\nStartupWMClass=unificamail-desktop\n";
-        assert!(!appimage_entry_fields_current(action_only, "unificamail-desktop"));
+        assert!(!appimage_entry_fields_current(
+            action_only,
+            "unificamail-desktop"
+        ));
         let padded = "[Desktop Entry]\nType=Application\nExec=\"/opt/UnificaMail.AppImage\" %U\nMimeType=x-scheme-handler/mailto;\n  Icon=com.unificamail.desktop  \n  StartupWMClass=unificamail-desktop  \n";
         assert!(appimage_entry_fields_current(padded, "unificamail-desktop"));
         let patched = patch_appimage_entry(action_only, "unificamail-desktop");

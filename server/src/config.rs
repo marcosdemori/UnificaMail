@@ -391,7 +391,9 @@ impl ServerConfig {
             .map(|s| s.trim())
             .filter(|s| !s.is_empty())
         {
-            Some(raw) => crate::web_branding::validate_plain_text(raw, "UNIFICAMAIL_BRAND_NAME", 128),
+            Some(raw) => {
+                crate::web_branding::validate_plain_text(raw, "UNIFICAMAIL_BRAND_NAME", 128)
+            }
             None => Ok("UnificaMail".to_owned()),
         }
     }
@@ -467,7 +469,9 @@ impl ServerConfig {
                 "UNIFICAMAIL_BODY_ORIGIN",
             )?;
             if origin == public_origin || allowed_public_origins.contains(&origin) {
-                return Err("UNIFICAMAIL_BODY_ORIGIN must differ from UNIFICAMAIL_PUBLIC_ORIGIN".to_owned());
+                return Err(
+                    "UNIFICAMAIL_BODY_ORIGIN must differ from UNIFICAMAIL_PUBLIC_ORIGIN".to_owned(),
+                );
             }
             origin
         } else {
@@ -796,8 +800,9 @@ mod tests {
         assert_eq!(*first.master_key, *second.master_key);
 
         fs::write(&key_file, "corrupted-key\n").unwrap();
-        let err = ServerConfig::from_lookup(|k| (k == "UNIFICAMAIL_DATA_DIR").then(|| data_dir.clone()))
-            .unwrap_err();
+        let err =
+            ServerConfig::from_lookup(|k| (k == "UNIFICAMAIL_DATA_DIR").then(|| data_dir.clone()))
+                .unwrap_err();
         assert!(err.contains("invalid persisted vault key"), "{err}");
     }
 
